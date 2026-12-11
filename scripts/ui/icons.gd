@@ -176,6 +176,18 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			poly.call([0.96, 0.5, 0.78, 0.38, 0.78, 0.62])
 			arc.call(0.3, 0.5, 0.2, -70, 70, dark)
 			arc.call(0.48, 0.5, 0.2, -70, 70, dark)
+		"blizzard":
+			for p: Array in [[0.3, 0.32, 0.2], [0.7, 0.42, 0.16], [0.44, 0.74, 0.18]]:
+				for i in 3:
+					var d: Vector2 = Vector2.from_angle(i * PI / 3.0) * float(p[2])
+					line.call([p[0] - d.x, p[1] - d.y, p[0] + d.x, p[1] + d.y], c, 0.7)
+			line.call([0.68, 0.86, 0.92, 0.68], dark)
+			line.call([0.06, 0.6, 0.24, 0.5], dark)
+		"icetomb":
+			poly.call([0.5, 0.06, 0.8, 0.26, 0.8, 0.74, 0.5, 0.94, 0.2, 0.74, 0.2, 0.26], dark)
+			dot.call(0.5, 0.38, 0.11)
+			poly.call([0.36, 0.76, 0.4, 0.52, 0.6, 0.52, 0.64, 0.76])
+			line.call([0.5, 0.06, 0.8, 0.26, 0.8, 0.74, 0.5, 0.94, 0.2, 0.74, 0.2, 0.26, 0.5, 0.06], c, 0.6)
 		"barrier":
 			arc.call(0.5, 0.62, 0.4, 180, 360)
 			arc.call(0.5, 0.62, 0.26, 180, 360, dark)

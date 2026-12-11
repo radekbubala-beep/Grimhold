@@ -245,6 +245,10 @@ func burn(dps: float, t: float, by: int) -> void:
 	_burn_by = by
 
 
+func chilled() -> bool:
+	return _slow_t > 0.0 or _root_t > 0.0 or _stun_t > 0.0
+
+
 func burning() -> bool:
 	return _burn_t > 0.0
 

@@ -292,7 +292,7 @@ func use_ability(slot: int) -> bool:
 		"backstep":
 			Sfx.play("dash", -3.0, 1.2)
 			player.dash(-flat * 12.0, 0.35, 4.0)
-	var reach := 30.0 if id == "meteor" else 10.0
+	var reach := 30.0 if id in ["meteor", "blizzard"] else 10.0
 	var hit := player.aim_ray(reach, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_ENEMY)
 	var point: Vector3 = hit.position if hit else player.eye() + dir * reach
 	point.y = 0.0 if not hit or hit.collider is Enemy else point.y
@@ -481,6 +481,18 @@ func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> voi
 			_area(at, 6.5, 18.0 * pw, 2.0)
 		"chain":
 			_chain(from, dir, 36.0 * pw)
+		"blizzard":
+			if point.distance_to(at) > 34.0:
+				return
+			g.raid.add_blizzard(point, 7.0, 6.0 * pw, player)
+		"icetomb":
+			var e := _aimed(from, dir, 30.0, 0.9)
+			if e:
+				var c := e.global_position
+				g.fx.play.rpc("ring", c, {"r": 2.5, "c": Color("8fd0ff"), "s": "nova"})
+				for o: Enemy in g.raid.within(c, 2.5):
+					o.stun(4.0)
+					o.take(20.0 * pw, player.pid)
 		"healring":
 			g.raid.add_heal_zone(at, 5.0, 5.0, 5.0, player)
 		"meteor":

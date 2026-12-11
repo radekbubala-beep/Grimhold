@@ -317,7 +317,7 @@ func _class_run(cls: String) -> void:
 			old.take(1e6, 0)
 		await frames(2)
 		e = await _dummy(g, p, 2.2)
-		p.pitch = -0.35 if id in ["meteor", "snare"] else -0.05
+		p.pitch = -0.35 if id in ["meteor", "snare", "blizzard"] else -0.05
 		var at := p.global_position
 		var fired := p.act.use_ability(0)
 		await secs(1.7)
@@ -331,8 +331,8 @@ func _class_run(cls: String) -> void:
 			effect = p.frenzy_t > 0.0
 		elif id == "mark":
 			effect = e._mark_t > 0.0
-		elif id == "barrier":
-			effect = p.ward == 60.0
+		elif id == "icetomb":
+			effect = e._stun_t > 1.0 and e.hp < e.max_hp
 		elif id == "healring":
 			effect = p.hp > p.max_hp * 0.5
 		ok(fired and effect, "umiejetnosc: " + Classes.ABIL[id].name)
@@ -462,6 +462,23 @@ func _mastery_run() -> void:
 	p.act.use_ability(0)
 	await frames(2)
 	ok(e2._root_t > 1.0, "zmarzlina unieruchamia")
+	p.perks = ["shatter", "stormeye"]
+	hp = e2.hp
+	g.shots.fire("bolt", p.eye(), (e2.center() - p.eye()).normalized(), 1, 10.0)
+	await secs(0.3)
+	ok(is_equal_approx(hp - e2.hp, 20.0), "roztrzaskanie: pocisk w zamrozonego razy dwa")
+	g.raid.add_blizzard(Vector3(30, 0, 30), 7.0, 6.0, p)
+	p.global_position += Vector3(1, 0, 0)
+	hp = e2.hp
+	await secs(0.8)
+	ok(e2.hp < hp and e2._slow_t > 0.0, "oko zamieci idzie za magiem")
+	g.raid._zones.clear()
+	for cls in Classes.ORDER:
+		for id: String in Mastery.all_nodes(cls) + Classes.DB[cls].pool:
+			ok(id not in ["healring", "barrier", "wellspring", "sanctuary"], "wsparcie czeka na osobna role: " + id)
+	ok(Mastery.valid("mage", ["healring", "barrier"]).is_empty(), "stary wybor Opiekuna oddaje punkty")
+	# Saved for the support role, still working.
+	p.perks = ["wellspring", "sanctuary", "rain"]
 	p.act.use_ability(1)
 	e2._root_t = 0.0
 	p.mana = 0.0

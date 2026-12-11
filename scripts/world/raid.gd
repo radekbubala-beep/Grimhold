@@ -281,13 +281,26 @@ func add_fire_zone(p: Vector3, r: float, seconds: float, dps: float, by: int) ->
 	Game.inst.fx.play.rpc("zone", p, {"r": r, "t": seconds, "c": Color("ff7a2e"), "quiet": true})
 
 
+## Snowstorm: hurts and slows. With "stormeye" it walks with the mage.
+func add_blizzard(p: Vector3, seconds: float, dmg: float, by: Player) -> void:
+	_zones.append({"pos": by.global_position if by.perk("stormeye") else p, "r": 5.0, "t": seconds, "tick": 0.0,
+		"frost": dmg, "by": by.pid, "follow": by if by.perk("stormeye") else null})
+
+
 func _tick_zones(dt: float) -> void:
 	for z: Dictionary in _zones.duplicate():
 		z.t -= dt
 		z.tick -= dt
 		if z.tick <= 0.0:
 			z.tick = 0.5
-			if z.has("burn"):
+			if z.has("frost"):
+				if is_instance_valid(z.follow):
+					z.pos = z.follow.global_position
+				Game.inst.fx.play.rpc("ring", z.pos, {"r": z.r, "c": Color("8fd0ff")})
+				for e: Enemy in within(z.pos, z.r):
+					e.slow(0.4, 1.0)
+					e.take(z.frost, z.by)
+			elif z.has("burn"):
 				for e: Enemy in within(z.pos, z.r):
 					e.burn(z.burn, 1.0, z.by)
 			else:

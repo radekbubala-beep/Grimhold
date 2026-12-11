@@ -104,6 +104,9 @@ func _resolve(s: Shot, d: Dictionary, hit: Dictionary) -> void:
 				g.fx.play.rpc("ring", hit.position, {"r": 0.7, "c": Color("f2e2a8")})
 			if p and p.perk("scavenge") and s.kind != "piercer" and randf() < 0.5:
 				p.inv.give("arrow", 1, false)
+		if s.kind == "bolt" and p and p.perk("shatter") and e.chilled():
+			dmg *= 2.0
+			g.fx.play.rpc("ring", hit.position, {"r": 0.8, "c": Color("8fd0ff")})
 		if d.has("ignite"):
 			e.burn(d.ignite, 3.0, s.by)
 		e.take(dmg, s.by, s.vel.normalized() * 1.5)

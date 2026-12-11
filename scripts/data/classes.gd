@@ -28,7 +28,7 @@ static var DB: Dictionary = {
 		"primary": "Pocisk magii", "secondary": "Kula ognia",
 		"level": "Trudna: robi mikstury many",
 		"bars": {"Życie": 0.45, "Obrażenia": 1.0, "Zasięg": 0.8},
-		"pool": ["nova", "chain", "meteor", "healring", "barrier"],
+		"pool": ["nova", "chain", "meteor", "blizzard", "icetomb"],
 	},
 }
 
@@ -49,8 +49,11 @@ static var ABIL: Dictionary = {
 	"mark": {"name": "Znamię", "icon": "target", "cd": 14.0, "sta": 10, "desc": "Przez 8 s wskazany potwór dostaje od całej drużyny o połowę więcej obrażeń."},
 	"nova": {"name": "Lodowa nova", "icon": "frost", "cd": 10.0, "mana": 25, "desc": "Rani i spowalnia wrogów wokół."},
 	"chain": {"name": "Łańcuch błyskawic", "icon": "bolt", "cd": 8.0, "mana": 25, "desc": "Przeskakuje między pięcioma wrogami."},
+	# healring and barrier wait for the support role; no class has them now.
 	"healring": {"name": "Krąg leczenia", "icon": "heal", "cd": 20.0, "mana": 35, "desc": "Leczy sojuszników w kręgu przez 5 s."},
 	"barrier": {"name": "Bariera", "icon": "barrier", "cd": 24.0, "mana": 30, "desc": "Przez 10 s tarcza magii pochłania 60 obrażeń każdemu sojusznikowi do 8 m."},
+	"blizzard": {"name": "Zamieć", "icon": "blizzard", "cd": 18.0, "mana": 35, "desc": "Przez 7 s śnieżyca w promieniu 5 m rani i spowalnia potwory we wskazanym miejscu."},
+	"icetomb": {"name": "Lodowy grobowiec", "icon": "icetomb", "cd": 16.0, "mana": 30, "desc": "Zamraża na 4 s wskazanego potwora i stojących tuż obok niego."},
 	"meteor": {"name": "Meteor", "icon": "meteor", "cd": 24.0, "mana": 45, "desc": "Po chwili spada we wskazane miejsce."},
 }
 

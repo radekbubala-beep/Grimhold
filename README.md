@@ -21,7 +21,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | Łucznik (Wielostrzał) | **Snajper**, pojedynczy cel | Strzał przebijający, Odskok, Znamię | Słaby punkt, Pewna ręka |
 | | **Tropiciel**, pułapki i ogień | Sidła, Ognista strzała | Odzysk, Wnyki, Płonący grad |
 | Mag (Lodowa nova) | **Niszczyciel**, obrażenia obszarowe | Łańcuch błyskawic, Meteor | Żar, Zapłon, Deszcz meteorów |
-| | **Opiekun**, wsparcie | Krąg leczenia, Bariera | Wieczna zmarzlina, Źródło, Azyl |
+| | **Kriomanta**, kontrola pola bitwy | Zamieć, Lodowy grobowiec | Wieczna zmarzlina, Roztrzaskanie, Oko zamieci |
+
+- **Plan: rola wsparcia.** Leczenie i osłanianie drużyny dostanie później osobna, specjalna rola, dlatego mag nie ma podklasy
+  wspierającej. Czekają na nią gotowe w kodzie: Krąg leczenia, Bariera, Źródło i Azyl. Na razie nie ma ich żadna klasa.
 
 ## Controls
 

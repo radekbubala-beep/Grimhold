@@ -28,9 +28,9 @@ const PATHS: Dictionary = {
 		{"id": "destroyer", "name": "Niszczyciel", "icon": "flame", "color": Color("e0803a"), "role": "Obrażenia obszarowe",
 			"desc": "Zostawia po sobie spaloną ziemię. Podpala, wysadza i ściąga meteory.",
 			"nodes": ["chain", "embers", "combust", "meteor", "rain"]},
-		{"id": "warden", "name": "Opiekun", "icon": "heal", "color": Color("5fb8a0"), "role": "Wsparcie",
-			"desc": "Trzyma drużynę przy życiu. Leczy, zamraża napastników i chroni barierą.",
-			"nodes": ["healring", "permafrost", "wellspring", "barrier", "sanctuary"]},
+		{"id": "cryomancer", "name": "Kriomanta", "icon": "frost", "color": Color("7fc4e8"), "role": "Kontrola pola bitwy",
+			"desc": "Nikt do niego nie dobiegnie. Spowalnia hordy zamiecią, zamraża je i rozbija w lodzie.",
+			"nodes": ["blizzard", "permafrost", "shatter", "icetomb", "stormeye"]},
 	],
 }
 
@@ -50,6 +50,9 @@ const PERKS: Dictionary = {
 	"combust": {"name": "Zapłon", "icon": "bomb", "desc": "Płonący potwór po śmierci wybucha i podpala sąsiadów."},
 	"rain": {"name": "Deszcz meteorów", "icon": "meteor", "desc": "Za pierwszym meteorem spadają obok dwa mniejsze."},
 	"permafrost": {"name": "Wieczna zmarzlina", "icon": "frost", "desc": "Lodowa nova przymraża potwory do ziemi na 2 sekundy."},
+	"shatter": {"name": "Roztrzaskanie", "icon": "crystal", "desc": "Pocisk magii zadaje podwójne obrażenia spowolnionym, unieruchomionym i ogłuszonym potworom."},
+	"stormeye": {"name": "Oko zamieci", "icon": "blizzard", "desc": "Zamieć nie stoi w miejscu, tylko otacza cię i idzie razem z tobą."},
+	# Kept for the support role planned for later; no class has them now (with the abilities healring and barrier).
 	"wellspring": {"name": "Źródło", "icon": "flask", "desc": "W kręgu leczenia szybciej wraca mana i kondycja całej drużyny."},
 	"sanctuary": {"name": "Azyl", "icon": "shrine", "desc": "Krąg leczenia podnosi powalonych i wypycha z siebie potwory."},
 }
