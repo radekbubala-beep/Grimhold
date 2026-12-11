@@ -131,6 +131,13 @@ class GameOverPanel:
 			grid.add_child(UI.label(pair[0], 18, UI.DIM))
 			grid.add_child(UI.label(pair[1], 20))
 		v.add_child(UI.label("+%d popiołu dusz   (razem %d)" % [earned, Settings.profile.currency], 22, UI.CURSE.lightened(0.2)))
+		if not Net.sandbox:
+			var cls: String = st.cls
+			v.add_child(UI.label("+%d maestrii   (%s: %s)" % [st.get("mastery", 0), Classes.DB[cls].name, Progress.mastery_text(Settings.mastery(cls))], 18, Color(Classes.DB[cls].color).lightened(0.3)))
+			v.add_child(UI.button("Drzewko progresji", func() -> void:
+				var t := TreeScreen.new()
+				add_child(t)
+				t.closed.connect(t.queue_free)))
 		if multiplayer.is_server():
 			v.add_child(UI.button("Nowe podejście", func() -> void: Net.return_to_lobby()))
 		else:

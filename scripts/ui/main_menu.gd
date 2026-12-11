@@ -96,6 +96,7 @@ func _show_main() -> void:
 	_clear()
 	_btn("Graj solo", Net.start_solo).grab_focus()
 	_btn("Kooperacja", _show_coop)
+	_btn("Drzewko progresji", _show_tree)
 	if OS.is_debug_build():
 		_btn("Poligon (tryb testowy)", func() -> void: Net.start_sandbox())
 	_btn("Ustawienia", _show_settings)
@@ -104,6 +105,14 @@ func _show_main() -> void:
 	if int(p.best) > 0 or int(p.currency) > 0:
 		_column.add_child(UI.label("Rekord: %d nocy   ·   popiół dusz: %d" % [p.best, p.currency], 17, UI.DIM))
 	_add_status()
+
+
+func _show_tree() -> void:
+	var t := TreeScreen.new()
+	_ui.add_child(t)
+	t.closed.connect(func() -> void:
+		t.queue_free()
+		_show_main())
 
 
 func _show_coop() -> void:

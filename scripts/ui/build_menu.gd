@@ -37,7 +37,7 @@ func open() -> void:
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 10)
 		_body.add_child(grid)
-		for id: String in Parts.ids_in(cat):
+		for id: String in Parts.ids_in(cat).filter(Parts.known.bind(me)):
 			grid.add_child(_tile(id, me, can_build))
 	visible = true
 

@@ -131,7 +131,7 @@ func _fill_recipes(inv: PlayerInventory) -> void:
 	for c in _recipes.get_children():
 		c.queue_free()
 	var src := inv.sources()
-	var all := Recipes.for_class(inv.player.cls)
+	var all := Recipes.for_player(inv.player)
 	for station: String in Parts.STATION_NAMES:
 		var here := all.filter(func(r: Dictionary) -> bool: return r.station == station)
 		if here.is_empty():
@@ -152,7 +152,7 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array, near: bool) ->
 	var v := UI.vbox(h, 2)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
 	var name_row := UI.hbox(v, 8)
-	name_row.add_child(UI.label(it.name, 18, UI.BONE if near else UI.DIM))
+	name_row.add_child(UI.label(it.name + (" ×%d" % r.n if r.n > 1 else ""), 18, UI.BONE if near else UI.DIM))
 	name_row.add_child(UI.label(it.get("desc", ""), 14, UI.DIM))
 	var costs := UI.hbox(v, 6)
 	for id: String in r.cost:

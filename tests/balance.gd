@@ -112,7 +112,7 @@ func _steer(g: Game) -> void:
 		_hold("move_forward", false)
 		_hold("move_back", dist < 5.0)
 	var close := g.raid.within(p.global_position, 3.4).size()
-	for slot in 3:
+	for slot in p.abil.size():
 		match str(p.abil[slot]):
 			"whirl", "warcry":
 				if close >= 2:

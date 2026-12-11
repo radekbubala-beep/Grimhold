@@ -187,12 +187,19 @@ func _use(i: int) -> void:
 			box.slots[i] = {"id": armor, "n": 1}
 			armor = id
 		"use":
+			if d.has("recall"):
+				var heart := Game.inst.structures.heart()
+				if heart == null:
+					Game.inst.toast_to(player.pid, "Najpierw umieść artefakt")
+					return
+				_recall.rpc_id(player.pid, Game.inst.structures.spot_by(heart))
 			if d.has("heal"):
 				if player.hp >= player.max_hp:
 					Game.inst.toast_to(player.pid, "Masz pełne życie")
 					return
 				player.heal(d.heal)
-			_drank.rpc_id(player.pid)
+			if not d.has("recall"):
+				_drank.rpc_id(player.pid)
 			if d.has("vigor"):
 				_vigor.rpc_id(player.pid)
 			box.slots[i].n -= 1
@@ -209,6 +216,12 @@ func _drank() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func _recall(to: Vector3) -> void:
+	player.teleport(to)
+	Sfx.play("nova")
+
+
+@rpc("authority", "call_local", "reliable")
 func _vigor() -> void:
 	player.stamina = 100.0
 	player.mana = player.max_mana
@@ -219,7 +232,7 @@ func req_craft(id: String) -> void:
 	if not _allowed():
 		return
 	var r := Recipes.find(id)
-	if r.is_empty() or Items.DB[id].get("cls", player.cls) != player.cls:
+	if r.is_empty() or Items.DB[id].get("cls", player.cls) != player.cls or (r.has("node") and not player.knows(r.node)):
 		return
 	var src := sources()
 	if not station_near(r.station) or not ItemBox.can_pay(src, r.cost):

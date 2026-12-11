@@ -30,6 +30,10 @@ var tools: Devtools  ## Only on the test range.
 
 var _sync_t := 0.0
 var _hinted := false
+var _paid := false  ## The run has been written to the profile.
+var _test := false
+var _my_cls := ""
+var _mastery_gained := 0
 var _pending_rewards := {}  ## pid -> options (server)
 
 
@@ -38,6 +42,13 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if not _test:
+		# Leaving early still pays for the nights survived.
+		var survived := night - int(phase == Phase.NIGHT)
+		if not _paid and survived > 0:
+			Settings.record_run({"nights": survived, "kills": stats.kills, "cls": _my_cls, "party": players.size()})
+		else:
+			Settings.save_profile()
 	if inst == self:
 		inst = null
 
@@ -59,6 +70,8 @@ func _ready() -> void:
 		p.position = Vector3(cos(i * TAU / 4.0), 0.1, sin(i * TAU / 4.0)) * 2.0
 		_add(p, "P%d" % ids[i])
 		players[ids[i]] = p
+	_test = Net.sandbox
+	_my_cls = me().cls
 	hud = _add(Hud.new(), "Hud")
 	if Net.sandbox:
 		tools = _add(Devtools.new(), "Devtools")
@@ -145,6 +158,9 @@ func _set_phase(new_phase: int, t: float, n: int, ev: String) -> void:
 	match phase:
 		Phase.DAY:
 			Sfx.play("awaken" if n == 0 else "dawn")
+			if n > 0:
+				gain_mastery(Progress.dawn_points(n))
+				Settings.save_profile()
 		Phase.NIGHT:
 			Sfx.play("horn")
 		Phase.OVER:
@@ -240,6 +256,8 @@ func _over(reason: String, final_stats: Dictionary) -> void:
 	stats = final_stats
 	stats.cls = me().cls
 	stats.party = players.size()
+	stats.mastery = _mastery_gained
+	_paid = true
 	var earned := 0 if Net.sandbox else Settings.record_run(stats)
 	hud.show_game_over(reason, stats, earned)
 
@@ -253,6 +271,23 @@ func mark_offline(pid: int) -> void:
 	hud.toast("%s utracił(a) połączenie" % p.nick)
 	if multiplayer.is_server():
 		check_wipe()
+
+
+## Every peer, for its own class: the whole team learns from every kill and every dawn.
+func gain_mastery(points: int) -> void:
+	if _test or phase == Phase.OVER:
+		return
+	_mastery_gained += points
+	if not Settings.add_mastery(_my_cls, points):
+		return
+	var n := Settings.mastery_level(_my_cls)
+	var id: String = Classes.DB[_my_cls].pool[n - 1]
+	Sfx.play("awaken")
+	if n <= Classes.ABILITY_SLOTS:
+		hud.toast("Maestria %d! Nowa umiejętność: %s  [%s]" % [n, Classes.ABIL[id].name, ["Q", "R", "F"][n - 1]])
+		me().learn(n)
+	else:
+		hud.toast("Maestria %d! Odblokowano: %s. Wybierzesz ją przed następnym podejściem." % [n, Classes.ABIL[id].name])
 
 
 # --- Messages -------------------------------------------------------------------

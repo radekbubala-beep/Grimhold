@@ -9,6 +9,8 @@ var support := 1.0
 var is_open := false
 var links: Array[int] = []  ## sids touching this piece (server)
 var cooldown := 0.0
+var ready_at := 0.0  ## Run time at which a bell, ballista or the artifact can act again.
+var fire_t := -99.0  ## Burning tar, seconds left; negative = seconds since it went out (server).
 var _door: Node3D
 var _door_col: CollisionShape3D
 var _glow: MeshInstance3D
@@ -56,6 +58,48 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				# The lintel does not collide: on a floor it would hang lower than a head.
 				body._door = hinge
 				body._door_col = Grey.col_box(body, Vector3(1.6, 2.0, 0.2), Vector3(0, 1.0, 0))
+		"slit":
+			# Opening 1.25-1.85 m above the ground: eye level.
+			for b: Array in [[Vector3(2, 1.25, 0.25), Vector3(0, 0.625, 0)], [Vector3(2, 0.15, 0.25), Vector3(0, 1.925, 0)],
+					[Vector3(0.25, 0.6, 0.25), Vector3(-0.875, 1.55, 0)], [Vector3(0.25, 0.6, 0.25), Vector3(0.875, 1.55, 0)]]:
+				Grey.box(v, b[0], b[1], mat)
+				if body:
+					Grey.col_box(body, b[0], b[1])
+		"tar":
+			Grey.box(v, Vector3(3, 0.05, 3), Vector3(0, 0.025, 0), Grey.flat(Color("14110f")))
+			for i in 9:
+				Grey.cyl(v, 0.22, 0.28, 0.07, Vector3(cos(i * 2.4) * (0.3 + i * 0.12), 0.04, sin(i * 2.4) * (0.3 + i * 0.12)), dark, 7)
+		"ballista":
+			Grey.cyl(v, 0.12, 0.5, 1.0, Vector3(0, 0.5, 0), dark, 5)
+			Grey.box(v, Vector3(0.22, 0.16, 1.4), Vector3(0, 1.1, 0), mat)
+			for x: float in [-1.0, 1.0]:
+				Grey.box(v, Vector3(0.65, 0.1, 0.1), Vector3(x * 0.32, 1.15, -0.4), mat).rotation.y = -x * 0.45
+			Grey.box(v, Vector3(0.06, 0.06, 1.3), Vector3(0, 1.22, -0.1), Grey.flat(Color("aab0b6")))
+		"bell":
+			for x: float in [-0.52, 0.52]:
+				Grey.box(v, Vector3(0.14, 2.1, 0.14), Vector3(x, 1.05, 0), mat)
+			Grey.box(v, Vector3(1.2, 0.14, 0.2), Vector3(0, 2.1, 0), dark)
+			Grey.cyl(v, 0.16, 0.36, 0.6, Vector3(0, 1.65, 0), Grey.flat(Color("c9a53b")), 10)
+			Grey.ball(v, 0.09, Vector3(0, 1.33, 0), dark)
+		"shrine":
+			Grey.box(v, Vector3(0.9, 0.5, 0.9), Vector3(0, 0.25, 0), mat)
+			Grey.box(v, Vector3(0.5, 1.0, 0.3), Vector3(0, 1.0, 0.1), mat)
+			Grey.ball(v, 0.2, Vector3(0, 1.1, -0.16), Grey.flat(Color("7fd08a"), 2.4))
+			if body:
+				_light(v, Color("7fd08a"), 0.9, 6.0, 1.3)
+		"frost":
+			Grey.cyl(v, 0.16, 0.32, 1.5, Vector3(0, 0.75, 0), mat, 6)
+			for i in 3:
+				Grey.box(v, Vector3(0.12, 0.8, 0.12), Vector3(0, 1.75, 0), Grey.flat(Color("8fd0ff"), 2.0)).rotation = Vector3(0.6, i * TAU / 3.0, 0)
+			if body:
+				_light(v, Color("8fd0ff"), 0.8, 6.0, 1.8)
+		"portal":
+			for x: float in [-0.75, 0.75]:
+				Grey.box(v, Vector3(0.3, 2.2, 0.4), Vector3(x, 1.1, 0), mat)
+			Grey.box(v, Vector3(1.8, 0.3, 0.4), Vector3(0, 2.25, 0), dark)
+			Grey.box(v, Vector3(1.2, 2.0, 0.06), Vector3(0, 1.1, 0), Grey.flat(Color("a479e8"), 1.8))
+			if body:
+				_light(v, Color("a479e8"), 0.9, 6.0, 1.2)
 		"stairs":
 			# The top ends level with the surface of a floor joined to it, not with its underside.
 			var top: float = s.y + Parts.DB["floor"].size.y
@@ -111,7 +155,7 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				_light(v, Color("8f5cf0"), 2.4, 13.0, 1.6)
 		_:
 			Grey.box(v, s, Vector3(0, s.y * 0.5, 0), mat)
-	if body and p not in ["gate", "stairs"]:
+	if body and p not in ["gate", "stairs", "slit"]:
 		Grey.col_box(body, s, Vector3(0, s.y * 0.5, 0))
 
 
@@ -131,8 +175,22 @@ func _process(delta: float) -> void:
 		(_glow.material_override as StandardMaterial3D).emission_energy_multiplier = 1.4 + beat * 1.8
 
 
-func prompt(_p: Player) -> String:
+## Seconds until this piece can be used again.
+func wait() -> int:
+	return ceili(maxf(0.0, ready_at - Game.inst.elapsed))
+
+
+func prompt(p: Player) -> String:
 	match part:
+		"ballista":
+			return "Balista: przeładowanie %d s" % wait() if wait() > 0 else "[E]  Wystrzel z balisty"
+		"bell":
+			return "Dzwon jeszcze drży: %d s" % wait() if wait() > 0 else "[E]  Uderz w dzwon"
+		"portal":
+			return "[E]  Przejdź przez portal"
+		"heart":
+			if p.knows("wrath") and Game.inst.phase == Game.Phase.NIGHT:
+				return "Artefakt odpoczywa: %d s" % wait() if wait() > 0 else "[E]  Gniew artefaktu (kryształy: %d)" % Structures.WRATH_COST
 		"gate":
 			return "[E]  Zamknij bramę" if is_open else "[E]  Otwórz bramę"
 		"chest":
@@ -142,8 +200,12 @@ func prompt(_p: Player) -> String:
 	return ""
 
 
-func interact(_p: Player) -> void:
+func interact(p: Player) -> void:
 	match part:
+		"ballista", "bell", "heart":
+			Game.inst.structures.req_activate.rpc_id(1, sid, p.aim_dir())
+		"portal":
+			Game.inst.structures.walk_portal(self, p)
 		"gate":
 			Game.inst.structures.req_toggle.rpc_id(1, sid)
 		"chest":
@@ -151,6 +213,20 @@ func interact(_p: Player) -> void:
 		_:
 			if def().has("station"):
 				Game.inst.hud.open_inventory(-1)
+
+
+## Flames over tar, on every peer.
+func show_fire(seconds: float) -> void:
+	var flames := Node3D.new()
+	add_child(flames)
+	for i in 10:
+		Grey.cyl(flames, 0.0, 0.22, 0.7 + (i % 3) * 0.25, Vector3(cos(i * 2.4) * (0.2 + i * 0.12), 0.35, sin(i * 2.4) * (0.2 + i * 0.12)),
+			Grey.flat(Color("ff7a2e"), 3.0), 5)
+	_light(flames, Color("ff7a2e"), 2.0, 8.0, 1.0)
+	var t := flames.create_tween()
+	t.tween_interval(seconds - 0.4)
+	t.tween_property(flames, "scale", Vector3(1, 0.05, 1), 0.4)
+	t.tween_callback(flames.queue_free)
 
 
 func set_open(v: bool) -> void:

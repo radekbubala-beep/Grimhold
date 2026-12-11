@@ -18,6 +18,10 @@ static func _build() -> Array:
 		{"id": "staff_0", "n": 1, "station": "", "cost": {"wood": 8, "stone": 4}},
 		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 4}},
 		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 3, "fiber": 3}},
+		{"id": "bomb", "n": 2, "station": "alchemy", "node": "bomb", "cost": {"stone": 4, "fiber": 3, "herb": 2}},
+		{"id": "recall", "n": 1, "station": "alchemy", "node": "recall", "cost": {"herb": 2, "crystal": 1}},
+		{"id": "phoenix", "n": 1, "station": "alchemy", "node": "phoenix", "cost": {"herb": 8, "crystal": 6}},
+		{"id": "hook", "n": 1, "station": "workbench", "node": "hook", "cost": {"wood": 6, "fiber": 12, "iron": 3}},
 		{"id": "armor_1", "n": 1, "station": "workbench", "cost": {"fiber": 16, "wood": 8}},
 		{"id": "armor_2", "n": 1, "station": "forge", "cost": {"iron": 14, "fiber": 10}},
 		{"id": "armor_3", "n": 1, "station": "forge", "cost": {"iron": 16, "crystal": 8}},
@@ -29,10 +33,10 @@ static func _build() -> Array:
 	return out
 
 
-## Recipes a given class can use (other classes' weapons are hidden).
-static func for_class(cls: String) -> Array:
+## Recipes a player can use: weapons of other classes and locked recipes are hidden.
+static func for_player(p: Player) -> Array:
 	return LIST.filter(func(r: Dictionary) -> bool:
-		return Items.DB[r.id].get("cls", cls) == cls)
+		return Items.DB[r.id].get("cls", p.cls) == p.cls and (not r.has("node") or p.knows(r.node)))
 
 
 static func find(id: String) -> Dictionary:

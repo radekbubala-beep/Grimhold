@@ -2,6 +2,7 @@ class_name PlayerActions
 extends Node
 ## Local input for tools, attacks, abilities and interaction + the host side that resolves them.
 
+const HOOK_REACH := 24.0
 const TOOLS: Array[String] = ["weapon", "axe", "pick", "hammer"]
 
 var player: Player
@@ -81,6 +82,10 @@ func _process(delta: float) -> void:
 			select(i)
 	if Input.is_action_just_pressed("hotbar_5"):
 		player.inv.req_quick.rpc_id(1, "potion_hp")
+	if Input.is_action_just_pressed("hotbar_6"):
+		throw_bomb()
+	if Input.is_action_just_pressed("hotbar_7"):
+		throw_hook()
 	# While a ghost is up R and the wheel rotate it and the left button places it (see Builder).
 	var placing := player.builder.current() != ""
 	if tool_name() != "hammer" and not placing:
@@ -214,6 +219,8 @@ func swing_tool() -> void:
 
 ## Tries to use the ability in the given slot. Returns true when it fired.
 func use_ability(slot: int) -> bool:
+	if slot >= player.abil.size():
+		return false
 	var id: String = player.abil[slot]
 	var a: Dictionary = Classes.ABIL[id]
 	if cds.get(id, 0.0) > 0.0:
@@ -247,6 +254,39 @@ func use_ability(slot: int) -> bool:
 	var point: Vector3 = hit.position if hit else player.eye() + dir * reach
 	point.y = 0.0 if not hit or hit.collider is Enemy else point.y
 	req_ability.rpc_id(1, id, player.eye(), dir, point)
+	return true
+
+
+func throw_bomb() -> void:
+	if player.inv.box.count("bomb") == 0:
+		if player.knows("bomb"):
+			Game.inst.hud.warn("Brak bomb. Zrobisz je w alchemii")
+		return
+	if cds.get("bomb", 0.0) > 0.0:
+		return
+	cds["bomb"] = 1.0
+	_swing()
+	req_bomb.rpc_id(1, player.eye(), player.aim_dir())
+
+
+func throw_hook() -> bool:
+	if not player.inv.has_tool("hook"):
+		if player.knows("hook"):
+			Game.inst.hud.warn("Nie masz haka. Zrobisz go w warsztacie")
+		return false
+	if cds.get("hook", 0.0) > 0.0:
+		return false
+	var hit := player.aim_ray(HOOK_REACH, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES)
+	if not hit:
+		Game.inst.hud.warn("Za daleko dla haka")
+		return false
+	if not player.spend(12.0):
+		Game.inst.hud.warn("Za mało kondycji")
+		return false
+	cds["hook"] = 5.0
+	_swing()
+	player.pull_to(hit.position)
+	req_rope.rpc_id(1, hit.position)
 	return true
 
 
@@ -318,6 +358,20 @@ func req_shot(kind: String, from: Vector3, dir: Vector3, power: float) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func req_bomb(from: Vector3, dir: Vector3) -> void:
+	if not _allowed() or from.distance_to(player.eye()) > 3.0 or player.inv.box.take("bomb", 1) == 0:
+		return
+	player.inv.push()
+	Game.inst.shots.fire("bomb", from, dir.normalized(), player.pid, 55.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_rope(to: Vector3) -> void:
+	if _allowed() and player.inv.has_tool("hook") and to.distance_to(player.global_position) < HOOK_REACH + 4.0:
+		Game.inst.fx.play.rpc("rope", player.global_position + Vector3.UP, {"to": to, "s": "bow"})
+
+
+@rpc("any_peer", "call_local", "reliable")
 func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> void:
 	if not _allowed() or unarmed() or id not in player.abil or from.distance_to(player.eye()) > 3.0:
 		return
@@ -367,6 +421,7 @@ func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> voi
 			await get_tree().create_timer(1.1, false).timeout
 			if is_inside_tree():
 				_area(point, 5.0, 95.0 * pw, 8.0)
+				g.structures.ignite(point, 5.0)
 
 
 func _area(c: Vector3, r: float, dmg: float, push: float) -> void:

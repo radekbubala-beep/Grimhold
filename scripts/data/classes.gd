@@ -1,5 +1,6 @@
 class_name Classes
-## The three prototype classes. Each player picks ABILITY_SLOTS abilities out of the class pool.
+## The three prototype classes. `pool` lists abilities in the order class mastery unlocks them (see Progress);
+## a player brings at most ABILITY_SLOTS of them.
 
 const ORDER: Array[String] = ["warrior", "archer", "mage"]
 const ABILITY_SLOTS := 3
@@ -45,17 +46,22 @@ static var ABIL: Dictionary = {
 }
 
 
-static func default_abilities(cls: String) -> Array:
-	return DB[cls].pool.slice(0, ABILITY_SLOTS)
+static func unlocked(cls: String, level := 99) -> Array:
+	return DB[cls].pool.slice(0, maxi(1, level))
+
+
+static func default_abilities(cls: String, level := 99) -> Array:
+	return unlocked(cls, level).slice(0, ABILITY_SLOTS)
 
 
 ## Cleans a loadout coming from the network.
-static func valid_abilities(cls: String, wanted: Array) -> Array:
+static func valid_abilities(cls: String, wanted: Array, level := 99) -> Array:
 	var out := []
+	var known := unlocked(cls, level)
 	for a: Variant in wanted:
-		if a in DB[cls].pool and a not in out and out.size() < ABILITY_SLOTS:
+		if a in known and a not in out and out.size() < ABILITY_SLOTS:
 			out.append(a)
-	for a: String in DB[cls].pool:
+	for a: String in known:
 		if out.size() < ABILITY_SLOTS and a not in out:
 			out.append(a)
 	return out

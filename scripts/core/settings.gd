@@ -14,7 +14,7 @@ var vol_master := 0.8
 var vol_music := 0.6
 var vol_sfx := 0.8
 var last_ip := "127.0.0.1"
-var profile := {"currency": 0, "best": 0, "runs": []}
+var profile := {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}}
 
 
 func _ready() -> void:
@@ -33,6 +33,7 @@ func _ready() -> void:
 		var data: Variant = JSON.parse_string(f.get_as_text())
 		if data is Dictionary:
 			profile.merge(data, true)
+			profile.tree = profile.tree.filter(func(id: Variant) -> bool: return Progress.TREE.has(id))
 	_apply()
 
 
@@ -69,7 +70,45 @@ func record_run(stats: Dictionary) -> int:
 	runs.push_front({"nights": stats.nights, "kills": stats.kills, "cls": stats.get("cls", ""),
 		"party": stats.get("party", 1), "date": Time.get_date_string_from_system()})
 	runs.resize(mini(runs.size(), 50))
+	save_profile()
+	return earned
+
+
+func save_profile() -> void:
 	var f := FileAccess.open(PROFILE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(profile, "\t"))
-	return earned
+
+
+# --- Progression ------------------------------------------------------------------
+
+func mastery(cls: String) -> int:
+	return int(profile.mastery.get(cls, 0))
+
+
+func mastery_level(cls: String) -> int:
+	return Progress.level(mastery(cls))
+
+
+## Returns true when the class reached a new level. The caller saves the profile.
+func add_mastery(cls: String, points: int) -> bool:
+	var before := mastery_level(cls)
+	profile.mastery[cls] = mastery(cls) + points
+	return mastery_level(cls) > before
+
+
+func buy_node(id: String) -> bool:
+	if not Progress.can_buy(id, profile.tree, int(profile.currency)):
+		return false
+	profile.currency = int(profile.currency) - int(Progress.TREE[id].cost)
+	profile.tree.append(id)
+	save_profile()
+	return true
+
+
+## Free between runs (GDD ch. 6).
+func refund_tree() -> void:
+	for id: String in profile.tree:
+		profile.currency = int(profile.currency) + int(Progress.TREE[id].cost)
+	profile.tree = []
+	save_profile()

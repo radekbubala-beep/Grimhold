@@ -15,6 +15,8 @@ func play(kind: String, pos: Vector3, a: Dictionary) -> void:
 		"beam":
 			Sfx.at("chain", pos)
 			beam(a.points, a.c)
+		"rope":
+			beam(PackedVector3Array([pos, a.to]), Color("8e7a5c"), 0.6, 0.0)
 		"zone":
 			Sfx.at("heal", pos)
 			zone(pos, a.r, a.t, a.c)
@@ -82,17 +84,17 @@ func meteor(pos: Vector3, r: float, seconds: float) -> void:
 		ball.queue_free())
 
 
-func beam(points: PackedVector3Array, color: Color) -> void:
+func beam(points: PackedVector3Array, color: Color, seconds := 0.25, glow := 5.0) -> void:
 	for i in points.size() - 1:
 		var a := points[i]
 		var b := points[i + 1]
 		if a.distance_to(b) < 0.1:
 			continue
-		var mi := Grey.box(self, Vector3(0.09, 0.09, a.distance_to(b)), (a + b) * 0.5, Grey.flat(color, 5.0))
+		var mi := Grey.box(self, Vector3(0.09, 0.09, a.distance_to(b)), (a + b) * 0.5, Grey.flat(color, glow))
 		var dir := (b - a).normalized()
 		mi.look_at_from_position((a + b) * 0.5, b, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 		var t := create_tween()
-		t.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), 0.25)
+		t.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), seconds)
 		t.tween_callback(mi.queue_free)
 
 

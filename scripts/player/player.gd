@@ -13,6 +13,7 @@ var pid := 1
 var nick := ""
 var cls := "warrior"
 var abil: Array = []
+var tree: Array = []  ## Unlocks of this account (Progress.TREE).
 var local := false
 
 # Replicated by the host
@@ -33,6 +34,8 @@ var hurt_flash := 0.0
 var _sta_wait := 0.0
 var _dash := Vector3.ZERO
 var _dash_t := 0.0
+var _hook := Vector3.ZERO
+var _hook_t := 0.0
 var _send_t := 0.0
 var _stride := 0.0
 var _step_from := Vector3.ZERO
@@ -60,11 +63,35 @@ func info() -> Dictionary:
 	return Classes.DB[cls]
 
 
+func knows(node: String) -> bool:
+	return Net.sandbox or node in tree
+
+
+## Owner: the class reached a new mastery level during the run.
+func learn(level: int) -> void:
+	_req_learn.rpc_id(1, level)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_learn(level: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and (id == pid or id == 0):
+		_set_abil.rpc(Classes.valid_abilities(cls, abil, level))
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_abil(now: Array) -> void:
+	abil = now
+	if local:
+		Game.inst.hud.fill_abilities()
+
+
 func setup(id: int, data: Dictionary) -> void:
 	pid = id
 	nick = data.name
 	cls = data.cls
-	abil = data.abil
+	abil = data.abil.duplicate()
+	tree = data.get("tree", [])
 	max_hp = info().hp
 	hp = max_hp
 	max_mana = info().mana
@@ -230,9 +257,35 @@ func dash(dir: Vector3, seconds: float, hop := 0.0) -> void:
 		velocity.y = hop
 
 
+func pull_to(point: Vector3) -> void:
+	_hook = point
+	_hook_t = 1.6
+
+
+func teleport(to: Vector3) -> void:
+	global_position = to
+	velocity = Vector3.ZERO
+	_hook_t = 0.0
+	_dash_t = 0.0
+
+
+## Flight on the grappling hook. Ends at the target with a hop that carries over the edge of a wall.
+func _hook_move(delta: float) -> void:
+	_hook_t -= delta
+	var to := _hook - global_position
+	velocity = to.normalized() * 19.0
+	move_and_slide()
+	if to.length() < 1.3 or _hook_t <= 0.0 or downed:
+		_hook_t = 0.0
+		velocity = (to * Vector3(1, 0, 1)).normalized() * 5.0 + Vector3.UP * 5.0
+
+
 func _local_move(delta: float) -> void:
 	if Devtools.on("fly"):
 		_fly(delta)
+		return
+	if _hook_t > 0.0:
+		_hook_move(delta)
 		return
 	var wish := Vector3.ZERO
 	var speed: float = info().speed * Devtools.num("speed", 1.0)
@@ -333,6 +386,14 @@ func hurt(amount: float, from: Vector3) -> void:
 		if to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
 			amount *= 0.2
 			blocked = true
+	if amount >= hp and inv.box.take("phoenix", 1) > 0:
+		inv.push()
+		_vitals.rpc(max_hp * 0.5, false)
+		Game.inst.fx.play.rpc("ring", global_position, {"r": 6.0, "c": Color("ffb35a"), "s": "awaken"})
+		for e: Enemy in Game.inst.raid.within(global_position, 6.0):
+			e.stun(2.0)
+		Game.inst.toast_all("%s powstaje z popiołów!" % nick)
+		return
 	hp = maxf(0.0, hp - amount)
 	_vitals.rpc(hp, hp <= 0.0)
 	_hurt_fx.rpc_id(pid, blocked)

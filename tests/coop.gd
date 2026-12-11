@@ -46,6 +46,8 @@ func _host() -> void:
 	ok(Net.host() == OK, "host nasluchuje")
 	await secs(0.3)
 	ok(await until(func() -> bool: return Net.players.size() == 2, 15.0), "klient dolacza do lobby")
+	Settings.profile.mastery = {}
+	Settings.profile.tree = []
 	Net.set_my_loadout("warrior", Classes.default_abilities("warrior"), true)
 	ok(await until(func() -> bool: return Net.everyone_ready()), "klient gotowy")
 	Net.start_match()
@@ -56,6 +58,8 @@ func _host() -> void:
 		if p != g.me():
 			other = p
 	ok(other != null and other.cls == "mage", "klient gra magiem")
+	ok(g.me().abil == ["charge"] and other.abil.size() == 3, "maestria kazdego gracza osobno")
+	ok(other.knows("shrine") and not g.me().knows("shrine"), "drzewko kazdego gracza osobno")
 	ok(not other._gear.is_empty() and not other._gear[0].visible, "postac klienta bez broni")
 	other.inv.full_kit()
 	await secs(0.1)
@@ -74,6 +78,8 @@ func _host() -> void:
 	e.max_hp = 400.0
 	e.root(60.0)
 	e._cd = 60.0
+	g.me().learn(2)
+	ok(g.me().abil == ["charge", "whirl"], "awans hosta w trakcie gry")
 	ok(await until(func() -> bool: return e.hp < 400.0), "zaklecie klienta rani potwora hosta")
 	# Downed client is revived by the host.
 	other.hurt(9999.0, Vector3.ZERO)
@@ -97,6 +103,8 @@ func _client() -> void:
 	ok(Net.join("127.0.0.1") == OK, "laczenie")
 	ok(await until(func() -> bool: return Net.players.size() == 2), "lista graczy")
 	await secs(0.5)
+	Settings.profile.mastery = {"mage": 9999}
+	Settings.profile.tree = ["shrine"]
 	Net.set_my_loadout("mage", ["meteor", "nova", "chain"], true)
 	ok(await until(func() -> bool: return Game.inst != null and Game.inst.started, 15.0), "start meczu")
 	var g := Game.inst
@@ -120,6 +128,7 @@ func _client() -> void:
 	ok(e.global_position.distance_to(me.global_position) < 8.0, "pozycja potwora zsynchronizowana")
 	me.act.req_shot.rpc_id(1, "bolt", me.eye(), (e.center() - me.eye()).normalized(), 1.0)
 	ok(await until(func() -> bool: return e.hp < e.max_hp or e.hp < 400.0), "obrazenia widoczne u klienta")
+	ok(g.players[1].abil == ["charge", "whirl"], "klient widzi awans hosta")
 	ok(await until(func() -> bool: return me.downed), "klient lezy")
 	ok(await until(func() -> bool: return not me.downed), "klient podniesiony")
 	ok(await until(func() -> bool: return g.hud._reward.visible), "nagroda o swicie u klienta")

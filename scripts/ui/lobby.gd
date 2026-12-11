@@ -30,7 +30,7 @@ func _ready() -> void:
 	main.add_child(UI.label("Wybierz klasę", 42, UI.BONE, true))
 	var row := UI.hbox(main, 20)
 	for c in Classes.ORDER:
-		_picks[c] = Classes.default_abilities(c)
+		_picks[c] = Classes.default_abilities(c, Settings.mastery_level(c))
 		row.add_child(_card(c))
 	_abil_title = UI.label("", 24, UI.BONE, true)
 	main.add_child(_abil_title)
@@ -52,6 +52,7 @@ func _ready() -> void:
 	_tempo.disabled = not Net.is_host()
 	_tempo.item_selected.connect(func(i: int) -> void: Net.set_tempo(i))
 	side.add_child(_tempo)
+	side.add_child(UI.button("Drzewko progresji", _show_tree))
 	_start = UI.button("", _on_start)
 	_start.custom_minimum_size.y = 64
 	_start.add_theme_font_size_override("font_size", 24)
@@ -60,7 +61,7 @@ func _ready() -> void:
 	Net.roster_changed.connect(_refresh)
 	var mine := Net.me()
 	_cls = mine.cls
-	_picks[_cls] = mine.abil.duplicate()
+	_picks[_cls] = Classes.valid_abilities(_cls, mine.abil, Settings.mastery_level(_cls))
 	_select(_cls)
 
 
@@ -73,8 +74,13 @@ func _card(c: String) -> Button:
 	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 28)
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	var ic := IconRect.make(d.icon, 110, Color(d.color).lightened(0.25))
-	ic.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_child(ic)
+	ic.size_flags_horizontal = SIZE_EXPAND | SIZE_SHRINK_BEGIN
+	var head := UI.hbox(v)
+	head.mouse_filter = MOUSE_FILTER_IGNORE
+	head.add_child(ic)
+	var rank := UI.label("Maestria %d" % Settings.mastery_level(c), 18, Color(d.color).lightened(0.35))
+	rank.size_flags_vertical = SIZE_SHRINK_BEGIN
+	head.add_child(rank)
 	v.add_child(UI.label(d.name, 36, UI.BONE, true))
 	# Two lines for everybody, so the bars of all cards line up.
 	var tag := UI.wrap(UI.label(d.tag, 18, UI.DIM), 200)
@@ -122,8 +128,14 @@ func _fill_abilities() -> void:
 		_abil_row.remove_child(c)
 		c.queue_free()
 	var chosen: Array = _picks[_cls]
-	_abil_title.text = "Umiejętności: wybierz %d z %d" % [Classes.ABILITY_SLOTS, Classes.DB[_cls].pool.size()]
+	var known := Classes.unlocked(_cls, Settings.mastery_level(_cls))
+	_abil_title.text = Progress.mastery_text(Settings.mastery(_cls))
+	if known.size() > Classes.ABILITY_SLOTS:
+		_abil_title.text += "   ·   wybierz %d z %d umiejętności" % [Classes.ABILITY_SLOTS, known.size()]
 	for id: String in Classes.DB[_cls].pool:
+		if id not in known:
+			_abil_row.add_child(_locked(id))
+			continue
 		var a: Dictionary = Classes.ABIL[id]
 		var color: Color = Classes.DB[_cls].color
 		var on := id in chosen
@@ -147,6 +159,32 @@ func _fill_abilities() -> void:
 		v.add_child(UI.wrap(UI.label(a.desc, 15, UI.DIM), 120))
 		v.add_child(UI.label("%d s   ·   %s" % [a.cd, UI.cost_of(a)], 15, UI.STAMINA.darkened(0.1)))
 		_abil_row.add_child(b)
+
+
+func _locked(id: String) -> Button:
+	var b := UI.button("", func() -> void: pass)
+	b.disabled = true
+	b.focus_mode = FOCUS_NONE
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = 210
+	var v := UI.vbox(b, 6)
+	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	var ic := IconRect.make("lock", 52, UI.DIM.darkened(0.4))
+	ic.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	v.add_child(ic)
+	v.add_child(UI.label(Classes.ABIL[id].name, 20, UI.DIM))
+	v.add_child(UI.wrap(UI.label(Classes.ABIL[id].desc, 15, UI.DIM.darkened(0.2)), 120))
+	v.add_child(UI.label("Od maestrii %d" % (Classes.DB[_cls].pool.find(id) + 1), 16, UI.EMBER.darkened(0.15)))
+	return b
+
+
+func _show_tree() -> void:
+	var t := TreeScreen.new()
+	add_child(t)
+	t.closed.connect(func() -> void:
+		t.queue_free()
+		_push())
 
 
 ## A full loadout swaps out its oldest pick, so one click is always enough.

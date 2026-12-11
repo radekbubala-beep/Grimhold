@@ -47,6 +47,10 @@ func start(cls: String, abil: Array, equipped := true) -> Game:
 
 
 func _run() -> void:
+	print("== maestria i drzewko")
+	await _progress_run()
+	for cls in Classes.ORDER:
+		Settings.profile.mastery[cls] = 9999
 	for cls in Classes.ORDER:
 		print("== ", cls)
 		await _class_run(cls)
@@ -73,6 +77,172 @@ func _run() -> void:
 	print("  nie zagraly w tescie: ", Sfx.CLIPS.keys().filter(func(id: String) -> bool: return not Sfx._last.has(id)))
 	print("RESULT %d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _progress_run() -> void:
+	var old: Dictionary = Settings.profile.duplicate(true)
+	Settings.profile.merge({"tree": [], "mastery": {}, "currency": 70}, true)
+	# Mastery: one ability at the start, the next ones during the run.
+	var g := await start("warrior", Classes.DB.warrior.pool)
+	var p := g.me()
+	ok(p.abil == ["charge"] and g.hud._abil.size() == 1, "na start jedna umiejetnosc")
+	ok(not p.act.use_ability(1) and p.act.use_ability(0), "pusty slot nic nie robi")
+	g.gain_mastery(Progress.MASTERY[1])
+	await frames(2)
+	ok(p.abil == ["charge", "whirl"] and g.hud._abil.size() == 2, "maestria 2 daje druga umiejetnosc w trakcie gry")
+	g.gain_mastery(Progress.MASTERY[2])
+	await frames(2)
+	ok(p.abil.size() == 3, "maestria 3 daje trzecia")
+	g.gain_mastery(Progress.MASTERY[3])
+	await frames(2)
+	ok(p.abil.size() == 3 and Classes.unlocked("warrior", Settings.mastery_level("warrior")).size() == 4, "czwarta do wyboru w lobby")
+	ok(Settings.mastery_level("mage") == 1, "maestria maga osobno")
+	# Without the tree its content does not exist.
+	ok(not Parts.known("slit", p) and not Recipes.for_player(p).any(func(r: Dictionary) -> bool: return r.id == "bomb"), "bez drzewka nie ma nowych rzeczy")
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	p.inv.give("wood", 40, false)
+	g.structures.req_place.rpc_id(1, "slit", Vector3(3, 0, 0), 0.0)
+	ok(g.structures.all.size() == 1, "host nie stawia nieodblokowanej budowli")
+	g.start_night()
+	await frames(2)
+	g.raid.kill_all()
+	await frames(5)
+	ok(g.phase == Game.Phase.DAY, "noc 1 za nami")
+	Net.leave_to_menu()
+	await frames(5)
+	ok(int(Settings.profile.currency) == 70 + Tuning.currency_for(1), "wyjscie z gry tez wyplaca popiol za przetrwana noc")
+	# Buying on the real screen.
+	Settings.profile.currency = 70
+	await press(find_button("Drzewko progresji"))
+	await press(find_button("Dół ze smołą"))
+	ok(find_button("Odblokuj za 45") == null, "zablokowany wezel wymaga poprzedniego")
+	await press(find_button("Strzelnica"))
+	await press(find_button("Odblokuj za 20"))
+	ok("slit" in Settings.profile.tree and Settings.profile.currency == 50, "zakup strzelnicy")
+	await press(find_button("Dół ze smołą"))
+	await press(find_button("Odblokuj za 45"))
+	ok("tar" in Settings.profile.tree and Settings.profile.currency == 5, "zakup smoly")
+	await press(find_button("Odzyskaj cały popiół"))
+	ok(Settings.profile.tree.is_empty() and Settings.profile.currency == 70, "zwrot popiolu")
+	for id: String in Progress.TREE:
+		Settings.profile.currency = 1000
+		ok(Settings.buy_node(id), "da sie kupic: " + id)
+	await press(find_button("Wróć"))
+	await _tree_run()
+	Settings.profile = old
+	Settings.save_profile()
+
+
+## Everything the tree unlocks, in a real run.
+func _tree_run() -> void:
+	var g := await start("mage", [])
+	var p := g.me()
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	p.global_position = Vector3(0, 0.1, 0)
+	await frames(3)
+	for id: String in ["wood", "stone", "fiber", "iron", "herb", "crystal"]:
+		p.inv.give(id, 50, false)
+	# Free the ground of trees and rocks.
+	for n in g.world.nodes:
+		if n.position.length() < 22.0:
+			n.deplete(Vector3.ZERO)
+	await frames(3)
+	var built := {}
+	var spots := {"slit": Vector3(5, 0, 0), "tar": Vector3(-6, 0, 0), "ballista": Vector3(2.5, 0, 3), "bell": Vector3(-2.5, 0, 3),
+		"shrine": Vector3(0, 0, 4), "frost": Vector3(5, 0, 5), "portal": Vector3(-5, 0, 4)}
+	for id: String in spots:
+		g.structures.req_place.rpc_id(1, id, spots[id], 0.0)
+		await frames(2)
+		built[id] = g.structures.all.values().back()
+		ok(built[id].part == id, "zbudowane: " + id)
+	var far: Structure = g.structures.all[g.structures.place("portal", Vector3(15, 0, 12), 0.0)]
+	g.structures.place("alchemy", Vector3(-2, 0, 0.2), 0.0)
+	g.structures.place("workbench", Vector3(2, 0, -1), 0.0)
+	await frames(3)
+	for id: String in ["bomb", "recall", "phoenix", "hook"]:
+		p.inv.req_craft.rpc_id(1, id)
+		ok(p.inv.box.count(id) > 0, "wytworzone: " + id)
+	built.portal.interact(p)
+	ok(p.global_position.distance_to(far.position) < 3.0, "portal przenosi")
+	await frames(5)
+	p.inv.req_use.rpc_id(1, p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "recall"))
+	ok(p.global_position.distance_to(g.structures.heart().position) < 3.5 and p.inv.box.count("recall") == 0, "kamien powrotu")
+	p.global_position = Vector3(0, 0.1, 2.0)
+	p.hp = 40.0
+	await secs(2.2)
+	ok(p.hp > 40.0, "kapliczka leczy")
+	g.start_night()
+	g.raid.stop()
+	await frames(2)
+	p.global_position = Vector3(1.5, 0.1, 1.5)
+	var e := await _dummy(g, p, 4.0)
+	built.bell.interact(p)
+	await frames(2)
+	ok(e._stun_t > 2.0 and built.bell.wait() > 30, "dzwon oglusza")
+	e.global_position = spots.frost + Vector3(0, 0, -3)
+	await secs(0.6)
+	ok(e._slow_t > 0.0, "totem spowalnia")
+	# Ballista pierces two monsters in a row.
+	var e2 := await _dummy(g, p, 4.0)
+	e.global_position = Vector3(2.5, 0, -4)
+	e2.global_position = Vector3(2.5, 0, -9)
+	g.structures.remove(g.structures.all.values().filter(func(s: Structure) -> bool: return s.part == "workbench")[0].sid)
+	await frames(3)
+	var hp1 := e.hp
+	var hp2 := e2.hp
+	p.yaw = 0.0
+	p.pitch = -0.2
+	p.global_position = Vector3(2.5, 0.1, 4.6)
+	built.ballista.interact(p)
+	await secs(0.6)
+	ok(e.hp <= hp1 - 80.0 and e2.hp <= hp2 - 80.0, "belt przebija dwa potwory: %s %s" % [e.hp, e2.hp])
+	# Tar slows, a bomb sets it on fire.
+	e.global_position = spots.tar
+	e._slow_t = 0.0
+	await secs(0.5)
+	ok(e._slow_t > 0.0, "smola spowalnia")
+	p.global_position = spots.tar + Vector3(0, 0.1, 5)
+	p.yaw = 0.0
+	p.pitch = -0.2
+	await frames(3)
+	var bombs := p.inv.box.count("bomb")
+	hp1 = e.hp
+	await tap(KEY_6)
+	await secs(1.5)
+	ok(p.inv.box.count("bomb") == bombs - 1 and e.hp < hp1 - 40.0, "6: bomba")
+	ok(built.tar.fire_t > 0.0, "bomba podpala smole")
+	await secs(7.0)
+	ok(built.tar.fire_t <= 0.0 and built.tar.hp < 90.0, "smola sie wypala")
+	# The artifact's wrath.
+	e2.global_position = Vector3(0, 0, -11)
+	hp2 = e2.hp
+	p.global_position = Vector3(0, 0.1, -3.5)
+	look_at_point(p, Vector3(0, 0.7, -6))
+	await secs(0.4)
+	var gems := p.inv.box.count("crystal")
+	ok(p.act.prompt_text.contains("Gniew"), "podpowiedz: " + p.act.prompt_text)
+	await tap(KEY_E)
+	ok(e2.hp <= hp2 - 59.0 and p.inv.box.count("crystal") == gems - 3, "gniew artefaktu")
+	# The hook carries to the top of a tall wall.
+	g.structures.place("wall", Vector3(0, 0, 14), 0.0)
+	g.structures.place("wall", Vector3(0, 2, 14), 0.0)
+	p.global_position = Vector3(0, 0.1, 6.5)
+	look_at_point(p, Vector3(0, 3.8, 14))
+	await secs(0.5)
+	await tap(KEY_7)
+	var top := 0.0
+	for i in 60:
+		await frames(1)
+		top = maxf(top, p.global_position.y)
+	ok(top > 2.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
+	p.hurt(9999.0, Vector3.ZERO)
+	await frames(2)
+	ok(not p.downed and p.hp > 0.0 and p.inv.box.count("phoenix") == 0, "pioro feniksa ratuje")
+	p.hurt(9999.0, Vector3.ZERO)
+	await frames(3)
+	ok(p.downed and g.phase == Game.Phase.OVER, "drugi raz juz nie")
+	Net.leave_to_menu()
+	await frames(5)
 
 
 func _class_run(cls: String) -> void:

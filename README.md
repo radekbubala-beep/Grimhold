@@ -9,8 +9,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | --- | --- |
 | WASD, Shift, Space | move, sprint, jump |
 | 1 / 2 / 3 / 4 / 5 | weapon / axe / pickaxe / hammer / drink a health potion |
+| 6, 7 | throw a fire bomb, grappling hook (once unlocked in the tree) |
 | LMB, RMB | attack (or use the tool), class secondary: block / aim / fireball |
-| Q, R, F | abilities chosen in the lobby (R rotates while placing a piece) |
+| Q, R, F | abilities (R rotates while placing a piece) |
 | E | interact, pick up; hold to revive a team mate |
 | Tab | inventory and crafting |
 | Hammer: LMB / RMB | place / build menu. R or wheel turns by 90°, Alt places freely (wheel: 15°), X dismantles |
@@ -36,7 +37,7 @@ live balance values, debug views, a console. Balance edits last until you leave 
 
 | Path | Contents |
 | --- | --- |
-| `scripts/data` | all numbers: classes, abilities, items, recipes, build pieces, monsters, `tuning.gd` |
+| `scripts/data` | all numbers: classes, abilities, progression tree, items, recipes, build pieces, monsters, `tuning.gd` |
 | `scripts/core` | autoloads: `Net` (session, lobby), `Settings` (options, account profile), `Sfx` (sounds, music) |
 | `scripts/world` | `Game` (phase clock) and systems: world, structures, raid, enemies, projectiles, drops, effects |
 | `scripts/player` | movement and health, actions and abilities, inventory, hammer, first-person hands |
@@ -67,5 +68,9 @@ They write to the game's user data folder; point `APPDATA` somewhere else to kee
   pickaxe, hammer and weapon, crafted by hand in [Tab]. Until then: fists, no abilities. Tools work while carried.
 - Dawn restores the artifact and all players to full health and lifts downed players.
 - Repair: a fifth of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
-- Each player picks 3 of 4 class abilities. Permanent currency has the working name "popiół dusz".
+- Each class starts with one ability. Class mastery (points for every kill and dawn, kept between runs) unlocks the second,
+  third and fourth; a player brings at most three. Unlocks 2 and 3 arrive in the middle of a run.
+- The progression tree (`scripts/data/progress.gd`) is bought with ash, refunds are free and no node is a percentage bonus.
+  Each player builds and crafts what they unlocked; anyone may use the result. Leaving a run pays for nights survived.
+- Permanent currency has the working name "popiół dusz".
 - A clear field pulls the next group of monsters forward, so a night can end early.

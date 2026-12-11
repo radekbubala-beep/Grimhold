@@ -225,6 +225,7 @@ func _die(eid: int) -> void:
 		return
 	var e: Enemy = all[eid]
 	all.erase(eid)
+	Game.inst.gain_mastery(Progress.KILL_POINTS.get(e.kind, 2))
 	if e.kind == "boss":
 		Sfx.at("boss", e.center(), 4.0, 0.75, 120.0)
 	else:

@@ -28,6 +28,8 @@ var _toast_big: Label
 var _toast: Label
 var _tools: Array[HudSlot] = []
 var _abil: Array[HudSlot] = []
+var _abil_row: HBoxContainer
+var _mastery: Label
 var _team: VBoxContainer
 var _team_rows := {}
 var _feed: VBoxContainer
@@ -132,22 +134,23 @@ func _build_hud() -> void:
 	tools.add_theme_constant_override("separation", 8)
 	_at(tools, Vector2(0.5, 1), Vector2(-250, -104), Vector2(500, 84))
 	for d: Array in [[me.info().icon, "1", me.info().color.lightened(0.25)], ["axe", "2", UI.BONE], ["pick", "3", UI.BONE],
-			["hammer", "4", UI.BONE], ["flask", "5", Color("c8463c")]]:
+			["hammer", "4", UI.BONE], ["flask", "5", Color("c8463c")], ["bomb", "6", Color("ff8a3c")], ["hook", "7", UI.BONE]]:
 		var s := HudSlot.make(62, d[0], d[1], d[2])
 		tools.add_child(s)
 		_tools.append(s)
+
+	_tools[6].cooldown_max = 5.0
 
 	# Bottom right: abilities.
 	var ab := HBoxContainer.new()
 	ab.alignment = BoxContainer.ALIGNMENT_END
 	ab.add_theme_constant_override("separation", 10)
 	_at(ab, Vector2(1, 1), Vector2(-344, -122), Vector2(320, 104))
-	for i in me.abil.size():
-		var a: Dictionary = Classes.ABIL[me.abil[i]]
-		var s := HudSlot.make(80, a.icon, ["Q", "R", "F"][i], me.info().color.lightened(0.35))
-		s.cooldown_max = a.cd
-		ab.add_child(s)
-		_abil.append(s)
+	_abil_row = ab
+	fill_abilities()
+	_mastery = _at(UI.hud_label("", 15, UI.DIM), Vector2(1, 1), Vector2(-344, -150), Vector2(320, 24))
+	_mastery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mastery.visible = not Net.sandbox
 
 	# Right edge: pickups.
 	_feed = VBoxContainer.new()
@@ -175,6 +178,20 @@ func _centered(size: int, anchor_y: float, y: float, color := UI.BONE, display :
 	_at(l, Vector2(0.5, anchor_y), Vector2(-600, y), Vector2(1200, size * 1.6))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
+
+
+## Again whenever mastery unlocks an ability during the run.
+func fill_abilities() -> void:
+	for s in _abil:
+		s.queue_free()
+	_abil.clear()
+	var me := Game.inst.me()
+	for i in me.abil.size():
+		var a: Dictionary = Classes.ABIL[me.abil[i]]
+		var s := HudSlot.make(80, a.icon, ["Q", "R", "F"][i], me.info().color.lightened(0.35))
+		s.cooldown_max = a.cd
+		_abil_row.add_child(s)
+		_abil.append(s)
 
 
 # --- API used by the game -------------------------------------------------------------
@@ -374,6 +391,13 @@ func _process(delta: float) -> void:
 	for i in PlayerActions.TOOLS.size():
 		_tools[i].affordable = me.act.has_slot(i) and (i > 0 or not me.act.unarmed())
 	_tools[4].count = me.inv.box.count("potion_hp")
+	var bombs := me.inv.box.count("bomb")
+	_tools[5].visible = bombs > 0 or me.knows("bomb")
+	_tools[5].count = bombs
+	_tools[6].visible = me.knows("hook") or me.inv.box.count("hook") > 0
+	_tools[6].affordable = me.inv.has_tool("hook")
+	_tools[6].cooldown = me.act.cds.get("hook", 0.0)
+	_mastery.text = Progress.mastery_text(Settings.mastery(me.cls))
 	for i in _abil.size():
 		var id: String = me.abil[i]
 		_abil[i].cooldown = me.act.cds.get(id, 0.0)

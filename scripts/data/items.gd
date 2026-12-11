@@ -30,6 +30,14 @@ static func _build() -> Dictionary:
 			"color": Color("c8463c"), "heal": 60, "desc": "Przywraca 60 życia."},
 		"potion_sta": {"name": "Eliksir wigoru", "kind": "use", "stack": 5, "icon": "flask",
 			"color": Color("d9b23f"), "vigor": true, "desc": "Odnawia całą kondycję i manę."},
+		"bomb": {"name": "Bomba ogniowa", "kind": "throw", "stack": 10, "icon": "bomb", "color": Color("ff8a3c"),
+			"desc": "Rzut: klawisz [6]."},
+		"hook": {"name": "Hak z liną", "kind": "tool", "stack": 1, "icon": "hook", "color": Color("c9c2b0"),
+			"desc": "Przyciąga cię do celu. Klawisz [7]."},
+		"recall": {"name": "Kamień powrotu", "kind": "use", "stack": 5, "icon": "recall", "color": Color("8fd0ff"),
+			"recall": true, "desc": "Przenosi do artefaktu. Prawy przycisk."},
+		"phoenix": {"name": "Pióro feniksa", "kind": "charm", "stack": 1, "icon": "feather", "color": Color("ffb35a"),
+			"desc": "Noszone ratuje przed śmiercią."},
 	}
 	var lines := {
 		"sword": ["warrior", "sword", ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]],

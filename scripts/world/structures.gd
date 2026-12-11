@@ -4,6 +4,11 @@ extends Node3D
 
 const TOUCH := Vector3.ONE * 0.12  ## How far apart two pieces may be and still hold each other.
 
+const WRATH_COST := 3
+const TAR_FIRE := 7.0  ## Seconds tar burns...
+const TAR_WEAR := 34.0  ## ...the health it loses each time...
+const TAR_REST := 4.0  ## ...and how long it cannot catch fire again.
+
 var all := {}  ## sid -> Structure
 var boxes := {}  ## sid -> ItemBox (chests; mirrored on clients for crafting)
 var _next := 1
@@ -125,6 +130,8 @@ func req_place(part: String, pos: Vector3, yaw: float) -> void:
 	if not verdict.ok:
 		Game.inst.toast_to(p.pid, verdict.why)
 		return
+	if not Parts.known(part, p):
+		return
 	if part != "heart" and not p.inv.has_tool("hammer"):
 		Game.inst.toast_to(p.pid, "Potrzebny młotek")
 		return
@@ -227,6 +234,121 @@ func _toggle(sid: int, v: bool) -> void:
 	if all.has(sid):
 		all[sid].set_open(v)
 		Sfx.at("gate", all[sid].position)
+
+
+# --- Pieces from the progression tree ----------------------------------------------
+
+@rpc("any_peer", "call_local", "reliable")
+func req_activate(sid: int, dir: Vector3) -> void:
+	if not multiplayer.is_server() or not all.has(sid):
+		return
+	var g := Game.inst
+	var p := g.sender_player()
+	var s: Structure = all[sid]
+	if p == null or p.downed or s.wait() > 0 or s.position.distance_to(p.global_position) > 6.0:
+		return
+	match s.part:
+		"ballista":
+			_fire_ballista(s, p, (dir * Vector3(1, 0, 1)).normalized())
+			_used.rpc(sid, 2.5)
+		"bell":
+			g.fx.play.rpc("ring", s.position, {"r": 18.0, "c": Color("c9a53b"), "s": "horn"})
+			for e: Enemy in g.raid.within(s.position, 18.0):
+				e.stun(3.0)
+			_used.rpc(sid, 40.0)
+		"heart":
+			if not p.knows("wrath") or g.phase != Game.Phase.NIGHT:
+				return
+			if not ItemBox.can_pay([p.inv.box], {"crystal": WRATH_COST}):
+				g.toast_to(p.pid, "Artefakt żąda kryształów: %d" % WRATH_COST)
+				return
+			ItemBox.pay([p.inv.box], {"crystal": WRATH_COST})
+			p.inv.push()
+			g.fx.play.rpc("ring", s.position, {"r": 12.0, "c": Color("a06be0"), "s": "slam"})
+			for e: Enemy in g.raid.within(s.position, 12.0):
+				e.take(60.0, p.pid, ((e.global_position - s.position) * Vector3(1, 0, 1)).normalized() * 12.0)
+			_used.rpc(sid, 12.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _used(sid: int, seconds: float) -> void:
+	if all.has(sid):
+		all[sid].ready_at = Game.inst.elapsed + seconds
+
+
+## Helps the gunner: aims at the monster closest to where the player looks.
+func _fire_ballista(s: Structure, p: Player, flat: Vector3) -> void:
+	if flat.length() < 0.5:
+		flat = Basis(Vector3.UP, p.yaw) * Vector3.FORWARD
+	var from := s.position + Vector3.UP * 1.5
+	var dir := flat
+	var best := 0.9
+	for e: Enemy in Game.inst.raid.within(s.position, 34.0):
+		var to := e.center() - from
+		var dot := flat.dot((to * Vector3(1, 0, 1)).normalized())
+		if dot > best:
+			best = dot
+			dir = to.normalized()
+	Game.inst.shots.fire("ballista", from, dir, p.pid, 90.0)
+
+
+## Owner of the player. Portals form a circle in the order they were built.
+func walk_portal(from: Structure, p: Player) -> void:
+	var ids := all.keys().filter(func(id: int) -> bool: return all[id].part == "portal")
+	ids.sort()
+	if ids.size() < 2:
+		Game.inst.hud.warn("Postaw drugi portal")
+		return
+	p.teleport(spot_by(all[ids[(ids.find(from.sid) + 1) % ids.size()]]))
+	Sfx.play("nova")
+
+
+## Free place to stand next to a piece.
+func spot_by(s: Structure) -> Vector3:
+	var box := Vector3(0.7, 1.4, 0.7)
+	for r: float in [1.7, 2.4]:
+		for i in 8:
+			var at := s.position + s.basis * (Vector3(0, 0, r).rotated(Vector3.UP, i * TAU / 8.0))
+			at.y = maxf(at.y, 0.0) + 0.25
+			if query(Transform3D(Basis(), at), box, box, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES | Tuning.L_ENEMY, 1).is_empty():
+				return at
+	return s.position + Vector3.UP * (float(s.def().size.y) + 0.1)
+
+
+## Server. Fire reached this place: tar around it bursts into flames.
+func ignite(p: Vector3, r: float) -> void:
+	for s: Structure in all.values():
+		if s.part == "tar" and s.fire_t <= -TAR_REST and s.closest_point(p).distance_to(p) < r:
+			s.fire_t = TAR_FIRE
+			_burns.rpc(s.sid)
+
+
+@rpc("authority", "call_local", "reliable")
+func _burns(sid: int) -> void:
+	if all.has(sid):
+		Sfx.at("fireball", all[sid].position)
+		all[sid].show_fire(TAR_FIRE)
+
+
+func _tick_tar(s: Structure, dt: float) -> void:
+	var burning := s.fire_t > 0.0
+	s.fire_t -= dt
+	if burning and s.fire_t <= 0.0:
+		damage(s, TAR_WEAR)
+		return
+	s.cooldown -= dt
+	if s.cooldown > 0.0:
+		return
+	s.cooldown = 0.3
+	for e: Enemy in Game.inst.raid.all.values():
+		var l := s.to_local(e.global_position)
+		if absf(l.x) > 1.7 or absf(l.z) > 1.7 or absf(l.y) > 1.0:
+			continue
+		e.slow(0.45, 0.6)
+		if s.fire_t > 0.0:
+			e.burn(9.0, 1.0, 0)
+		elif e._burn_t > 0.0:
+			ignite(e.global_position, 0.5)
 
 
 # --- Damage ---------------------------------------------------------------------
@@ -353,7 +475,26 @@ func _spill(sid: int, to: Player) -> void:
 # --- Server ticks ---------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if not multiplayer.is_server() or not Game.inst.hostile():
+	if not multiplayer.is_server():
+		return
+	for s: Structure in all.values():
+		match s.part:
+			"tar":
+				_tick_tar(s, delta)
+			"shrine":
+				s.cooldown -= delta
+				if s.cooldown <= 0.0:
+					s.cooldown = 1.0
+					for p: Player in Game.inst.players.values():
+						if not p.offline and p.global_position.distance_to(s.position) < 4.0:
+							p.heal(3.0)
+			"frost":
+				s.cooldown -= delta
+				if s.cooldown <= 0.0:
+					s.cooldown = 0.4
+					for e: Enemy in Game.inst.raid.within(s.position, 6.0):
+						e.slow(0.5, 0.7)
+	if not Game.inst.hostile():
 		return
 	for s: Structure in all.values():
 		if s.part != "turret" and s.part != "spikes":
