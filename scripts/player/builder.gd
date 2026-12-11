@@ -136,6 +136,11 @@ func _place_ghost(p: String) -> void:
 	joined = not at.is_empty()
 	var pos: Vector3 = at[0] if joined else _free_spot(p, hit)
 	_yaw = at[1] if joined else _turn
+	if p == "spikes" and not joined and not Input.is_action_pressed("build_free"):
+		var front := _before_wall(pos, hit)
+		if not front.is_empty():
+			pos = front[0]
+			_yaw = front[1]
 	if absf(pos.y) < 0.05:
 		pos.y = 0.0
 	var xf := Transform3D(Basis(Vector3.UP, _yaw), pos)
@@ -177,6 +182,38 @@ func _free_spot(p: String, hit: Dictionary) -> Vector3:
 	return hit.position + n * (side.x * size.x + side.z * size.z) * 0.5
 
 
+## Spikes aimed at a wall, or at the ground right by it: [position, yaw] in front of
+## that wall and along it, or [].
+func _before_wall(pos: Vector3, hit: Dictionary) -> Array:
+	var structures := Game.inst.structures
+	var size: Vector3 = Parts.DB["spikes"].size
+	var wall: Structure = null
+	var aimed := hit.get("collider") as Structure
+	if aimed and aimed.def().get("snap", "") == "wall" and absf(hit.normal.y) < 0.5:
+		wall = aimed
+	elif not aimed or aimed.part == "floor":
+		var xf := Transform3D(Basis(Vector3.UP, _turn), pos)
+		var best := INF
+		for s: Structure in structures.touching(xf, size, size):
+			var d := s.closest_point(pos).distance_to(pos)
+			if s.def().get("snap", "") == "wall" and d < best:
+				best = d
+				wall = s
+	if wall == null:
+		return []
+	var l := wall.to_local(pos)
+	var eye := wall.to_local(player.eye())
+	l.z = (1.0 if eye.z >= 0.0 else -1.0) * (wall.def().size.z * 0.5 + size.z * 0.5 + 0.02)
+	var out := wall.to_global(l)
+	# Down to whatever the wall stands on.
+	var from := out + Vector3.UP * 0.3
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0, Tuning.L_WORLD | Tuning.L_BUILD)
+	var below := get_world_3d().direct_space_state.intersect_ray(q)
+	if below:
+		out.y = below.position.y
+	return [out, wall.rotation.y]
+
+
 ## Free joint closest to the crosshair as [position, yaw], or [] when there is none nearby.
 ## Two pieces join when one of their snap points meets and they share the same right-angled grid.
 func _joint(p: String, hit: Dictionary) -> Array:
@@ -189,9 +226,12 @@ func _joint(p: String, hit: Dictionary) -> Array:
 	var height := Vector3(0, Parts.DB[p].size.y, 0)
 	var quarters := floorf(_turn / QUARTER + 0.5) * QUARTER
 	var aimed := hit.get("collider") as Structure
-	var best := JOIN_DIST_AIMED if aimed and not Parts.snaps(aimed.part).is_empty() else JOIN_DIST
+	var best := JOIN_DIST_AIMED if aimed and not Parts.snaps(aimed.part).is_empty() and (p == "spikes") == (aimed.part == "spikes") else JOIN_DIST
 	var out := []
 	for s: Structure in structures.all.values():
+		# Spikes only join other spikes; next to a wall they stand in front of it.
+		if (p == "spikes") != (s.part == "spikes"):
+			continue
 		var theirs := Parts.snaps(s.part)
 		# Joined pieces are at most 4.5 m apart, so anything further from the crosshair cannot matter.
 		if theirs.is_empty() or Geometry3D.get_closest_point_to_segment(s.position, eye, end).distance_to(s.position) > best + 4.5:

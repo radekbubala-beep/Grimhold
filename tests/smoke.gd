@@ -59,6 +59,8 @@ func _run() -> void:
 	await _input_run()
 	print("== budowanie")
 	await _build_run()
+	print("== brama")
+	await _gate_run()
 	print("== noc i koniec podejscia")
 	await _night_run()
 	print("== dzwiek")
@@ -547,6 +549,118 @@ func _build_run() -> void:
 	ok(not p.builder.joined and p.builder._ghost.global_position.z > 0.3, "skrzynia staje przed sciana, nie w niej")
 	Net.leave_to_menu()
 	await frames(5)
+
+
+## Walks through a gate with real keys: bare, with floors, with a storey above, off-centre, both ways.
+func _gate_run() -> void:
+	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var p := g.me()
+	g.structures.place("heart", Vector3(0, 0, -30), 0.0)
+	# Random trees and ruins must not stand in the way of the test.
+	for b: Node in g.world.get_children():
+		if b is StaticBody3D and b.position.y > -0.5 and b.position.y < 5.0:
+			b.collision_layer = 0
+	var i := 0
+	for parts: Array in [[], [-1], [1], [-1, 1], [-1, 1, "roof"], [-1, "roof"], ["wall"]]:
+		var at := Vector3(-18.0 + i * 6.0, 0, 8)
+		i += 1
+		var gate: Structure = g.structures.all[g.structures.place("gate", at, 0.0)]
+		for x: Variant in parts:
+			if x is int:
+				g.structures.place("floor", at + Vector3(0, 0, x), 0.0)
+			elif x == "wall":
+				g.structures.place("wall", at + Vector3(0, 2, 0), 0.0)
+			else:
+				for z: int in [-1, 1]:
+					g.structures.place("floor", at + Vector3(0, 2, z), 0.0)
+		await frames(5)
+		ok(not await _walk_through(p, at, 0.0), "zamknieta brama zatrzymuje %s" % [parts])
+		g.structures._toggle.rpc(gate.sid, true)
+		await secs(0.4)
+		for yaw: float in [0.0, PI]:
+			for off: float in [-0.35, 0.0, 0.35]:
+				ok(await _walk_through(p, at + Vector3(off, 0, 0), yaw), "otwarta brama przepuszcza %s kierunek %.0f bok %.2f" % [parts, yaw, off])
+	# Stairs up to a floor: one held key, no jump, and the same way down.
+	for low: float in [0.0, 0.15]:
+		for above: bool in [false, true]:
+			var at := Vector3(-12.0 + low * 80.0 + (6.0 if above else 0.0), low, 20)
+			g.structures.place("stairs", at, 0.0)
+			for x: float in [-4.0, -2.0]:
+				g.structures.place("floor", at + Vector3(0, 2, x + low), 0.0) if low == 0.0 else g.structures.place("floor", Vector3(at.x, 2, at.z + x), 0.0)
+			if low > 0.0:
+				for z: float in [0.0, 2.0]:
+					g.structures.place("floor", Vector3(at.x, 0, at.z + z), 0.0)
+			if above:
+				g.structures.place("wall", at + Vector3(0, 0, -1), 0.0)
+			p.velocity = Vector3.ZERO
+			p.global_position = at + Vector3(0.2, 0.1, 2.0)
+			p.yaw = 0.0
+			await frames(20)
+			var slowest := INF
+			var last := p.global_position
+			key(KEY_W, true)
+			await frames(15)
+			for n in 130:
+				await frames(1)
+				if p.global_position.z < at.z - 3.5:
+					break
+				if n % 10 == 9:
+					slowest = minf(slowest, (p.global_position - last).length())
+				if n % 10 == 9:
+					last = p.global_position
+			key(KEY_W, false)
+			await frames(15)
+			ok(p.global_position.z < at.z - 2.0 and absf(p.global_position.y - 2.15) < 0.1, "schody na podloge bez skoku (%.2f, sciana %s)" % [low, above])
+			ok(slowest > 0.35, "bez zaciecia na krawedzi: %.2f m na 10 klatek" % slowest)
+			p.global_position = at + Vector3(0.2, 2.25, -2.0)
+			p.velocity = Vector3.ZERO
+			p.yaw = PI
+			await frames(20)
+			key(KEY_W, true)
+			await frames(70)
+			key(KEY_W, false)
+			await frames(15)
+			ok(p.global_position.z > at.z + 0.8 and p.global_position.y < 0.6, "zejscie schodami")
+
+	# Spikes stand in front of a wall, whichever side is aimed at, and in a row with other spikes.
+	for yaw: float in [0.0, PI / 2.0, 0.4]:
+		var at := Vector3(-8.0 + yaw * 10.0, 0, -8)
+		var b := Basis(Vector3.UP, yaw)
+		var wall: Structure = g.structures.all[g.structures.place("wall", at, yaw)]
+		p.velocity = Vector3.ZERO
+		p.global_position = at + b * Vector3(0, 0.05, 4)
+		await frames(5)
+		if p.act.tool_name() != "hammer":
+			p.act.select(3)
+		await secs(0.4)
+		p.builder.choose("spikes")
+		p.inv.give("wood", 20, false)
+		for spot: Vector3 in [Vector3(0.2, 0.8, 0.1), Vector3(0.2, 0, 0.3)]:
+			await aim(p, at + b * spot)
+			var l := wall.to_local(p.builder._ghost.global_position)
+			ok(p.builder.ok and not p.builder.joined and absf(l.y) < 0.05 and absf(l.z) > 0.5 and absf(l.z) < 1.1, "kolce przed sciana %s: %s %s" % [spot, l, p.builder.status])
+		await click(MOUSE_BUTTON_LEFT)
+		ok(g.structures.all.values().back().part == "spikes", "kolce postawione")
+		ok(not g.structures.check("spikes", Transform3D(b, at)).ok, "kolce nie wchodza w sciane")
+		var first: Structure = g.structures.all.values().back()
+		await aim(p, first.to_global(Vector3(1.6, 0, 0.2)))
+		ok(p.builder.joined, "kolce lacza sie z kolcami")
+	Net.leave_to_menu()
+	await frames(5)
+
+
+func _walk_through(p: Player, at: Vector3, yaw: float) -> bool:
+	var back := Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.7)
+	p.velocity = Vector3.ZERO
+	p.global_position = at + back + Vector3(0, 0.25, 0)
+	p.yaw = yaw
+	p.pitch = 0.0
+	await frames(25)
+	key(KEY_W, true)
+	await frames(55)
+	key(KEY_W, false)
+	await frames(10)
+	return (p.global_position - at).dot(back) < -0.8
 
 
 # --- Mouse clicks on real controls ---------------------------------------------------------

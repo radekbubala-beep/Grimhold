@@ -7,7 +7,7 @@ signal all_loaded
 
 const PORT := 24910
 const MAX_PLAYERS := 4
-const PROTOCOL := 2
+const PROTOCOL := 3
 const LOBBY := "res://scenes/lobby.tscn"
 const MENU := "res://scenes/main_menu.tscn"
 const GAME := "res://scenes/game.tscn"

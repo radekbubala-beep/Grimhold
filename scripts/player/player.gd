@@ -6,6 +6,8 @@ const GRAVITY := 16.0
 const EYE := 1.62
 const F_BLOCK := 1
 const STEP := 0.4
+const LOW_STEP := 0.2  ## Tried when a ceiling leaves no room for a full step.
+const HEIGHT := 1.7  ## Fits a storey (2 m) with floor boards underfoot.
 
 var pid := 1
 var nick := ""
@@ -71,7 +73,7 @@ func setup(id: int, data: Dictionary) -> void:
 	collision_mask = Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES | Tuning.L_ENEMY
 	floor_max_angle = deg_to_rad(52.0)
 	floor_snap_length = 0.35
-	_shape = Grey.col_capsule(self, 0.35, 1.8, Vector3(0, 0.9, 0))
+	_shape = Grey.col_capsule(self, 0.35, HEIGHT, Vector3(0, HEIGHT * 0.5, 0))
 
 
 func _ready() -> void:
@@ -280,14 +282,17 @@ func _step_up(motion: Vector3) -> void:
 	var ahead := motion.normalized() * maxf(motion.length(), 0.08)
 	if not test_move(global_transform, ahead):
 		return
-	if test_move(global_transform, Vector3.UP * STEP):
-		return
-	var raised := global_transform.translated(Vector3.UP * STEP)
+	var step := STEP
+	if test_move(global_transform, Vector3.UP * step):
+		step = LOW_STEP
+		if test_move(global_transform, Vector3.UP * step):
+			return
+	var raised := global_transform.translated(Vector3.UP * step)
 	if test_move(raised, ahead):
 		return
 	var c := KinematicCollision3D.new()
-	if test_move(raised.translated(ahead), Vector3.DOWN * STEP, c) and c.get_normal().y > 0.7:
-		global_position.y += STEP - c.get_travel().length() + 0.01
+	if test_move(raised.translated(ahead), Vector3.DOWN * step, c) and c.get_normal().y > 0.7:
+		global_position.y += step - c.get_travel().length() + 0.01
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")

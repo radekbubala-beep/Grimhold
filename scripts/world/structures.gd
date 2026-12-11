@@ -40,6 +40,8 @@ func check(part: String, xf: Transform3D, who: Player = null) -> Dictionary:
 	for s: Structure in touching(xf, size, size * 0.7):
 		if s.part == "heart" or (d.cat != 0 and s.def().cat != 0):
 			return _no("Coś stoi na drodze")
+		if d.get("snap", "") != s.def().get("snap", "") and (_spikes_in(part, s.part) or _spikes_in(s.part, part)):
+			return _no("Kolce nie mieszczą się w ścianie")
 	var sup := 1.0 if xf.origin.y < 0.25 else 0.0
 	for s: Structure in near:
 		sup = maxf(sup, s.support - loss(part, xf.origin.y, s.position.y))
@@ -48,6 +50,10 @@ func check(part: String, xf: Transform3D, who: Player = null) -> Dictionary:
 	if sup <= 0.01:
 		return _no("Brak podparcia", 0.0)
 	return {"ok": true, "why": "", "support": sup}
+
+
+static func _spikes_in(a: String, b: String) -> bool:
+	return a == "spikes" and Parts.DB[b].get("snap", "") in ["wall", "stairs"]
 
 
 ## A piece of the same kind already stands exactly there.

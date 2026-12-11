@@ -44,26 +44,28 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 		"gate":
 			for x: float in [-0.9, 0.9]:
 				Grey.box(v, Vector3(0.2, 2, 0.25), Vector3(x, 1, 0), dark)
-			Grey.box(v, Vector3(1.6, 0.2, 0.25), Vector3(0, 1.9, 0), dark)
+			Grey.box(v, Vector3(1.6, 0.1, 0.25), Vector3(0, 1.95, 0), dark)
 			var hinge := Node3D.new()
 			hinge.position = Vector3(-0.8, 0, 0)
 			v.add_child(hinge)
-			Grey.box(hinge, Vector3(1.6, 1.8, 0.12), Vector3(0.8, 0.9, 0), mat)
+			Grey.box(hinge, Vector3(1.6, 1.9, 0.12), Vector3(0.8, 0.95, 0), mat)
 			Grey.ball(hinge, 0.07, Vector3(1.4, 0.9, 0.1), Grey.flat(Color("c9a53b")))
 			if body:
 				for x: float in [-0.9, 0.9]:
 					Grey.col_box(body, Vector3(0.2, 2, 0.25), Vector3(x, 1, 0))
-				Grey.col_box(body, Vector3(1.6, 0.2, 0.25), Vector3(0, 1.9, 0))
+				# The lintel does not collide: on a floor it would hang lower than a head.
 				body._door = hinge
-				body._door_col = Grey.col_box(body, Vector3(1.6, 1.8, 0.2), Vector3(0, 0.9, 0))
+				body._door_col = Grey.col_box(body, Vector3(1.6, 2.0, 0.2), Vector3(0, 1.0, 0))
 		"stairs":
+			# The top ends level with the surface of a floor joined to it, not with its underside.
+			var top: float = s.y + Parts.DB["floor"].size.y
 			for i in 8:
-				var h := (i + 1) * 0.25
+				var h := (i + 1) * top / 8.0
 				Grey.box(v, Vector3(2, h, 0.25), Vector3(0, h * 0.5, 0.875 - i * 0.25), mat)
 			if body:
 				var ramp := ConvexPolygonShape3D.new()
 				ramp.points = PackedVector3Array([Vector3(-1, 0, 1), Vector3(1, 0, 1), Vector3(-1, 0, -1),
-					Vector3(1, 0, -1), Vector3(-1, 2, -1), Vector3(1, 2, -1)])
+					Vector3(1, 0, -1), Vector3(-1, top, -1), Vector3(1, top, -1)])
 				Grey.col(body, ramp, Vector3.ZERO)
 		"spikes":
 			for i in 5:
