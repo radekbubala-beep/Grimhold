@@ -5,6 +5,9 @@ signal changed
 
 const OPTIONS_PATH := "user://options.cfg"
 const PROFILE_PATH := "user://profile.json"
+## Developer profiles (debug builds). "test" is an account of its own; "all" owns everything and is never saved.
+const TEST_PATH := "user://profile_dev.json"
+const PROFILES := {"mine": "Mój", "test": "Testowy", "all": "Wszystko"}
 
 var player_name := "Wędrowiec"
 var sensitivity := 0.5
@@ -14,7 +17,10 @@ var vol_master := 0.8
 var vol_music := 0.6
 var vol_sfx := 0.8
 var last_ip := "127.0.0.1"
-var profile := {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}}
+var profile := empty_profile()
+var profile_mode := "mine"  ## Always "mine" after starting the game.
+var _kept := {}  ## mode -> profile in memory
+var _badge: Label
 
 
 func _ready() -> void:
@@ -28,12 +34,7 @@ func _ready() -> void:
 		vol_master = clampf(float(cfg.get_value("audio", "master", vol_master)), 0.0, 1.0)
 		vol_music = clampf(float(cfg.get_value("audio", "music", vol_music)), 0.0, 1.0)
 		vol_sfx = clampf(float(cfg.get_value("audio", "sfx", vol_sfx)), 0.0, 1.0)
-	var f := FileAccess.open(PROFILE_PATH, FileAccess.READ)
-	if f:
-		var data: Variant = JSON.parse_string(f.get_as_text())
-		if data is Dictionary:
-			profile.merge(data, true)
-			profile.tree = profile.tree.filter(func(id: Variant) -> bool: return Progress.TREE.has(id))
+	profile = _load_profile(PROFILE_PATH)
 	_apply()
 
 
@@ -75,9 +76,65 @@ func record_run(stats: Dictionary) -> int:
 
 
 func save_profile() -> void:
-	var f := FileAccess.open(PROFILE_PATH, FileAccess.WRITE)
+	if profile_mode == "all":
+		return
+	var f := FileAccess.open(TEST_PATH if profile_mode == "test" else PROFILE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(profile, "\t"))
+
+
+static func empty_profile() -> Dictionary:
+	return {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}}
+
+
+func _load_profile(path: String) -> Dictionary:
+	var out := empty_profile()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f:
+		var data: Variant = JSON.parse_string(f.get_as_text())
+		if data is Dictionary:
+			out.merge(data, true)
+			out.tree = out.tree.filter(func(id: Variant) -> bool: return Progress.TREE.has(id))
+	return out
+
+
+## Debug builds only. Everything that reads or writes `profile` follows the switch.
+func use_profile(mode: String) -> void:
+	if not OS.is_debug_build() or not PROFILES.has(mode):
+		return
+	save_profile()
+	_kept[profile_mode] = profile
+	profile_mode = mode
+	if mode == "all":
+		profile = empty_profile()
+		set_stage(Progress.MASTERY.size(), Progress.TREE.keys(), 0)
+	else:
+		profile = _kept[mode] if _kept.has(mode) else _load_profile(TEST_PATH)
+	_show_badge()
+
+
+## Developer tools: the whole account at once. `level` applies to every class.
+func set_stage(level: int, tree: Array, ash: int) -> void:
+	for cls: String in Classes.ORDER:
+		profile.mastery[cls] = Progress.MASTERY[level - 1]
+	profile.tree = tree.duplicate()
+	profile.currency = ash
+	save_profile()
+
+
+func _show_badge() -> void:
+	if _badge == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		add_child(layer)
+		_badge = UI.hud_label("", 15, UI.EMBER)
+		_badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		_badge.position.y -= 2
+		_badge.position.x = 12
+		_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_badge)
+	_badge.visible = profile_mode != "mine"
+	_badge.text = "PROFIL TESTOWY" if profile_mode == "test" else "PROFIL: WSZYSTKO (bez zapisu)"
 
 
 # --- Progression ------------------------------------------------------------------

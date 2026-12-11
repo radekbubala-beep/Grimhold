@@ -21,10 +21,16 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 ## Test range (debug builds)
 
-"Poligon" in the main menu starts a solo run with developer tools; nothing is saved to the profile. The artifact already
+"Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
 live balance values, debug views, class mastery and
 progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
+
+**Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
+"Mój" (the real one, always on after start), "Testowy" (an account of its own in `profile_dev.json`, normal rules) and
+"Wszystko" (everything unlocked, never saved). The "Progresja" tab of the range does the same: "Wszystko" is the default;
+"Testowy" turns the cheats off and earns mastery and ash as in a real run. The tab can also jump to a stage, give ash,
+open the tree and reset the test account.
 
 | Key | Action |
 | --- | --- |

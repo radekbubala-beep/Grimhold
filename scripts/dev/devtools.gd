@@ -5,16 +5,24 @@ extends CanvasLayer
 
 const FORT_PATH := "user://sandbox_fort.json"
 const FLAG_NAMES := {
-	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "ammo": "Nieskończone strzały", "cds": "Bez odnowienia (umiejętności, hak, balista, dzwon, artefakt)",
+	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "ammo": "Nieskończone strzały", "tools": "Narzędzia zawsze pod ręką", "cds": "Bez odnowienia (umiejętności, hak, balista, dzwon, artefakt)",
 	"fly": "Latanie przez ściany  [F2]", "freeze": "Zamroź potwory", "clock": "Zatrzymaj zegar dnia i nocy",
 	"build": "Darmowe budowanie (zawsze, bez podparcia)", "solid": "Niezniszczalny artefakt i budowle",
 	"stats": "Statystyki i inspektor celownika  [F3]", "paths": "Ścieżki i cele potworów", "nav": "Siatka nawigacji (20 m)",
 	"shapes": "Kształty kolizji", "nohud": "Ukryj interfejs i dłonie",
 }
 
+## Points of an account's life to jump to: mastery of every class, unlocked nodes, ash.
+const STAGES := {
+	"Nowe konto": [1, [], 0],
+	"Po kilku podejściach": [2, ["slit", "bomb", "shrine"], 40],
+	"Środek gry": [3, ["slit", "tar", "bomb", "hook", "shrine", "frost"], 60],
+	"Wszystko": [4, [], 0],  # The whole tree, whatever it holds.
+}
+
 static var inst: Devtools
 
-var flags := {"god": true, "ammo": true, "clock": true, "stats": true}
+var flags := {"god": true, "ammo": true, "tools": true, "clock": true, "stats": true}
 var nums := {}
 var open := false
 
@@ -29,6 +37,9 @@ var _dummy := false
 var _night: SpinBox
 var _event: OptionButton
 var _abil_flow: HFlowContainer
+var _mastery_btns: Array[Button] = []
+var _ash: Label
+var _tree_screen: TreeScreen
 var _node_btns := {}  ## progression node -> Button
 var _bal_table: OptionButton
 var _bal_entry: OptionButton
@@ -59,6 +70,8 @@ static func note_damage(amount: float) -> void:
 
 func _enter_tree() -> void:
 	inst = self
+	if natural():
+		flags = {"stats": true}
 
 
 func _exit_tree() -> void:
@@ -93,7 +106,13 @@ func _ready() -> void:
 ## The run has just started.
 func begin() -> void:
 	Game.inst.structures.place("heart", Vector3(0, 0, -6), 0.0)
-	_me().inv.full_kit()
+	if not natural():
+		_me().inv.full_kit()
+
+
+## The test profile plays by the normal rules: nothing is free until it is switched on.
+func natural() -> bool:
+	return Settings.profile_mode == "test"
 
 
 func _game() -> Game:
@@ -137,7 +156,10 @@ func show_panel(v: bool) -> void:
 		return
 	open = v
 	_panel.visible = v
-	if not v:
+	if v:
+		_show_progress()
+	else:
+		_close_tree()
 		get_viewport().gui_release_focus()
 
 
@@ -185,7 +207,7 @@ func set_class(cls: String, abil: Array = []) -> void:
 	var p := _me()
 	var rarity := Items.rarity_of(p.inv.weapon)
 	p.cls = cls
-	p.abil = Classes.valid_abilities(cls, abil)
+	p.abil = Classes.valid_abilities(cls, abil, Settings.mastery_level(cls))
 	p.max_hp = p.info().hp
 	p.max_mana = p.info().mana
 	p.mana = p.max_mana
@@ -193,11 +215,13 @@ func set_class(cls: String, abil: Array = []) -> void:
 	p.slow_walk = false
 	p.act.cds.clear()
 	p.act.charge = 0.0
-	p.inv.weapon = "%s_%d" % [Items.weapon_line(cls), rarity]
+	if p.inv.weapon != "":
+		p.inv.weapon = "%s_%d" % [Items.weapon_line(cls), rarity]
 	p.inv.push()
 	p.restore(p.max_hp)
 	p.view.show_tool(p.act.tool_name())
 	Net.sandbox_cls = cls
+	g._my_cls = cls
 	# The HUD is laid out for one class, so it is made again.
 	var old := g.hud
 	g.remove_child(old)
@@ -205,7 +229,7 @@ func set_class(cls: String, abil: Array = []) -> void:
 	g.hud = g._add(Hud.new(), "Hud")
 	g.hud.visible = not on("nohud")
 	g.move_child(self, -1)  # Input reaches the last sibling first.
-	_fill_abilities()
+	_show_progress()
 
 
 func give_materials(n: int) -> void:
@@ -489,7 +513,7 @@ func _spin(lo: float, hi: float, step_by: float, now: float) -> SpinBox:
 
 func _tab_player() -> void:
 	var v := _tab("Gracz")
-	for f: String in ["god", "energy", "ammo", "cds", "fly"]:
+	for f: String in ["god", "energy", "ammo", "tools", "cds", "fly"]:
 		_check(v, f)
 	_head(v, "Obrażenia gracza")
 	_choice(v, [0.0, 0.5, 1.0, 5.0, 1000.0], ["0", "×0,5", "×1", "×5", "Zabija od razu"], 1.0, func(x: float) -> void: nums.damage = x)
@@ -513,7 +537,7 @@ func _fill_abilities() -> void:
 	for c in _abil_flow.get_children():
 		c.queue_free()
 	var p := _me()
-	for id: String in Classes.DB[p.cls].pool:
+	for id: String in Classes.unlocked(p.cls, Settings.mastery_level(p.cls)):
 		var slot := p.abil.find(id)
 		var key: String = "[%s]  " % ["Q", "R", "F"][slot] if slot >= 0 else ""
 		_btn(_abil_flow, key + Classes.ABIL[id].name, func() -> void:
@@ -523,8 +547,26 @@ func _fill_abilities() -> void:
 
 func _tab_progress() -> void:
 	var v := _tab("Progresja")
+	_head(v, "Profil (zmiana zaczyna poligon od nowa)")
+	_choice(v, ["all", "test"], ["Wszystko, bez zapisu", "Testowy, normalne zasady"], Settings.profile_mode, set_profile)
+	_head(v, "Skok do etapu (wszystkie klasy)")
+	var stages := _flow(v)
+	for s: String in STAGES:
+		_btn(stages, s, func() -> void: go_stage(s))
+	if natural():
+		_btn(stages, "Wyzeruj profil testowy", reset_profile)
 	_head(v, "Maestria klasy (ile umiejętności na start)")
-	_choice(v, [1, 2, 3, 4], ["1", "2", "3", "4"], 4, func(n: int) -> void: set_mastery(n))
+	var levels := _flow(v)
+	for n in range(1, Progress.MASTERY.size() + 1):
+		var b := _btn(levels, str(n), func() -> void: set_mastery(n))
+		b.toggle_mode = true
+		_mastery_btns.append(b)
+	_head(v, "Popiół dusz")
+	_ash = UI.label("", 16)
+	v.add_child(_ash)
+	var shop := _flow(v)
+	_btn(shop, "Popiół +50", func() -> void: add_ash(50))
+	_btn(shop, "Otwórz drzewko (zakupy za popiół)", open_tree)
 	_head(v, "Drzewko: kliknij, aby odblokować lub zablokować")
 	for i in Progress.BRANCHES.size():
 		v.add_child(UI.label(Progress.BRANCHES[i], 16, Progress.BRANCH_COLORS[i].lightened(0.25)))
@@ -537,16 +579,71 @@ func _tab_progress() -> void:
 	var row := _flow(v)
 	_btn(row, "Odblokuj wszystko", func() -> void: set_tree(Progress.TREE.keys()))
 	_btn(row, "Zablokuj wszystko", func() -> void: set_tree([]))
-	v.add_child(UI.wrap(UI.label("Dotyczy tylko poligonu. Twój profil się nie zmienia.", 15, UI.DIM), 400))
-	set_tree(_me().tree)
+	v.add_child(UI.wrap(UI.label("Twój prawdziwy profil się nie zmienia. Profil testowy zapisuje się osobno i możesz grać na nim także z menu głównego.", 15, UI.DIM), 400))
+	_show_progress()
+
+
+func _show_progress() -> void:
+	var level := Settings.mastery_level(_me().cls)
+	for i in _mastery_btns.size():
+		_mastery_btns[i].set_pressed_no_signal(i + 1 == level)
+	for id: String in _node_btns:
+		_node_btns[id].set_pressed_no_signal(id in _me().tree)
+	_ash.text = "Masz: %d" % int(Settings.profile.currency)
+	_fill_abilities()
+
+
+func set_profile(mode: String) -> void:
+	if mode == Settings.profile_mode:
+		return
+	Net.sandbox_profile = mode
+	Net.start_sandbox(Net.match_seed)
+
+
+func go_stage(stage: String) -> void:
+	var s: Array = STAGES[stage]
+	var tree: Array = Progress.TREE.keys() if stage == "Wszystko" else s[1]
+	Settings.set_stage(s[0], tree, s[2])
+	set_tree(tree)
+	set_mastery(s[0])
+
+
+## A brand new account, run history included.
+func reset_profile() -> void:
+	Settings.profile = Settings.empty_profile()
+	go_stage("Nowe konto")
+
+
+func add_ash(n: int) -> void:
+	Settings.profile.currency = int(Settings.profile.currency) + n
+	Settings.save_profile()
+	_show_progress()
+
+
+func open_tree() -> void:
+	if _tree_screen:
+		return
+	_tree_screen = TreeScreen.new()
+	_root.add_child(_tree_screen)
+	_tree_screen.closed.connect(_close_tree)
+
+
+func _close_tree() -> void:
+	if _tree_screen == null:
+		return
+	_tree_screen.queue_free()
+	_tree_screen = null
+	set_tree(Settings.profile.tree)
 
 
 func set_mastery(level: int) -> void:
 	var p := _me()
+	Settings.profile.mastery[p.cls] = Progress.MASTERY[level - 1]
+	Settings.save_profile()
 	p.abil = Classes.valid_abilities(p.cls, p.abil, level)
 	p.act.cds.clear()
 	_game().hud.fill_abilities()
-	_fill_abilities()
+	_show_progress()
 
 
 func toggle_node(id: String) -> void:
@@ -560,8 +657,9 @@ func toggle_node(id: String) -> void:
 
 func set_tree(nodes: Array) -> void:
 	_me().tree = nodes.duplicate()
-	for id: String in _node_btns:
-		_node_btns[id].set_pressed_no_signal(id in nodes)
+	Settings.profile.tree = nodes.duplicate()
+	Settings.save_profile()
+	_show_progress()
 
 
 func _tab_enemies() -> void:

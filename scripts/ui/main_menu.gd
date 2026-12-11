@@ -99,6 +99,10 @@ func _show_main() -> void:
 	_btn("Drzewko progresji", _show_tree)
 	if OS.is_debug_build():
 		_btn("Poligon (tryb testowy)", func() -> void: Net.start_sandbox())
+		_btn("Profil: " + Settings.PROFILES[Settings.profile_mode], func() -> void:
+			var modes := Settings.PROFILES.keys()
+			Settings.use_profile(modes[(modes.find(Settings.profile_mode) + 1) % modes.size()])
+			_show_main())
 	_btn("Ustawienia", _show_settings)
 	_btn("Wyjdź", get_tree().quit)
 	var p := Settings.profile

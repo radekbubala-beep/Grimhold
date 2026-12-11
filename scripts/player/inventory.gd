@@ -33,9 +33,9 @@ func full_kit() -> void:
 	push()
 
 
-## Tools work while carried. The test range never runs out of them.
+## Tools work while carried. The test range can hand them out for free.
 func has_tool(id: String) -> bool:
-	return (Net.sandbox and (id != "hook" or player.knows("hook"))) or box.count(id) > 0
+	return (Devtools.on("tools") and (id != "hook" or player.knows("hook"))) or box.count(id) > 0
 
 
 ## Host -> owner.

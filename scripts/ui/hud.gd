@@ -152,7 +152,7 @@ func _build_hud() -> void:
 	fill_abilities()
 	_mastery = _at(UI.hud_label("", 15, UI.DIM), Vector2(1, 1), Vector2(-344, -150), Vector2(320, 24))
 	_mastery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_mastery.visible = not Net.sandbox
+	_mastery.visible = not Game.inst._test
 
 	# Right edge: pickups.
 	_feed = VBoxContainer.new()

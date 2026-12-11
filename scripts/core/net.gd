@@ -17,7 +17,9 @@ var tempo := 0
 var in_match := false
 var match_seed := 0
 var online := false
-var sandbox := false  ## Test range: solo run with developer tools, nothing is saved to the profile.
+var sandbox := false  ## Test range: solo run with developer tools. Never touches the real profile.
+var sandbox_profile := "all"  ## "all" or "test", see Settings.PROFILES.
+var _menu_profile := "mine"  ## Comes back after the test range.
 var sandbox_cls := "warrior"
 var message := ""  ## Shown once by the main menu.
 var _loaded := {}
@@ -59,10 +61,12 @@ func start_sandbox(map_seed := -1) -> void:
 		return
 	leave()
 	sandbox = true
+	_menu_profile = Settings.profile_mode
+	Settings.use_profile(sandbox_profile)
 	var info := _fresh_info()
 	info.cls = sandbox_cls
-	info.abil = Classes.default_abilities(sandbox_cls)
-	info.tree = Progress.TREE.keys()
+	info.abil = Classes.default_abilities(sandbox_cls, Settings.mastery_level(sandbox_cls))
+	info.tree = Settings.profile.tree.duplicate()
 	_begin(map_seed if map_seed >= 0 else randi(), {1: info}, 0)
 
 
@@ -91,6 +95,10 @@ func join(ip: String) -> Error:
 
 
 func leave() -> void:
+	if sandbox:
+		if Game.inst:
+			Game.inst.settle()
+		Settings.use_profile(_menu_profile)
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
