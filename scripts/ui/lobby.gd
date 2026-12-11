@@ -80,7 +80,13 @@ func _card(c: String) -> Button:
 	head.add_child(ic)
 	var rank := UI.label("Maestria %d" % Settings.mastery_level(c), 18, Color(d.color).lightened(0.35))
 	rank.size_flags_vertical = SIZE_SHRINK_BEGIN
-	head.add_child(rank)
+	var notes := UI.vbox(head, 4)
+	notes.mouse_filter = MOUSE_FILTER_IGNORE
+	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	notes.add_child(rank)
+	var level := UI.label(d.level, 16, UI.DIM)
+	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	notes.add_child(level)
 	v.add_child(UI.label(d.name, 36, UI.BONE, true))
 	# Two lines for everybody, so the bars of all cards line up.
 	var tag := UI.wrap(UI.label(d.tag, 18, UI.DIM), 200)

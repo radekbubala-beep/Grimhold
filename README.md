@@ -9,6 +9,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | --- | --- |
 | WASD, Shift, Space | move, sprint, jump |
 | 1 / 2 / 3 / 4 / 5 | weapon / axe / pickaxe / hammer / drink a health potion |
+| C | mage: drink a mana potion |
 | 6, 7 | throw a fire bomb, grappling hook (once unlocked in the tree) |
 | LMB, RMB | attack (or use the tool), class secondary: block / aim / fireball |
 | Q, R, F | abilities (R rotates while placing a piece) |
@@ -22,7 +23,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 "Poligon" in the main menu starts a solo run with developer tools; nothing is saved to the profile. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
-live balance values, debug views, a console. Balance edits last until you leave the range.
+live balance values, debug views, class mastery and
+progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 | Key | Action |
 | --- | --- |
@@ -70,6 +72,7 @@ They write to the game's user data folder; point `APPDATA` somewhere else to kee
 - Repair: a fifth of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
 - Each class starts with one ability. Class mastery (points for every kill and dawn, kept between runs) unlocks the second,
   third and fourth; a player brings at most three. Unlocks 2 and 3 arrive in the middle of a run.
+- Warrior is the easy class. An archer spends crafted arrows, a mage regenerates mana slowly and brews mana potions.
 - The progression tree (`scripts/data/progress.gd`) is bought with ash, refunds are free and no node is a percentage bonus.
   Each player builds and crafts what they unlocked; anyone may use the result. Leaving a run pays for nights survived.
 - Permanent currency has the working name "popiół dusz".

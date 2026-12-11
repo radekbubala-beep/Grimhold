@@ -5,7 +5,7 @@ extends CanvasLayer
 
 const FORT_PATH := "user://sandbox_fort.json"
 const FLAG_NAMES := {
-	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "cds": "Umiejętności bez odnowienia",
+	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "ammo": "Nieskończone strzały", "cds": "Bez odnowienia (umiejętności, hak, balista, dzwon, artefakt)",
 	"fly": "Latanie przez ściany  [F2]", "freeze": "Zamroź potwory", "clock": "Zatrzymaj zegar dnia i nocy",
 	"build": "Darmowe budowanie (zawsze, bez podparcia)", "solid": "Niezniszczalny artefakt i budowle",
 	"stats": "Statystyki i inspektor celownika  [F3]", "paths": "Ścieżki i cele potworów", "nav": "Siatka nawigacji (20 m)",
@@ -14,7 +14,7 @@ const FLAG_NAMES := {
 
 static var inst: Devtools
 
-var flags := {"god": true, "clock": true, "stats": true}
+var flags := {"god": true, "ammo": true, "clock": true, "stats": true}
 var nums := {}
 var open := false
 
@@ -29,10 +29,11 @@ var _dummy := false
 var _night: SpinBox
 var _event: OptionButton
 var _abil_flow: HFlowContainer
+var _node_btns := {}  ## progression node -> Button
 var _bal_table: OptionButton
 var _bal_entry: OptionButton
 var _bal_grid: GridContainer
-var _tables := {"Potwory": Bestiary.DB, "Klasy": Classes.DB, "Umiejętności": Classes.ABIL, "Budowle": Parts.DB}
+var _tables := {"Potwory": Bestiary.DB, "Klasy": Classes.DB, "Umiejętności": Classes.ABIL, "Przedmioty": Items.DB, "Budowle": Parts.DB}
 var _originals := {}
 var _hits: Array = []  ## [[time in ms, amount]]
 var _draw := MeshInstance3D.new()
@@ -339,6 +340,13 @@ func load_fort() -> void:
 	await place_all(data)
 
 
+## Any piece, at the crosshair and facing the player.
+func drop_piece(id: String) -> void:
+	var at := aim_point()
+	var to := _me().global_position - at
+	_game().structures.place(id, Vector3(at.x, maxf(at.y, 0.0), at.z), roundf(atan2(to.x, to.z) / (PI / 2.0)) * PI / 2.0)
+
+
 ## A sample fort around the artifact.
 func sample_fort() -> void:
 	var heart := _game().structures.heart()
@@ -404,6 +412,7 @@ func _build_ui() -> void:
 	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
 	v.add_child(_tabs)
 	_tab_player()
+	_tab_progress()
 	_tab_enemies()
 	_tab_time()
 	_tab_items()
@@ -480,7 +489,7 @@ func _spin(lo: float, hi: float, step_by: float, now: float) -> SpinBox:
 
 func _tab_player() -> void:
 	var v := _tab("Gracz")
-	for f: String in ["god", "energy", "cds", "fly"]:
+	for f: String in ["god", "energy", "ammo", "cds", "fly"]:
 		_check(v, f)
 	_head(v, "Obrażenia gracza")
 	_choice(v, [0.0, 0.5, 1.0, 5.0, 1000.0], ["0", "×0,5", "×1", "×5", "Zabija od razu"], 1.0, func(x: float) -> void: nums.damage = x)
@@ -510,6 +519,49 @@ func _fill_abilities() -> void:
 		_btn(_abil_flow, key + Classes.ABIL[id].name, func() -> void:
 			var rest := p.abil.filter(func(a: String) -> bool: return a != id)
 			set_class(p.cls, [id] + rest))
+
+
+func _tab_progress() -> void:
+	var v := _tab("Progresja")
+	_head(v, "Maestria klasy (ile umiejętności na start)")
+	_choice(v, [1, 2, 3, 4], ["1", "2", "3", "4"], 4, func(n: int) -> void: set_mastery(n))
+	_head(v, "Drzewko: kliknij, aby odblokować lub zablokować")
+	for i in Progress.BRANCHES.size():
+		v.add_child(UI.label(Progress.BRANCHES[i], 16, Progress.BRANCH_COLORS[i].lightened(0.25)))
+		var f := _flow(v)
+		for id: String in Progress.TREE:
+			if Progress.TREE[id].branch == i:
+				var b := _btn(f, Progress.TREE[id].name, func() -> void: toggle_node(id))
+				b.toggle_mode = true
+				_node_btns[id] = b
+	var row := _flow(v)
+	_btn(row, "Odblokuj wszystko", func() -> void: set_tree(Progress.TREE.keys()))
+	_btn(row, "Zablokuj wszystko", func() -> void: set_tree([]))
+	v.add_child(UI.wrap(UI.label("Dotyczy tylko poligonu. Twój profil się nie zmienia.", 15, UI.DIM), 400))
+	set_tree(_me().tree)
+
+
+func set_mastery(level: int) -> void:
+	var p := _me()
+	p.abil = Classes.valid_abilities(p.cls, p.abil, level)
+	p.act.cds.clear()
+	_game().hud.fill_abilities()
+	_fill_abilities()
+
+
+func toggle_node(id: String) -> void:
+	var now := _me().tree.duplicate()
+	if id in now:
+		now.erase(id)
+	else:
+		now.append(id)
+	set_tree(now)
+
+
+func set_tree(nodes: Array) -> void:
+	_me().tree = nodes.duplicate()
+	for id: String in _node_btns:
+		_node_btns[id].set_pressed_no_signal(id in nodes)
 
 
 func _tab_enemies() -> void:
@@ -586,12 +638,14 @@ func _tab_items() -> void:
 	var f := _flow(v)
 	_btn(f, "+30 wszystkich surowców  [F7]", func() -> void: give_materials(30))
 	_btn(f, "Opróżnij plecak", clear_inventory)
-	for group: Array in [["Surowce (stos)", "mat"], ["Mikstury (stos)", "use"], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz (od razu zakładasz)", "armor"]]:
+	_btn(f, "Komplet klasy", func() -> void: _me().inv.full_kit())
+	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz (od razu zakładasz)", "armor"]]:
 		_head(v, group[0])
 		f = _flow(v)
 		for id: String in Items.DB:
 			var d: Dictionary = Items.DB[id]
-			if d.kind == group[1]:
+			# Kinds without a group of their own land in "Pozostałe", so a new item always shows up.
+			if d.kind == group[1] or (group[1] == "" and d.kind not in ["mat", "use", "weapon", "armor"]):
 				_btn(f, d.name, func() -> void: give(id)).add_theme_color_override("font_color", d.color)
 
 
@@ -605,6 +659,12 @@ func _tab_build() -> void:
 	_btn(f, "Zapisz układ", save_fort)
 	_btn(f, "Wczytaj układ", load_fort)
 	_btn(f, "Usuń budowle", clear_structures)
+	_head(v, "Postaw element przy celowniku (za darmo)")
+	f = _flow(v)
+	for id: String in Parts.DB:
+		if id != "heart":
+			_btn(f, Parts.DB[id].name, func() -> void: drop_piece(id))
+	_btn(_flow(v), "Podpal smołę", func() -> void: _game().structures.ignite(_me().global_position, 200.0))
 	_head(v, "Wytrzymałość wszystkiego")
 	f = _flow(v)
 	for d: Array in [["100%", 1.0], ["50%", 0.5], ["5%", 0.05]]:
@@ -654,7 +714,7 @@ func _fill_values() -> void:
 	var d: Dictionary = _tables[_bal_table.get_item_text(_bal_table.selected)][_bal_entry.get_selected_metadata()]
 	for k: String in d:
 		# "cat" is a menu index, not balance.
-		if k == "cat" or not (d[k] is float or d[k] is int):
+		if k in ["cat", "rarity"] or not (d[k] is float or d[k] is int):
 			continue
 		_bal_grid.add_child(UI.label(k, 16))
 		var whole := d[k] is int
@@ -741,6 +801,8 @@ func _process(delta: float) -> void:
 		p.mana = p.max_mana
 	if on("cds"):
 		p.act.cds.clear()
+		for s: Structure in _game().structures.all.values():
+			s.ready_at = 0.0
 	_info.visible = not on("nohud")
 	_info.text = _info_text(p)
 	_draw_debug(p)
@@ -787,6 +849,10 @@ func _info_text(p: Player) -> String:
 	elif hit and hit.collider is Structure:
 		var s: Structure = hit.collider
 		out += "\n\n%s #%d   ·   %.0f / %d   ·   podparcie %d%%   ·   sąsiedzi %d" % [s.def().name, s.sid, s.hp, s.def().hp, roundi(s.support * 100), s.links.size()]
+		if s.wait() > 0:
+			out += "\ngotowe za %d s" % s.wait()
+		if s.fire_t > 0.0:
+			out += "\npłonie jeszcze %.1f s" % s.fire_t
 	elif hit and hit.collider is ResNode:
 		var n: ResNode = hit.collider
 		out += "\n\n%s #%d   ·   uderzeń do końca: %d" % [ResNode.KINDS[n.kind].name, n.rid, n.hp]

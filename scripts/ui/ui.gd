@@ -149,4 +149,5 @@ static func clock(seconds: float) -> String:
 
 
 static func cost_of(a: Dictionary) -> String:
-	return "%d many" % a.mana if a.has("mana") else "%d kondycji" % a.sta
+	var text := "%d many" % a.mana if a.has("mana") else "%d kondycji" % a.sta
+	return text + ("   ·   strzały: %d" % a.arrows if a.has("arrows") else "")

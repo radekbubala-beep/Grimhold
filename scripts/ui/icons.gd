@@ -79,6 +79,10 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			line.call([0.5, 0.1, 0.5, 0.55], c, 1.4)
 			line.call([0.34, 0.4, 0.5, 0.58, 0.66, 0.4])
 			line.call([0.1, 0.85, 0.3, 0.68, 0.45, 0.82, 0.6, 0.68, 0.75, 0.82, 0.9, 0.7], dark)
+		"arrow":
+			line.call([0.16, 0.84, 0.74, 0.26], dark, 1.2)
+			poly.call([0.9, 0.1, 0.82, 0.38, 0.62, 0.18])
+			line.call([0.1, 0.72, 0.28, 0.72, 0.28, 0.9], c)
 		"multishot":
 			for a: float in [-0.35, 0.0, 0.35]:
 				line.call([0.5, 0.9, 0.5 + a, 0.16], c if a == 0.0 else dark)

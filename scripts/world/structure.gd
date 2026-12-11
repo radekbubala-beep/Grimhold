@@ -189,7 +189,7 @@ func prompt(p: Player) -> String:
 		"portal":
 			return "[E]  Przejdź przez portal"
 		"heart":
-			if p.knows("wrath") and Game.inst.phase == Game.Phase.NIGHT:
+			if p.knows("wrath") and Game.inst.hostile():
 				return "Artefakt odpoczywa: %d s" % wait() if wait() > 0 else "[E]  Gniew artefaktu (kryształy: %d)" % Structures.WRATH_COST
 		"gate":
 			return "[E]  Zamknij bramę" if is_open else "[E]  Otwórz bramę"

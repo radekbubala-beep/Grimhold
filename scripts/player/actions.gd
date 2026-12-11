@@ -37,6 +37,22 @@ func unarmed() -> bool:
 	return player.inv.weapon == ""
 
 
+## Arrows this archer can still shoot.
+func arrows() -> int:
+	return 999 if Devtools.on("ammo") else player.inv.box.count("arrow")
+
+
+## Host.
+func _take_arrows(n: int) -> bool:
+	if Devtools.on("ammo"):
+		return true
+	if player.inv.box.count("arrow") < n:
+		return false
+	player.inv.box.take("arrow", n)
+	player.inv.push()
+	return true
+
+
 func has_slot(i: int) -> bool:
 	return i == 0 or player.inv.has_tool(TOOLS[i])
 
@@ -82,6 +98,11 @@ func _process(delta: float) -> void:
 			select(i)
 	if Input.is_action_just_pressed("hotbar_5"):
 		player.inv.req_quick.rpc_id(1, "potion_hp")
+	if player.cls == "mage" and Input.is_action_just_pressed("potion_mana"):
+		if player.mana > player.max_mana - 5.0:
+			Game.inst.hud.warn("Masz pełną manę")
+		else:
+			player.inv.req_quick.rpc_id(1, "potion_mana")
 	if Input.is_action_just_pressed("hotbar_6"):
 		throw_bomb()
 	if Input.is_action_just_pressed("hotbar_7"):
@@ -134,6 +155,14 @@ func _weapon_input(delta: float) -> void:
 			if Input.is_action_pressed("attack") and _cd <= 0.0 and not player.blocking:
 				melee()
 		"archer":
+			if arrows() == 0 and charge <= 0.0:
+				# Out of arrows: shoving with the bow, as weak as fists.
+				player.slow_walk = false
+				if Input.is_action_just_pressed("attack"):
+					Game.inst.hud.warn("Brak strzał. Wytwórz je w [Tab]")
+				if Input.is_action_pressed("attack") and _cd <= 0.0:
+					melee()
+				return
 			player.slow_walk = charge > 0.0
 			if Input.is_action_pressed("attack") and _cd <= 0.0:
 				if charge <= 0.0:
@@ -173,11 +202,11 @@ func _swing() -> void:
 
 
 func melee() -> void:
-	if not player.spend(12.0):
+	if not player.spend(float(player.info().get("swing", 12.0))):
 		Game.inst.hud.warn("Za mało kondycji")
 		_cd = 0.3
 		return
-	_cd = 0.7
+	_cd = float(player.info().get("pace", 0.7))
 	_swing()
 	await get_tree().create_timer(0.2, false).timeout
 	if not player.downed:
@@ -227,6 +256,9 @@ func use_ability(slot: int) -> bool:
 		return false
 	if unarmed():
 		Game.inst.hud.warn("Najpierw wytwórz broń w [Tab]")
+		return false
+	if arrows() < int(a.get("arrows", 0)):
+		Game.inst.hud.warn("Za mało strzał")
 		return false
 	if a.has("mana"):
 		if not _mana(a.mana):
@@ -332,14 +364,14 @@ func _power() -> float:
 
 @rpc("any_peer", "call_local", "reliable")
 func req_melee(dir: Vector3) -> void:
-	var fists := unarmed()
+	var fists := unarmed() or (player.cls == "archer" and arrows() == 0)
 	if not _allowed() or (player.cls != "warrior" and not fists):
 		return
 	var flat := (dir * Vector3(1, 0, 1)).normalized()
-	for e: Enemy in Game.inst.raid.within(player.global_position, 2.5):
+	for e: Enemy in Game.inst.raid.within(player.global_position, float(player.info().get("reach", 2.5))):
 		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
 		if to.length() < 0.9 or flat.dot(to.normalized()) > 0.5:
-			e.take(8.0 if fists else 24.0 * _power(), player.pid, flat * 4.0)
+			e.take(8.0 if fists else float(player.info().melee) * _power(), player.pid, flat * 4.0)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -350,7 +382,8 @@ func req_shot(kind: String, from: Vector3, dir: Vector3, power: float) -> void:
 	power = clampf(power, 0.0, 1.0)
 	match [player.cls, kind]:
 		["archer", "arrow"]:
-			Game.inst.shots.fire("arrow", from, dir, player.pid, lerpf(8.0, 36.0, power) * _power(), lerpf(0.45, 1.0, power))
+			if _take_arrows(1):
+				Game.inst.shots.fire("arrow", from, dir, player.pid, lerpf(8.0, 36.0, power) * _power(), lerpf(0.45, 1.0, power))
 		["mage", "bolt"]:
 			Game.inst.shots.fire("bolt", from, dir, player.pid, 17.0 * _power())
 		["mage", "fireball"]:
@@ -374,6 +407,8 @@ func req_rope(to: Vector3) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> void:
 	if not _allowed() or unarmed() or id not in player.abil or from.distance_to(player.eye()) > 3.0:
+		return
+	if not _take_arrows(int(Classes.ABIL[id].get("arrows", 0))):
 		return
 	var g := Game.inst
 	var at := player.global_position

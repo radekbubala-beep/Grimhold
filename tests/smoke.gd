@@ -235,6 +235,12 @@ func _tree_run() -> void:
 		await frames(1)
 		top = maxf(top, p.global_position.y)
 	ok(top > 2.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
+	p.inv.req_craft.rpc_id(1, "potion_mana")
+	p.mana = 10.0
+	var flasks := p.inv.box.count("potion_mana")
+	await tap(KEY_C)
+	ok(p.mana >= 70.0 and p.mana < 75.0 and p.inv.box.count("potion_mana") == flasks - 1, "C: mikstura many")
+	ok(not Recipes.for_player(p).any(func(r: Dictionary) -> bool: return r.id == "arrow"), "mag nie robi strzal")
 	p.hurt(9999.0, Vector3.ZERO)
 	await frames(2)
 	ok(not p.downed and p.hp > 0.0 and p.inv.box.count("phoenix") == 0, "pioro feniksa ratuje")
@@ -501,7 +507,7 @@ func _night_run() -> void:
 	p.blocking = true
 	p.yaw = 0.0
 	p.hurt(50.0, p.global_position + Vector3(0, 0, -2))
-	ok(is_equal_approx(p.hp, p.max_hp - 10.0), "blok zatrzymuje 80% obrazen od przodu")
+	ok(is_equal_approx(p.hp, p.max_hp - 8.0), "blok zatrzymuje 80% obrazen od przodu")
 
 	# Defeat
 	var profile_before := int(Settings.profile.currency)
@@ -615,8 +621,22 @@ func _input_run() -> void:
 	mouse(MOUSE_BUTTON_LEFT, false)
 	await frames(6)
 	ok(g.shots.get_child_count() == 1, "puszczenie wypuszcza strzale")
+	ok(p.inv.box.count("arrow") == 39, "strzal zuzywa strzale")
 	await tap(KEY_Q)
+	ok(p.inv.box.count("arrow") == 36, "wielostrzal zuzywa trzy")
 	ok(p.act.cds.get("multishot", 0.0) > 0.0, "Q: umiejetnosc")
+	p.inv.box.take("arrow", 99)
+	p.act.cds.clear()
+	ok(not p.act.use_ability(0), "bez strzal nie ma wielostrzalu")
+	await secs(0.5)
+	mouse(MOUSE_BUTTON_LEFT, true)
+	await secs(0.5)
+	ok(p.act.charge == 0.0, "bez strzal luk sie nie napina")
+	mouse(MOUSE_BUTTON_LEFT, false)
+	for id: String in ["wood", "stone", "fiber"]:
+		p.inv.give(id, 2, false)
+	p.inv.req_craft.rpc_id(1, "arrow")
+	ok(p.inv.box.count("arrow") == 10, "strzaly robi sie w rece")
 	p.hp = 20.0
 	await tap(KEY_5)
 	ok(p.hp == 80.0 and p.inv.box.count("potion_hp") == 1, "5: mikstura leczy")

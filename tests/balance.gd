@@ -33,6 +33,9 @@ func _play(cls: String, fort: bool, tempo: int) -> bool:
 	var g := Game.inst
 	_bot = g.me()
 	_bot.inv.weapon = Items.weapon_line(cls) + "_0"
+	# What a player can make in a day.
+	_bot.inv.box.add("arrow", 75)
+	_bot.inv.box.add("potion_mana", 4)
 	_bot.inv.push()
 	g.structures.place("heart", Vector3.ZERO, 0.0)
 	_bot.global_position = Vector3(0, 0.1, 2.5)
@@ -111,6 +114,8 @@ func _steer(g: Game) -> void:
 		_hold("alt_attack", p.cls == "mage" and g.raid.within(e.global_position, 2.8).size() > 1 and p.mana > 40.0)
 		_hold("move_forward", false)
 		_hold("move_back", dist < 5.0)
+	if p.cls == "mage" and p.mana < 25.0:
+		p.inv.req_quick("potion_mana")
 	var close := g.raid.within(p.global_position, 3.4).size()
 	for slot in p.abil.size():
 		match str(p.abil[slot]):

@@ -16,6 +16,8 @@ static func _build() -> Array:
 		{"id": "sword_0", "n": 1, "station": "", "cost": {"wood": 5, "stone": 6}},
 		{"id": "bow_0", "n": 1, "station": "", "cost": {"wood": 8, "fiber": 6}},
 		{"id": "staff_0", "n": 1, "station": "", "cost": {"wood": 8, "stone": 4}},
+		{"id": "arrow", "n": 10, "station": "", "cost": {"wood": 2, "stone": 1, "fiber": 1}},
+		{"id": "potion_mana", "n": 1, "station": "", "cost": {"herb": 1, "fiber": 2}},
 		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 4}},
 		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 3, "fiber": 3}},
 		{"id": "bomb", "n": 2, "station": "alchemy", "node": "bomb", "cost": {"stone": 4, "fiber": 3, "herb": 2}},

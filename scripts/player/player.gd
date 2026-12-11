@@ -64,7 +64,7 @@ func info() -> Dictionary:
 
 
 func knows(node: String) -> bool:
-	return Net.sandbox or node in tree
+	return node in tree
 
 
 ## Owner: the class reached a new mastery level during the run.
@@ -238,7 +238,7 @@ func _regen(delta: float) -> void:
 	_sta_wait -= delta
 	if _sta_wait <= 0.0:
 		stamina = minf(100.0, stamina + 16.0 * delta)
-	mana = minf(max_mana, mana + 4.5 * delta)
+	mana = minf(max_mana, mana + float(info().get("regen", 0.0)) * delta)
 
 
 ## Spends stamina if there is any left; like in Valheim the last bit may overdraw to zero.
@@ -377,6 +377,7 @@ func hurt(amount: float, from: Vector3) -> void:
 		_hurt_fx.rpc_id(pid, false)
 		return
 	amount *= 1.0 - Items.ARMOR_POWER[Items.rarity_of(inv.armor)]
+	amount *= 1.0 - float(info().get("tough", 0.0))
 	if guard_t > 0.0:
 		amount *= 0.6
 	var blocked := false
@@ -434,7 +435,7 @@ func _vitals(new_hp: float, is_down: bool) -> void:
 func _hurt_fx(blocked: bool) -> void:
 	if blocked:
 		Sfx.play("block")
-		stamina = maxf(0.0, stamina - 14.0)
+		stamina = maxf(0.0, stamina - float(info().get("block", 9.0)))
 		_sta_wait = 0.8
 		if stamina <= 0.0:
 			blocking = false

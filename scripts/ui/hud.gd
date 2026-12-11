@@ -132,14 +132,16 @@ func _build_hud() -> void:
 	var tools := HBoxContainer.new()
 	tools.alignment = BoxContainer.ALIGNMENT_CENTER
 	tools.add_theme_constant_override("separation", 8)
-	_at(tools, Vector2(0.5, 1), Vector2(-250, -104), Vector2(500, 84))
+	_at(tools, Vector2(0.5, 1), Vector2(-300, -104), Vector2(600, 84))
 	for d: Array in [[me.info().icon, "1", me.info().color.lightened(0.25)], ["axe", "2", UI.BONE], ["pick", "3", UI.BONE],
-			["hammer", "4", UI.BONE], ["flask", "5", Color("c8463c")], ["bomb", "6", Color("ff8a3c")], ["hook", "7", UI.BONE]]:
+			["hammer", "4", UI.BONE], ["flask", "5", Color("c8463c")], ["bomb", "6", Color("ff8a3c")], ["hook", "7", UI.BONE], ["flask", "C", UI.MANA]]:
 		var s := HudSlot.make(62, d[0], d[1], d[2])
 		tools.add_child(s)
 		_tools.append(s)
 
 	_tools[6].cooldown_max = 5.0
+	_tools[7].visible = me.cls == "mage"
+	tools.move_child(_tools[7], 5)
 
 	# Bottom right: abilities.
 	var ab := HBoxContainer.new()
@@ -391,6 +393,8 @@ func _process(delta: float) -> void:
 	for i in PlayerActions.TOOLS.size():
 		_tools[i].affordable = me.act.has_slot(i) and (i > 0 or not me.act.unarmed())
 	_tools[4].count = me.inv.box.count("potion_hp")
+	_tools[0].count = me.act.arrows() if me.cls == "archer" and not me.act.unarmed() else -1
+	_tools[7].count = me.inv.box.count("potion_mana")
 	var bombs := me.inv.box.count("bomb")
 	_tools[5].visible = bombs > 0 or me.knows("bomb")
 	_tools[5].count = bombs
@@ -438,6 +442,10 @@ func _objective_text(g: Game, me: Player) -> String:
 					return _gather_text(me, id)
 			if me.act.unarmed():
 				return _gather_text(me, Items.weapon_line(me.cls) + "_0")
+			if me.cls == "archer" and me.act.arrows() < 20:
+				return _gather_text(me, "arrow")
+			if me.cls == "mage" and me.inv.box.count("potion_mana") == 0:
+				return "Zioła i włókno to mikstury many: zrób kilka przed nocą [Tab], pijesz je klawiszem [C]."
 			if g.structures.all.size() > 1:
 				return "Otocz artefakt murem, zanim zapadnie zmrok. [Tab] rzemiosło."
 			if me.inv.box.count("wood") < 8:

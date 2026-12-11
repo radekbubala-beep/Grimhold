@@ -25,12 +25,17 @@ func full_kit() -> void:
 	for id: String in ["axe", "pick", "hammer"]:
 		box.add(id, 1)
 	box.add("potion_hp", 2)
+	match player.cls:
+		"archer":
+			box.add("arrow", 40)
+		"mage":
+			box.add("potion_mana", 3)
 	push()
 
 
 ## Tools work while carried. The test range never runs out of them.
 func has_tool(id: String) -> bool:
-	return Net.sandbox or box.count(id) > 0
+	return (Net.sandbox and (id != "hook" or player.knows("hook"))) or box.count(id) > 0
 
 
 ## Host -> owner.
@@ -200,6 +205,8 @@ func _use(i: int) -> void:
 				player.heal(d.heal)
 			if not d.has("recall"):
 				_drank.rpc_id(player.pid)
+			if d.has("mana"):
+				_mana_up.rpc_id(player.pid, float(d.mana))
 			if d.has("vigor"):
 				_vigor.rpc_id(player.pid)
 			box.slots[i].n -= 1
@@ -219,6 +226,11 @@ func _drank() -> void:
 func _recall(to: Vector3) -> void:
 	player.teleport(to)
 	Sfx.play("nova")
+
+
+@rpc("authority", "call_local", "reliable")
+func _mana_up(amount: float) -> void:
+	player.mana = minf(player.max_mana, player.mana + amount)
 
 
 @rpc("authority", "call_local", "reliable")

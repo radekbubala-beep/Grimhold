@@ -257,7 +257,7 @@ func req_activate(sid: int, dir: Vector3) -> void:
 				e.stun(3.0)
 			_used.rpc(sid, 40.0)
 		"heart":
-			if not p.knows("wrath") or g.phase != Game.Phase.NIGHT:
+			if not p.knows("wrath") or not g.hostile():
 				return
 			if not ItemBox.can_pay([p.inv.box], {"crystal": WRATH_COST}):
 				g.toast_to(p.pid, "Artefakt żąda kryształów: %d" % WRATH_COST)
