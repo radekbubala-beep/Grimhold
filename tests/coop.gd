@@ -61,7 +61,7 @@ func _host() -> void:
 	await secs(0.1)
 	ok(other._gear[0].visible, "postac klienta z bronia")
 	ok(await until(func() -> bool: return g.phase == Game.Phase.DAY), "klient umieszcza artefakt")
-	ok(await until(func() -> bool: return other.inv.box.count("wood") >= 8), "klient scina drzewo")
+	ok(await until(func() -> bool: return other.inv.box.count("wood") >= ResNode.KINDS.tree.n), "klient scina drzewo")
 	ok(await until(func() -> bool: return g.structures.all.size() == 2), "klient stawia sciane")
 	await secs(0.5)
 	g.start_night()
@@ -108,11 +108,11 @@ func _client() -> void:
 	var tree: ResNode = g.world.nodes[0]
 	me.global_position = tree.position + Vector3(1.5, 0.1, 0)
 	await secs(1.0)
-	for i in 4:
+	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "axe")
-	ok(await until(func() -> bool: return me.inv.box.count("wood") == 8 and not tree.alive), "drewno w ekwipunku klienta")
+	ok(await until(func() -> bool: return me.inv.box.count("wood") == ResNode.KINDS.tree.n and not tree.alive), "drewno w ekwipunku klienta")
 	g.structures.req_place.rpc_id(1, "wall", me.global_position + Vector3(4, -me.global_position.y, 0), 0.0)
-	ok(await until(func() -> bool: return g.structures.all.size() == 2 and me.inv.box.count("wood") == 5), "sciana u klienta")
+	ok(await until(func() -> bool: return g.structures.all.size() == 2 and me.inv.box.count("wood") == ResNode.KINDS.tree.n - Parts.DB.wall.cost.wood), "sciana u klienta")
 	ok(await until(func() -> bool: return g.phase == Game.Phase.NIGHT), "noc u klienta")
 	ok(await until(func() -> bool: return g.raid.all.size() >= 1), "potwor u klienta")
 	var e: Enemy = g.raid.all.values()[0]

@@ -10,22 +10,22 @@ static var LIST: Array = _build()
 static func _build() -> Array:
 	# By hand, from what lies on the ground.
 	var out := [
-		{"id": "axe", "n": 1, "station": "", "cost": {"wood": 4, "stone": 3}},
-		{"id": "pick", "n": 1, "station": "", "cost": {"wood": 4, "stone": 4}},
-		{"id": "hammer", "n": 1, "station": "", "cost": {"wood": 3, "stone": 2}},
-		{"id": "sword_0", "n": 1, "station": "", "cost": {"wood": 3, "stone": 4}},
-		{"id": "bow_0", "n": 1, "station": "", "cost": {"wood": 5, "fiber": 4}},
-		{"id": "staff_0", "n": 1, "station": "", "cost": {"wood": 5, "stone": 2}},
-		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 3}},
-		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 2, "fiber": 2}},
-		{"id": "armor_1", "n": 1, "station": "workbench", "cost": {"fiber": 10, "wood": 4}},
-		{"id": "armor_2", "n": 1, "station": "forge", "cost": {"iron": 10, "fiber": 6}},
-		{"id": "armor_3", "n": 1, "station": "forge", "cost": {"iron": 14, "crystal": 6}},
+		{"id": "axe", "n": 1, "station": "", "cost": {"wood": 5, "stone": 4}},
+		{"id": "pick", "n": 1, "station": "", "cost": {"wood": 5, "stone": 5}},
+		{"id": "hammer", "n": 1, "station": "", "cost": {"wood": 4, "stone": 3}},
+		{"id": "sword_0", "n": 1, "station": "", "cost": {"wood": 5, "stone": 6}},
+		{"id": "bow_0", "n": 1, "station": "", "cost": {"wood": 8, "fiber": 6}},
+		{"id": "staff_0", "n": 1, "station": "", "cost": {"wood": 8, "stone": 4}},
+		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 4}},
+		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 3, "fiber": 3}},
+		{"id": "armor_1", "n": 1, "station": "workbench", "cost": {"fiber": 16, "wood": 8}},
+		{"id": "armor_2", "n": 1, "station": "forge", "cost": {"iron": 14, "fiber": 10}},
+		{"id": "armor_3", "n": 1, "station": "forge", "cost": {"iron": 16, "crystal": 8}},
 	]
 	for line: String in ["sword", "bow", "staff"]:
-		out.append({"id": line + "_1", "n": 1, "station": "workbench", "cost": {"wood": 10, "fiber": 6}})
-		out.append({"id": line + "_2", "n": 1, "station": "forge", "cost": {"iron": 8, "wood": 8}})
-		out.append({"id": line + "_3", "n": 1, "station": "forge", "cost": {"iron": 10, "crystal": 8}})
+		out.append({"id": line + "_1", "n": 1, "station": "workbench", "cost": {"wood": 16, "fiber": 10}})
+		out.append({"id": line + "_2", "n": 1, "station": "forge", "cost": {"iron": 12, "wood": 12}})
+		out.append({"id": line + "_3", "n": 1, "station": "forge", "cost": {"iron": 14, "crystal": 10}})
 	return out
 
 

@@ -3,12 +3,12 @@ extends StaticBody3D
 ## Harvestable tree / rock / bush. State changes only through World RPCs.
 
 const KINDS := {
-	"tree": {"name": "Drzewo", "tool": "axe", "hits": 4, "item": "wood", "n": 8, "basic": true},
-	"rock": {"name": "Skała", "tool": "pick", "hits": 5, "item": "stone", "n": 7, "basic": true},
-	"bush": {"name": "Krzew włókna", "tool": "", "hits": 1, "item": "fiber", "n": 4, "basic": true},
-	"herb": {"name": "Zioła", "tool": "", "hits": 1, "item": "herb", "n": 2, "basic": true},
-	"iron": {"name": "Ruda żelaza", "tool": "pick", "hits": 6, "item": "iron", "n": 5, "basic": false},
-	"crystal": {"name": "Kryształ klątwy", "tool": "pick", "hits": 6, "item": "crystal", "n": 4, "basic": false},
+	"tree": {"name": "Drzewo", "tool": "axe", "hits": 6, "item": "wood", "n": 5, "basic": true},
+	"rock": {"name": "Skała", "tool": "pick", "hits": 7, "item": "stone", "n": 4, "basic": true},
+	"bush": {"name": "Krzew włókna", "tool": "", "hits": 1, "item": "fiber", "n": 2, "basic": true},
+	"herb": {"name": "Zioła", "tool": "", "hits": 1, "item": "herb", "n": 1, "basic": true},
+	"iron": {"name": "Ruda żelaza", "tool": "pick", "hits": 10, "item": "iron", "n": 3, "basic": false},
+	"crystal": {"name": "Kryształ klątwy", "tool": "pick", "hits": 10, "item": "crystal", "n": 3, "basic": false},
 	"branch": {"name": "Gałązka", "tool": "", "hits": 1, "item": "wood", "n": 1, "basic": true},
 	"pebble": {"name": "Kamień", "tool": "", "hits": 1, "item": "stone", "n": 1, "basic": true},
 }
@@ -24,7 +24,7 @@ var _vis := Node3D.new()
 func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 	rid = id
 	kind = k
-	hp = KINDS[k].hits
+	hp = hits()
 	collision_mask = 0
 	add_child(_vis)
 	rotation.y = rng.randf() * TAU
@@ -70,6 +70,11 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			if k == "herb":
 				Grey.ball(_vis, 0.1, Vector3(0, 0.6, 0), Grey.flat(Color("bfe8cf"), 0.5))
 			Grey.col_cyl(self, 0.5, 0.9, Vector3(0, 0.45, 0))
+
+
+## Swings needed at the chosen game tempo.
+func hits() -> int:
+	return roundi(KINDS[kind].hits * float(Tuning.TEMPOS[Net.tempo].gather)) if is_big() else 1
 
 
 func is_big() -> bool:
@@ -120,7 +125,7 @@ func deplete(from: Vector3) -> void:
 
 func regrow() -> void:
 	alive = true
-	hp = KINDS[kind].hits
+	hp = hits()
 	_vis.show()
 	_vis.basis = Basis.IDENTITY
 	_vis.scale = Vector3.ONE * 0.1

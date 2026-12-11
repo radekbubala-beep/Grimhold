@@ -4,10 +4,10 @@ class_name Rewards
 
 static func roll(cls: String, night: int) -> Array:
 	var supplies: Dictionary = [
-		{"id": "wood", "n": 20}, {"id": "stone", "n": 18}, {"id": "fiber", "n": 14}, {"id": "iron", "n": 6},
+		{"id": "wood", "n": 12}, {"id": "stone", "n": 10}, {"id": "fiber", "n": 8}, {"id": "iron", "n": 3},
 	].pick_random()
 	var special: Dictionary = [
-		{"id": "potion_hp", "n": 2}, {"id": "potion_sta", "n": 2}, {"id": "crystal", "n": 3}, {"id": "herb", "n": 8},
+		{"id": "potion_hp", "n": 1}, {"id": "potion_sta", "n": 1}, {"id": "crystal", "n": 2}, {"id": "herb", "n": 4},
 	].pick_random()
 	return [supplies, special, {"id": _gear(cls, night), "n": 1}]
 
@@ -16,11 +16,11 @@ static func roll(cls: String, night: int) -> Array:
 static func _gear(cls: String, night: int) -> String:
 	var r := 1
 	var luck := randf() + night * 0.06
-	if luck > 0.75:
+	if luck > 0.9:
 		r = 2
-	if luck > 1.1:
+	if luck > 1.2:
 		r = 3
-	if luck > 1.45:
+	if luck > 1.5:
 		r = 4
 	var line := "armor" if randf() < 0.4 else Items.weapon_line(cls)
 	return "%s_%d" % [line, r]

@@ -171,9 +171,9 @@ func _bare_run(cls: String) -> void:
 	ok(p.inv.box.count("axe") == 0, "za malo materialow na siekiere")
 	var tree: ResNode = g.world.nodes[0]
 	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
-	for i in 4:
+	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "axe")
-	ok(tree.alive and tree.hp == 4, "bez siekiery drzewo stoi")
+	ok(tree.alive and tree.hp == tree.hits(), "bez siekiery drzewo stoi")
 	g.structures.place("heart", Vector3.ZERO, 0.0)
 	p.inv.give("wood", 20, false)
 	p.inv.give("stone", 20, false)
@@ -184,7 +184,7 @@ func _bare_run(cls: String) -> void:
 	p.inv.box.take("wood", 99)
 	p.inv.box.take("stone", 99)
 	for kind: String in ["branch", "pebble", "bush"]:
-		for n: ResNode in litter[kind].slice(1, 20):
+		for n: ResNode in litter[kind].slice(1, 40):
 			p.global_position = n.position + Vector3(0, 0.1, 1)
 			g.world.req_hit.rpc_id(1, n.rid, "")
 	var e := await _dummy(g, p, 1.5)
@@ -203,7 +203,7 @@ func _bare_run(cls: String) -> void:
 	p.act.select(1)
 	ok(p.act.tool_name() == "axe", "siekiera da sie wybrac")
 	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
-	for i in 4:
+	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "axe")
 	ok(not tree.alive, "wytworzona siekiera scina drzewo")
 	p.inv.req_drop.rpc_id(1, p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "axe"))
@@ -243,13 +243,13 @@ func _night_run() -> void:
 			break
 	p.global_position = tree.position + Vector3(1.5, 0, 0)
 	await frames(2)
-	for i in 4:
+	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "pick")
 	ok(p.inv.box.count("wood") == 0, "kilof nie scina drzew")
-	for i in 4:
+	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "axe")
 	await frames(2)
-	ok(p.inv.box.count("wood") == 8 and not tree.alive, "sciete drzewo daje 8 drewna")
+	ok(p.inv.box.count("wood") == ResNode.KINDS.tree.n and not tree.alive, "sciete drzewo daje drewno")
 
 	# Building, snapping lattice and support
 	for id: String in ["wood", "stone", "fiber", "iron", "herb", "crystal"]:
@@ -259,7 +259,7 @@ func _night_run() -> void:
 	var wood := p.inv.box.count("wood")
 	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
 	await frames(2)
-	ok(g.structures.all.size() == 2 and p.inv.box.count("wood") == wood - 3, "sciana kosztuje 3 drewna")
+	ok(g.structures.all.size() == 2 and p.inv.box.count("wood") == wood - Parts.DB.wall.cost.wood, "sciana kosztuje drewno")
 	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
 	await frames(2)
 	ok(g.structures.all.size() == 2, "nie mozna postawic dwoch scian w jednym miejscu")
@@ -407,9 +407,9 @@ func _input_run() -> void:
 	await frames(5)
 	ok(p.act.prompt_text.contains("Drzewo"), "podpowiedz przy drzewie: " + p.act.prompt_text)
 	mouse(MOUSE_BUTTON_LEFT, true)
-	await secs(4.0)
+	await secs(5.5)
 	mouse(MOUSE_BUTTON_LEFT, false)
-	ok(p.inv.box.count("wood") == 8, "przytrzymany LPM scina drzewo")
+	ok(p.inv.box.count("wood") == ResNode.KINDS.tree.n, "przytrzymany LPM scina drzewo")
 	await tap(KEY_4)
 	await click(MOUSE_BUTTON_RIGHT)
 	ok(g.hud._build.visible, "PPM z mlotkiem: menu budowania")

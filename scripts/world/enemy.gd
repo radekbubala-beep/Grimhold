@@ -47,6 +47,8 @@ var _blocker_t := 0.0
 var _path: Array[Vector3] = []
 var _path_t := 0.0
 var _pick_t := 0.0
+var _stuck_t := 0.0
+var _ghost_t := 0.0
 var _cd := 0.5
 var _wind := 0.0
 var _knock := Vector3.ZERO
@@ -323,7 +325,7 @@ func _pick_target() -> Node3D:
 			if wall:
 				return wall
 		_:
-			if best_d < 6.0:
+			if best_d < 9.0:
 				return best
 	return heart
 
@@ -341,7 +343,13 @@ func _aim_point(goal: Node3D) -> Vector3:
 
 func _reaches(aim: Vector3) -> bool:
 	var flat := Vector2(aim.x - global_position.x, aim.z - global_position.z).length()
-	return flat <= float(def().range) and (def().get("ranged", false) or absf(aim.y - global_position.y) < 2.2)
+	if flat > float(def().range):
+		return false
+	if not def().get("ranged", false):
+		return absf(aim.y - global_position.y) < 2.2
+	# Shooters walk on until no tree or rock stands in the way (walls they simply shoot at).
+	var q := PhysicsRayQueryParameters3D.create(center(), aim + Vector3(0, 1.0, 0), Tuning.L_WORLD | Tuning.L_RES)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _face(aim: Vector3, dt: float) -> void:
@@ -368,12 +376,29 @@ func _walk_to(aim: Vector3, dt: float) -> void:
 			var gap: float = float(def().radius) + float(o.def().radius) + 0.25
 			if away.length_squared() < gap * gap:
 				push += away.normalized() * (gap - away.length())
+	var before := global_position
 	_travel(dir * float(def().speed) + push * 2.5, dt)
+	_unstick(before, dt)
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		if c.get_collider() is Structure and c.get_normal().dot(dir) < -0.25:
 			_blocker = c.get_collider()
 			_blocker_t = 1.5
+
+
+## Held up by a rock, a tree or a ruin: pass through it, so that a night can always end.
+func _unstick(before: Vector3, dt: float) -> void:
+	_ghost_t -= dt
+	var moved := (global_position - before) * Vector3(1, 0, 1)
+	if moved.length() < float(def().speed) * 0.2 * dt and _blocker == null and _root_t <= 0.0:
+		_stuck_t += dt
+	else:
+		_stuck_t = 0.0
+	if _stuck_t > 1.0:
+		_stuck_t = 0.0
+		_ghost_t = 1.5
+	var solid := Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES | Tuning.L_PLAYER
+	collision_mask = solid & ~(Tuning.L_WORLD | Tuning.L_RES) if _ghost_t > 0.0 else solid
 
 
 func _travel(wish: Vector3, dt: float) -> void:
@@ -407,9 +432,11 @@ func _strike() -> void:
 		return
 	if def().get("ranged", false):
 		var from := center() + global_basis * Vector3(0, 0.2, -0.6)
-		var at := goal.global_position + Vector3(0, 1.0, 0)
-		# Lead upwards a little to compensate for the arc.
-		at.y += from.distance_to(at) * 0.11
+		var tall: float = (goal as Structure).def().size.y if goal is Structure else 2.0
+		var at := goal.global_position + Vector3(0, tall * 0.5, 0)
+		# Aim above the target by as much as the arc drops on the way.
+		var spit: Dictionary = Shots.KINDS.spit
+		at.y += 0.5 * float(spit.grav) * pow(from.distance_to(at) / float(spit.speed), 2.0)
 		g.shots.fire("spit", from, (at - from).normalized(), -1, dmg)
 		return
 	var aim := _aim_point(goal)

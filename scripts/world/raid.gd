@@ -43,7 +43,7 @@ func begin(n: int, length: float, event: String) -> void:
 	_queue.clear()
 	_time = 0.0
 	active = true
-	var total := roundi((10 + 5 * n) * pow(length / 120.0, 0.6) * (1.35 if event == "blood" else 1.0))
+	var total := roundi((Tuning.RAID_BASE + Tuning.RAID_PER_NIGHT * n) * pow(length / 120.0, 0.6) * (1.35 if event == "blood" else 1.0))
 	var trickle := roundi(total * 0.4)
 	for i in trickle:
 		_queue.append({"t": length * (0.02 + 0.9 * i / trickle), "kind": _roll(n), "dir": _dirs.pick_random(), "wave": false})
@@ -53,9 +53,12 @@ func begin(n: int, length: float, event: String) -> void:
 		var count := maxi(2, roundi((total - trickle) * shares[w]))
 		var dir: float = _dirs.pick_random()
 		for i in count:
-			_queue.append({"t": length * moments[w] + i * 0.35, "kind": _roll(n), "dir": dir, "wave": i == 0})
-	# The last wave of the first night still brings one wall-breaker.
-	_queue.append({"t": length * 0.8 + 1.0, "kind": "brute", "dir": _dirs.pick_random(), "wave": false})
+			# The last wave comes from everywhere at once, so one wall or one choke point is not enough.
+			var from: float = _dirs[i % _dirs.size()] if w == 2 else dir
+			_queue.append({"t": length * moments[w] + i * 0.35, "kind": _roll(n), "dir": from, "wave": i == 0})
+	# Even the first night brings wall-breakers with the second and the third wave.
+	for w: float in [0.45, 0.8]:
+		_queue.append({"t": length * w + 1.0, "kind": "brute", "dir": _dirs.pick_random(), "wave": false})
 	if n >= 2 and randf() < 0.25:
 		_queue.append({"t": length * 0.6, "kind": "boss", "dir": _dirs.pick_random(), "wave": false})
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
@@ -210,9 +213,9 @@ func kill(e: Enemy) -> void:
 		g.drops.spawn("crystal", 6, pos)
 		var p: Player = g.players.values().pick_random()
 		g.drops.spawn("%s_3" % Items.weapon_line(p.cls), 1, pos + Vector3(0.8, 0, 0))
-	elif randf() < 0.3:
+	elif randf() < 0.2:
 		var loot: String = ["fiber", "herb", "fiber", "iron", "crystal"].pick_random()
-		g.drops.spawn(loot, randi_range(1, 2), pos)
+		g.drops.spawn(loot, 1, pos)
 	_die.rpc(e.eid)
 
 

@@ -54,6 +54,7 @@ godot --headless --path . --fixed-fps 60 res://tests/smoke.tscn        # solo lo
 godot --headless --path . --fixed-fps 60 res://tests/sandbox.tscn      # test range and its tools
 godot --headless --path . res://tests/coop.tscn -- host                # run both at the same time
 godot --headless --path . res://tests/coop.tscn -- client
+godot --headless --path . --fixed-fps 60 res://tests/balance.tscn -- mage 6   # a bot plays night 1, prints results
 godot --path . --resolution 1920x1080 res://tests/tour.tscn -- <dir>   # screenshots of every screen
 ```
 
@@ -65,6 +66,6 @@ They write to the game's user data folder; point `APPDATA` somewhere else to kee
 - A run starts with empty hands. Branches and stones lying on the ground ([E]) give wood and stone for the first axe,
   pickaxe, hammer and weapon, crafted by hand in [Tab]. Until then: fists, no abilities. Tools work while carried.
 - Dawn restores the artifact and all players to full health and lifts downed players.
-- Repair: a quarter of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
+- Repair: a fifth of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
 - Each player picks 3 of 4 class abilities. Permanent currency has the working name "popiół dusz".
 - A clear field pulls the next group of monsters forward, so a night can end early.

@@ -201,14 +201,14 @@ func req_repair(sid: int) -> void:
 	var max_hp: float = s.def().hp
 	if s.hp >= max_hp:
 		return
-	# One swing of the hammer mends a quarter and costs one unit of the main material.
+	# One swing of the hammer mends a fifth and costs one unit of the main material.
 	var main: String = s.def().cost.keys()[0]
 	if not ItemBox.can_pay([p.inv.box], {main: 1}):
 		Game.inst.toast_to(p.pid, "Brakuje materiału: " + Items.get_name_of(main))
 		return
 	ItemBox.pay([p.inv.box], {main: 1})
 	p.inv.push()
-	_set_hp.rpc(sid, minf(max_hp, s.hp + max_hp * 0.25))
+	_set_hp.rpc(sid, minf(max_hp, s.hp + max_hp * 0.2))
 
 
 @rpc("any_peer", "call_local", "reliable")
