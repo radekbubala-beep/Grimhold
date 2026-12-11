@@ -84,7 +84,7 @@ func save_profile() -> void:
 
 
 static func empty_profile() -> Dictionary:
-	return {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}}
+	return {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}, "perks": {}}
 
 
 func _load_profile(path: String) -> Dictionary:
@@ -95,6 +95,9 @@ func _load_profile(path: String) -> Dictionary:
 		if data is Dictionary:
 			out.merge(data, true)
 			out.tree = out.tree.filter(func(id: Variant) -> bool: return Progress.TREE.has(id))
+			for cls in Classes.ORDER:
+				var level := Progress.level(int(out.mastery.get(cls, 0)))
+				out.perks[cls] = Mastery.valid(cls, out.perks.get(cls, []), Mastery.points(level))
 	return out
 
 
@@ -113,10 +116,11 @@ func use_profile(mode: String) -> void:
 	_show_badge()
 
 
-## Developer tools: the whole account at once. `level` applies to every class.
+## Developer tools: the whole account at once. `level` applies to every class, its points go to the first subclass.
 func set_stage(level: int, tree: Array, ash: int) -> void:
 	for cls: String in Classes.ORDER:
 		profile.mastery[cls] = Progress.MASTERY[level - 1]
+		profile.perks[cls] = Mastery.path_nodes(cls, 0).slice(0, Mastery.points(level))
 	profile.tree = tree.duplicate()
 	profile.currency = ash
 	save_profile()
@@ -152,6 +156,29 @@ func add_mastery(cls: String, points: int) -> bool:
 	var before := mastery_level(cls)
 	profile.mastery[cls] = mastery(cls) + points
 	return mastery_level(cls) > before
+
+
+## Mastery tree nodes owned by a class.
+func perks(cls: String) -> Array:
+	return profile.perks.get(cls, [])
+
+
+func mastery_points(cls: String) -> int:
+	return maxi(0, Mastery.points(mastery_level(cls)) - perks(cls).size())
+
+
+func buy_perk(cls: String, id: String) -> bool:
+	if mastery_points(cls) < 1 or not Mastery.reachable(cls, id, perks(cls)):
+		return false
+	profile.perks[cls] = perks(cls) + [id]
+	save_profile()
+	return true
+
+
+## Free between runs.
+func reset_perks(cls: String) -> void:
+	profile.perks[cls] = []
+	save_profile()
 
 
 func buy_node(id: String) -> bool:

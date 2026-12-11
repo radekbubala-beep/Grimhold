@@ -24,10 +24,11 @@ func _ready() -> void:
 
 
 func _play(cls: String, fort: bool, tempo: int) -> bool:
+	Settings.profile.perks[cls] = Mastery.path_nodes(cls, 0)
 	Net.start_solo()
 	await frames(5)
 	Net.tempo = tempo
-	Net.set_my_loadout(cls, Classes.default_abilities(cls), true)
+	Net.set_my_loadout(cls, Classes.default_abilities(cls, Mastery.path_nodes(cls, 0)), true)
 	Net.start_match()
 	await frames(10)
 	var g := Game.inst
@@ -119,10 +120,10 @@ func _steer(g: Game) -> void:
 	var close := g.raid.within(p.global_position, 3.4).size()
 	for slot in p.abil.size():
 		match str(p.abil[slot]):
-			"whirl", "warcry":
+			"whirl", "warcry", "slam", "frenzy":
 				if close >= 2:
 					p.act.use_ability(slot)
-			"charge", "multishot", "firearrow", "chain":
+			"charge", "multishot", "firearrow", "chain", "pierce":
 				if dist < 9.0 and (not melee or dist > 3.0):
 					p.act.use_ability(slot)
 			"nova":

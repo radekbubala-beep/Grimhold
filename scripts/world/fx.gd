@@ -18,7 +18,8 @@ func play(kind: String, pos: Vector3, a: Dictionary) -> void:
 		"rope":
 			beam(PackedVector3Array([pos, a.to]), Color("8e7a5c"), 0.6, 0.0)
 		"zone":
-			Sfx.at("heal", pos)
+			if not a.has("quiet"):
+				Sfx.at("heal", pos)
 			zone(pos, a.r, a.t, a.c)
 		"meteor":
 			Sfx.at("fireball", pos, 4.0, 0.6, 80.0)

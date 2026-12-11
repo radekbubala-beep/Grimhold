@@ -11,6 +11,7 @@ var player: Player
 var tool := 0
 var cds := {}  ## ability id -> seconds left
 var charge := 0.0  ## Bow draw 0..1
+var steady := 0.0  ## Seconds a full draw has been held ("steady" perk).
 var prompt_text := ""
 var hold := 0.0  ## Revive progress 0..1
 var _cd := 0.0
@@ -166,8 +167,13 @@ func _weapon_input(delta: float) -> void:
 			player.slow_walk = charge > 0.0
 			if Input.is_action_pressed("attack") and _cd <= 0.0:
 				if charge <= 0.0:
+					steady = 0.0
 					Sfx.play("bow_draw")
 				charge = minf(1.0, charge + delta / 0.9)
+				if charge >= 1.0 and player.perk("steady"):
+					if steady < 1.0 and steady + delta >= 1.0:
+						Sfx.play("bow_draw", 3.0, 1.5)
+					steady += delta
 			elif charge > 0.0:
 				release_arrow()
 		"mage":
@@ -202,11 +208,12 @@ func _swing() -> void:
 
 
 func melee() -> void:
-	if not player.spend(float(player.info().get("swing", 12.0))):
+	var rage := player.frenzy_t > 0.0 and not unarmed()
+	if not rage and not player.spend(float(player.info().get("swing", 12.0))):
 		Game.inst.hud.warn("Za mało kondycji")
 		_cd = 0.3
 		return
-	_cd = float(player.info().get("pace", 0.7))
+	_cd = float(player.info().get("pace", 0.7)) * (0.5 if rage else 1.0)
 	_swing()
 	await get_tree().create_timer(0.2, false).timeout
 	if not player.downed:
@@ -223,7 +230,9 @@ func release_arrow() -> void:
 		Game.inst.hud.warn("Za mało kondycji")
 		return
 	_swing()
-	req_shot.rpc_id(1, "arrow", player.eye(), player.aim_dir(), c)
+	var sure := c >= 1.0 and steady >= 1.0
+	steady = 0.0
+	req_shot.rpc_id(1, "piercer" if sure else "arrow", player.eye(), player.aim_dir(), c)
 
 
 func swing_tool() -> void:
@@ -278,6 +287,8 @@ func use_ability(slot: int) -> bool:
 		"charge":
 			Sfx.play("dash")
 			player.dash(flat * 15.0, 0.45)
+		"frenzy":
+			player.frenzy_t = 8.0
 		"backstep":
 			Sfx.play("dash", -3.0, 1.2)
 			player.dash(-flat * 12.0, 0.35, 4.0)
@@ -371,7 +382,10 @@ func req_melee(dir: Vector3) -> void:
 	for e: Enemy in Game.inst.raid.within(player.global_position, float(player.info().get("reach", 2.5))):
 		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
 		if to.length() < 0.9 or flat.dot(to.normalized()) > 0.5:
-			e.take(8.0 if fists else float(player.info().melee) * _power(), player.pid, flat * 4.0)
+			var dmg: float = 8.0 if fists else float(player.info().melee) * _power()
+			if not fists and player.perk("execute") and not e.def().get("boss", false) and e.hp < e.max_hp * 0.25:
+				dmg = maxf(dmg, e.hp + 1.0)
+			e.take(dmg, player.pid, flat * 4.0)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -384,6 +398,9 @@ func req_shot(kind: String, from: Vector3, dir: Vector3, power: float) -> void:
 		["archer", "arrow"]:
 			if _take_arrows(1):
 				Game.inst.shots.fire("arrow", from, dir, player.pid, lerpf(8.0, 36.0, power) * _power(), lerpf(0.45, 1.0, power))
+		["archer", "piercer"]:
+			if player.perk("steady") and _take_arrows(1):
+				Game.inst.shots.fire("piercer", from, dir, player.pid, 36.0 * _power())
 		["mage", "bolt"]:
 			Game.inst.shots.fire("bolt", from, dir, player.pid, 17.0 * _power())
 		["mage", "fireball"]:
@@ -435,7 +452,22 @@ func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> voi
 			_area(c, 5.0, 25.0 * pw, 3.0)
 		"multishot":
 			for i in 5:
-				g.shots.fire("arrow", from, dir.rotated(Vector3.UP, (i - 2) * 0.07), player.pid, 22.0 * pw)
+				g.shots.fire("hotarrow" if player.perk("hail") else "arrow", from, dir.rotated(Vector3.UP, (i - 2) * 0.07), player.pid, 22.0 * pw)
+		"frenzy":
+			player.frenzy_t = 8.0
+			g.fx.play.rpc("ring", at, {"r": 2.5, "c": Color("d0302a"), "s": "warcry"})
+		"pierce":
+			g.shots.fire("piercer", from, dir, player.pid, 60.0 * pw)
+		"mark":
+			var e := _aimed(from, dir, 45.0, 0.9)
+			if e:
+				e.mark(8.0)
+				g.fx.play.rpc("ring", e.global_position, {"r": 1.6, "c": Color("e0468f"), "s": "trap"})
+		"barrier":
+			g.fx.play.rpc("ring", at, {"r": 8.0, "c": Color("a9d8ff"), "s": "awaken"})
+			for p: Player in g.players.values():
+				if not p.downed and not p.offline and p.global_position.distance_to(at) < 8.0:
+					p.give_ward(60.0, 10.0)
 		"firearrow":
 			g.shots.fire("firearrow", from, dir, player.pid, 34.0 * pw)
 		"snare":
@@ -444,19 +476,32 @@ func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> voi
 			g.fx.play.rpc("ring", at, {"r": 6.5, "c": Color("8fd0ff"), "s": "nova"})
 			for e: Enemy in g.raid.within(at, 6.5):
 				e.slow(0.45, 4.0)
+				if player.perk("permafrost"):
+					e.root(2.0)
 			_area(at, 6.5, 18.0 * pw, 2.0)
 		"chain":
 			_chain(from, dir, 36.0 * pw)
 		"healring":
-			g.raid.add_heal_zone(at, 5.0, 5.0, 5.0)
+			g.raid.add_heal_zone(at, 5.0, 5.0, 5.0, player)
 		"meteor":
 			if point.distance_to(at) > 34.0:
 				return
-			g.fx.play.rpc("meteor", point, {"r": 5.0, "t": 1.1})
-			await get_tree().create_timer(1.1, false).timeout
-			if is_inside_tree():
-				_area(point, 5.0, 95.0 * pw, 8.0)
-				g.structures.ignite(point, 5.0)
+			_meteor(point, 5.0, 95.0 * pw)
+			if player.perk("rain"):
+				for i in 2:
+					await get_tree().create_timer(0.5, false).timeout
+					if not is_inside_tree():
+						return
+					var side := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(3.0, 5.0)
+					_meteor(point + side, 3.5, 55.0 * pw)
+
+
+func _meteor(point: Vector3, r: float, dmg: float) -> void:
+	Game.inst.fx.play.rpc("meteor", point, {"r": r, "t": 1.1})
+	await get_tree().create_timer(1.1, false).timeout
+	if is_inside_tree():
+		_area(point, r, dmg, 8.0)
+		Game.inst.structures.ignite(point, r)
 
 
 func _area(c: Vector3, r: float, dmg: float, push: float) -> void:
@@ -464,18 +509,20 @@ func _area(c: Vector3, r: float, dmg: float, push: float) -> void:
 		e.take(dmg, player.pid, ((e.global_position - c) * Vector3(1, 0, 1)).normalized() * push)
 
 
-func _chain(from: Vector3, dir: Vector3, dmg: float) -> void:
-	var raid := Game.inst.raid
-	# First link: the monster closest to the crosshair.
-	var first: Enemy = null
-	var best := 0.9
-	for e: Enemy in raid.within(player.global_position, 25.0):
+## The monster closest to the crosshair, or failing that the nearest one.
+func _aimed(from: Vector3, dir: Vector3, reach: float, best: float) -> Enemy:
+	var found: Enemy = null
+	for e: Enemy in Game.inst.raid.within(player.global_position, reach):
 		var dot := dir.dot((e.center() - from).normalized())
 		if dot > best:
 			best = dot
-			first = e
-	if first == null:
-		first = raid.nearest(player.global_position, 12.0)
+			found = e
+	return found if found else Game.inst.raid.nearest(player.global_position, 12.0)
+
+
+func _chain(from: Vector3, dir: Vector3, dmg: float) -> void:
+	var raid := Game.inst.raid
+	var first := _aimed(from, dir, 25.0, 0.9)
 	if first == null:
 		return
 	var points := PackedVector3Array([from + dir * 0.6 + Vector3(0, -0.3, 0)])

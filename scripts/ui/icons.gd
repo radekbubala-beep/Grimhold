@@ -155,6 +155,32 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			arc.call(0.5, 0.42, 0.2, 180, 360, dark, 1.3)
 			poly.call([0.22, 0.44, 0.78, 0.44, 0.78, 0.86, 0.22, 0.86])
 			dot.call(0.5, 0.62, 0.07, dark)
+		"skull":
+			dot.call(0.5, 0.42, 0.34)
+			poly.call([0.32, 0.6, 0.68, 0.6, 0.66, 0.9, 0.34, 0.9])
+			dot.call(0.37, 0.45, 0.09, dark)
+			dot.call(0.63, 0.45, 0.09, dark)
+			line.call([0.5, 0.72, 0.5, 0.9], dark, 0.7)
+		"blood":
+			poly.call([0.5, 0.06, 0.74, 0.52, 0.26, 0.52])
+			dot.call(0.5, 0.62, 0.27)
+			arc.call(0.5, 0.62, 0.16, 20, 110, dark)
+		"target":
+			arc.call(0.5, 0.5, 0.3, 0, 360)
+			dot.call(0.5, 0.5, 0.09)
+			for i in 4:
+				var d := Vector2.from_angle(i * PI / 2.0)
+				line.call([0.5 + d.x * 0.22, 0.5 + d.y * 0.22, 0.5 + d.x * 0.44, 0.5 + d.y * 0.44], dark)
+		"pierce":
+			line.call([0.06, 0.5, 0.8, 0.5])
+			poly.call([0.96, 0.5, 0.78, 0.38, 0.78, 0.62])
+			arc.call(0.3, 0.5, 0.2, -70, 70, dark)
+			arc.call(0.48, 0.5, 0.2, -70, 70, dark)
+		"barrier":
+			arc.call(0.5, 0.62, 0.4, 180, 360)
+			arc.call(0.5, 0.62, 0.26, 180, 360, dark)
+			line.call([0.08, 0.66, 0.92, 0.66])
+			dot.call(0.5, 0.56, 0.08)
 		"slit":
 			poly.call([0.16, 0.18, 0.84, 0.18, 0.84, 0.36, 0.16, 0.36])
 			poly.call([0.16, 0.5, 0.84, 0.5, 0.84, 0.86, 0.16, 0.86])

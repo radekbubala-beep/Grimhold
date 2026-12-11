@@ -47,8 +47,9 @@ func _host() -> void:
 	await secs(0.3)
 	ok(await until(func() -> bool: return Net.players.size() == 2, 15.0), "klient dolacza do lobby")
 	Settings.profile.mastery = {}
+	Settings.profile.perks = {}
 	Settings.profile.tree = []
-	Net.set_my_loadout("warrior", Classes.default_abilities("warrior"), true)
+	Net.set_my_loadout("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)), true)
 	ok(await until(func() -> bool: return Net.everyone_ready()), "klient gotowy")
 	Net.start_match()
 	ok(await until(func() -> bool: return Game.inst != null and Game.inst.started), "obie strony wczytane")
@@ -78,7 +79,7 @@ func _host() -> void:
 	e.max_hp = 400.0
 	e.root(60.0)
 	e._cd = 60.0
-	g.me().learn(2)
+	g.me().learn(["whirl"])
 	ok(g.me().abil == ["charge", "whirl"], "awans hosta w trakcie gry")
 	ok(await until(func() -> bool: return e.hp < 400.0), "zaklecie klienta rani potwora hosta")
 	# Downed client is revived by the host.
@@ -104,12 +105,14 @@ func _client() -> void:
 	ok(await until(func() -> bool: return Net.players.size() == 2), "lista graczy")
 	await secs(0.5)
 	Settings.profile.mastery = {"mage": 9999}
+	Settings.profile.perks = {"mage": ["chain", "embers", "meteor"]}
 	Settings.profile.tree = ["shrine"]
 	Net.set_my_loadout("mage", ["meteor", "nova", "chain"], true)
 	ok(await until(func() -> bool: return Game.inst != null and Game.inst.started, 15.0), "start meczu")
 	var g := Game.inst
 	var me := g.me()
 	ok(me.cls == "mage" and me.abil == ["meteor", "nova", "chain"], "klasa i zestaw")
+	ok(me.perk("embers"), "maestria klienta")
 	ok(await until(func() -> bool: return me.inv.has_tool("axe") and me.inv.weapon == "staff_0"), "narzedzia u klienta")
 	g.structures.req_place.rpc_id(1, "heart", me.global_position + Vector3(0, 0, -4), 0.0)
 	ok(await until(func() -> bool: return g.phase == Game.Phase.DAY), "dzien u klienta")

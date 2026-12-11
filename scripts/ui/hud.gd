@@ -9,6 +9,7 @@ var _hud := Control.new()
 var _inventory := InventoryScreen.new()
 var _build := BuildMenu.new()
 var _reward := Panels.RewardPanel.new()
+var _mastery_screen: MasteryScreen
 var _pause: Panels.PausePanel
 var _over: Panels.GameOverPanel
 var _dev: Label
@@ -199,7 +200,7 @@ func fill_abilities() -> void:
 # --- API used by the game -------------------------------------------------------------
 
 func modal() -> bool:
-	return _inventory.visible or _build.visible or _reward.visible or _pause != null or _over != null \
+	return _inventory.visible or _build.visible or _reward.visible or _mastery_screen != null or _pause != null or _over != null \
 		or (Devtools.inst != null and Devtools.inst.open)
 
 
@@ -211,6 +212,22 @@ func busy() -> bool:
 func open_inventory(chest_sid: int) -> void:
 	Sfx.play("bag")
 	_inventory.open(chest_sid)
+
+
+## Mastery points earned during the run can be spent right away.
+func open_mastery() -> void:
+	Sfx.play("bag")
+	_mastery_screen = MasteryScreen.new()
+	_mastery_screen.only = Game.inst.me().cls
+	root.add_child(_mastery_screen)
+	_mastery_screen.closed.connect(_close_mastery)
+	_mastery_screen.changed.connect(func(cls: String) -> void: Game.inst.me().learn(Settings.perks(cls)))
+
+
+func _close_mastery() -> void:
+	if _mastery_screen:
+		_mastery_screen.queue_free()
+		_mastery_screen = null
 
 
 func open_build() -> void:
@@ -280,7 +297,7 @@ func on_phase() -> void:
 # --- Input -------------------------------------------------------------------------------
 
 func _input(e: InputEvent) -> void:
-	if _over != null:
+	if _over != null or _mastery_screen != null:
 		return
 	if e.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
@@ -297,6 +314,9 @@ func _input(e: InputEvent) -> void:
 			_inventory.visible = false
 		elif not modal() and not Game.inst.me().downed:
 			open_inventory(-1)
+	elif e.is_action_pressed("mastery") and not modal():
+		get_viewport().set_input_as_handled()
+		open_mastery()
 	elif e.is_action_pressed("interact") and _inventory.visible:
 		_inventory.visible = false
 		get_viewport().set_input_as_handled()
@@ -329,6 +349,7 @@ func _toggle_pause() -> void:
 
 
 func _close_all() -> void:
+	_close_mastery()
 	_inventory.visible = false
 	_build.visible = false
 	_reward.visible = false
@@ -402,6 +423,11 @@ func _process(delta: float) -> void:
 	_tools[6].affordable = me.inv.has_tool("hook")
 	_tools[6].cooldown = me.act.cds.get("hook", 0.0)
 	_mastery.text = Progress.mastery_text(Settings.mastery(me.cls))
+	var left := Settings.mastery_points(me.cls)
+	if left > 0:
+		_mastery.text = "[K]  Punkty maestrii: %d" % left
+	_mastery.add_theme_color_override("font_color", UI.EMBER if left > 0 else UI.DIM)
+	_hp.caption = "Bariera %d   ·   " % ceili(me.ward) if me.ward > 0.0 else ""
 	for i in _abil.size():
 		var id: String = me.abil[i]
 		_abil[i].cooldown = me.act.cds.get(id, 0.0)

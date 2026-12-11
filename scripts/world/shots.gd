@@ -4,6 +4,8 @@ extends Node3D
 
 const KINDS := {
 	"arrow": {"speed": 46.0, "grav": 8.0, "color": Color("d8ccb0"), "size": Vector3(0.05, 0.05, 0.8)},
+	"hotarrow": {"speed": 46.0, "grav": 8.0, "color": Color("ff8a3c"), "size": Vector3(0.06, 0.06, 0.8), "glow": 2.5, "ignite": 6.0},
+	"piercer": {"speed": 60.0, "grav": 3.0, "color": Color("f2e2a8"), "size": Vector3(0.07, 0.07, 1.1), "glow": 1.5, "pierce": true},
 	"firearrow": {"speed": 46.0, "grav": 8.0, "color": Color("ff8a3c"), "size": Vector3(0.08, 0.08, 0.8), "glow": 3.0, "aoe": 3.5, "burn": 8.0},
 	"bolt": {"speed": 34.0, "grav": 0.0, "color": Color("8fb4ff"), "size": Vector3(0.18, 0.18, 0.3), "glow": 3.0},
 	"fireball": {"speed": 24.0, "grav": 3.0, "color": Color("ff7a2e"), "size": Vector3(0.4, 0.4, 0.4), "glow": 3.5, "aoe": 2.8, "burn": 5.0},
@@ -14,7 +16,7 @@ const KINDS := {
 }
 
 ## kind -> [sound, dB, pitch]
-const SOUNDS := {"arrow": ["bow", 0.0, 1.0], "firearrow": ["bow", 0.0, 0.85], "bolt": ["bolt", 0.0, 1.0],
+const SOUNDS := {"arrow": ["bow", 0.0, 1.0], "firearrow": ["bow", 0.0, 0.85], "hotarrow": ["bow", 0.0, 0.9], "piercer": ["bow", 4.0, 0.75], "bolt": ["bolt", 0.0, 1.0],
 	"fireball": ["fireball", 0.0, 1.0], "turret": ["bolt", -3.0, 1.35], "spit": ["spitter", 0.0, 1.2],
 	"bomb": ["swing", 4.0, 0.8], "ballista": ["bow", 5.0, 0.6]}
 
@@ -84,14 +86,27 @@ func _physics_process(delta: float) -> void:
 
 func _resolve(s: Shot, d: Dictionary, hit: Dictionary) -> void:
 	var g := Game.inst
+	var p: Player = g.players.get(s.by)
 	if d.has("aoe"):
+		if s.kind == "fireball" and p and p.perk("embers"):
+			g.raid.add_fire_zone(hit.position, 2.8, 4.0, 6.0, s.by)
 		g.fx.play.rpc("ring", hit.position, {"r": d.aoe, "c": d.color, "s": "explosion"})
 		g.structures.ignite(hit.position, d.aoe)
 		for e: Enemy in g.raid.within(hit.position, d.aoe):
 			e.burn(d.burn, 3.0, s.by)
 			e.take(s.dmg, s.by, (e.global_position - hit.position).normalized() * 3.0)
 	elif hit.collider is Enemy:
-		hit.collider.take(s.dmg, s.by, s.vel.normalized() * 1.5)
+		var e: Enemy = hit.collider
+		var dmg := s.dmg
+		if s.kind.ends_with("arrow") or s.kind == "piercer":
+			if p and p.perk("weakspot") and hit.position.y - e.global_position.y > float(e.def().height) * 0.72:
+				dmg *= 2.0
+				g.fx.play.rpc("ring", hit.position, {"r": 0.7, "c": Color("f2e2a8")})
+			if p and p.perk("scavenge") and s.kind != "piercer" and randf() < 0.5:
+				p.inv.give("arrow", 1, false)
+		if d.has("ignite"):
+			e.burn(d.ignite, 3.0, s.by)
+		e.take(dmg, s.by, s.vel.normalized() * 1.5)
 	elif d.has("hostile"):
 		if hit.collider is Player:
 			hit.collider.hurt(s.dmg, s.position - s.vel)

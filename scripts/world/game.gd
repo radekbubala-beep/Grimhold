@@ -288,14 +288,8 @@ func gain_mastery(points: int) -> void:
 	_mastery_gained += points
 	if not Settings.add_mastery(_my_cls, points):
 		return
-	var n := Settings.mastery_level(_my_cls)
-	var id: String = Classes.DB[_my_cls].pool[n - 1]
 	Sfx.play("awaken")
-	if n <= Classes.ABILITY_SLOTS:
-		hud.toast("Maestria %d! Nowa umiejętność: %s  [%s]" % [n, Classes.ABIL[id].name, ["Q", "R", "F"][n - 1]])
-		me().learn(n)
-	else:
-		hud.toast("Maestria %d! Odblokowano: %s. Wybierzesz ją przed następnym podejściem." % [n, Classes.ABIL[id].name])
+	hud.toast("Maestria %d! Masz punkt do wydania: wciśnij [K]." % Settings.mastery_level(_my_cls))
 
 
 # --- Messages -------------------------------------------------------------------

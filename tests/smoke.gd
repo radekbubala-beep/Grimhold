@@ -51,9 +51,12 @@ func _run() -> void:
 	await _progress_run()
 	for cls in Classes.ORDER:
 		Settings.profile.mastery[cls] = 9999
+		Settings.profile.perks[cls] = Mastery.path_nodes(cls, 0).duplicate()
 	for cls in Classes.ORDER:
 		print("== ", cls)
 		await _class_run(cls)
+	print("== podklasy")
+	await _mastery_run()
 	print("== start z niczym")
 	for cls in Classes.ORDER:
 		await _bare_run(cls)
@@ -81,21 +84,31 @@ func _run() -> void:
 
 func _progress_run() -> void:
 	var old: Dictionary = Settings.profile.duplicate(true)
-	Settings.profile.merge({"tree": [], "mastery": {}, "currency": 70}, true)
-	# Mastery: one ability at the start, the next ones during the run.
+	Settings.profile.merge({"tree": [], "mastery": {}, "perks": {}, "currency": 70}, true)
+	# Mastery: one ability at the start, points for the tree during the run.
 	var g := await start("warrior", Classes.DB.warrior.pool)
 	var p := g.me()
 	ok(p.abil == ["charge"] and g.hud._abil.size() == 1, "na start jedna umiejetnosc")
 	ok(not p.act.use_ability(1) and p.act.use_ability(0), "pusty slot nic nie robi")
 	g.gain_mastery(Progress.MASTERY[1])
 	await frames(2)
-	ok(p.abil == ["charge", "whirl"] and g.hud._abil.size() == 2, "maestria 2 daje druga umiejetnosc w trakcie gry")
-	g.gain_mastery(Progress.MASTERY[2])
-	await frames(2)
-	ok(p.abil.size() == 3, "maestria 3 daje trzecia")
+	ok(p.abil == ["charge"] and Settings.mastery_points("warrior") == 1, "maestria 2 daje punkt")
+	await tap(KEY_K)
+	ok(g.hud._mastery_screen != null and g.hud.modal(), "K otwiera drzewko maestrii w grze")
+	await press(find_button("Odbicie"))
+	ok(find_button("Wybierz za 1 punkt") == null, "najpierw pierwszy wezel")
+	await press(find_button("Okrzyk bojowy"))
+	await press(find_button("Wybierz za 1 punkt"))
+	ok(p.abil == ["charge", "warcry"] and p.perk("warcry") and g.hud._abil.size() == 2, "wybor dziala od razu w trakcie gry")
+	ok(find_button("Zacznij od nowa") == null, "w trakcie gry nie ma cofania")
+	await tap(KEY_ESCAPE)
+	ok(g.hud._mastery_screen == null and g.hud._pause == null, "Esc zamyka drzewko maestrii")
 	g.gain_mastery(Progress.MASTERY[3])
-	await frames(2)
-	ok(p.abil.size() == 3 and Classes.unlocked("warrior", Settings.mastery_level("warrior")).size() == 4, "czwarta do wyboru w lobby")
+	ok(Settings.mastery_points("warrior") == 2, "nastepne punkty")
+	ok(not Settings.buy_perk("warrior", "whirl"), "druga podklasa jest zamknieta")
+	ok(Settings.buy_perk("warrior", "unbroken") and Settings.buy_perk("warrior", "slam"), "jeden z dwoch srodkowych wystarczy")
+	p.learn(Settings.perks("warrior"))
+	ok(p.abil == ["charge", "warcry", "slam"], "trzy umiejetnosci straznika")
 	ok(Settings.mastery_level("mage") == 1, "maestria maga osobno")
 	# Without the tree its content does not exist.
 	ok(not Parts.known("slit", p) and not Recipes.for_player(p).any(func(r: Dictionary) -> bool: return r.id == "bomb"), "bez drzewka nie ma nowych rzeczy")
@@ -111,6 +124,16 @@ func _progress_run() -> void:
 	Net.leave_to_menu()
 	await frames(5)
 	ok(int(Settings.profile.currency) == 70 + Tuning.currency_for(1), "wyjscie z gry tez wyplaca popiol za przetrwana noc")
+	# The mastery screen in the menu.
+	await press(find_button("Maestrie"))
+	await press(find_button("Wojownik"))
+	await press(find_button("Zacznij od nowa"))
+	ok(Settings.perks("warrior").is_empty() and Settings.mastery_points("warrior") == 3, "punkty maestrii wracaja")
+	await press(find_button("Wir ostrza"))
+	await press(find_button("Wybierz za 1 punkt"))
+	ok(Mastery.title("warrior", Settings.perks("warrior")) == "Berserker", "teraz berserker")
+	await press(find_button("Gotowe"))
+	ok(Mastery.valid("warrior", ["whirl", "warcry", "frenzy", "leech", "frenzy"]) == ["whirl", "leech", "frenzy"], "host odrzuca niemozliwe wybory")
 	# Buying on the real screen.
 	Settings.profile.currency = 70
 	await press(find_button("Drzewko progresji"))
@@ -253,10 +276,12 @@ func _tree_run() -> void:
 
 func _class_run(cls: String) -> void:
 	var pool: Array = Classes.DB[cls].pool
-	var g := await start(cls, pool.slice(1))
+	var mine := Classes.default_abilities(cls, Mastery.path_nodes(cls, 0))
+	mine.reverse()
+	var g := await start(cls, mine)
 	var p := g.me()
 	ok(g.started and g.phase == Game.Phase.SETUP, "mecz startuje w fazie umieszczania artefaktu")
-	ok(p.cls == cls and p.abil == pool.slice(1), "klasa i wybrane umiejetnosci przechodza z lobby")
+	ok(p.cls == cls and p.abil == mine, "klasa i wybrane umiejetnosci przechodza z lobby")
 	ok(p.hp == Classes.DB[cls].hp and p.inv.weapon.ends_with("_0"), "zycie i bron startowa")
 	ok(not g.structures.check("wall", Transform3D(Basis(), Vector3(3, 0, 3)), p).ok, "nie mozna budowac przed artefaktem")
 	g.structures.req_place.rpc_id(1, "heart", p.global_position + Vector3(0, 0, -4), 0.0)
@@ -302,6 +327,12 @@ func _class_run(cls: String) -> void:
 			effect = moved > 2.0
 		elif id == "warcry":
 			effect = p.guard_t > 0.0 and e._taunted
+		elif id == "frenzy":
+			effect = p.frenzy_t > 0.0
+		elif id == "mark":
+			effect = e._mark_t > 0.0
+		elif id == "barrier":
+			effect = p.ward == 60.0
 		elif id == "healring":
 			effect = p.hp > p.max_hp * 0.5
 		ok(fired and effect, "umiejetnosc: " + Classes.ABIL[id].name)
@@ -312,9 +343,148 @@ func _class_run(cls: String) -> void:
 	await frames(5)
 
 
+## Every perk of the mastery trees does what it says.
+func _mastery_run() -> void:
+	for cls in Classes.ORDER:
+		for id: String in Mastery.all_nodes(cls):
+			ok(Mastery.info(id).desc != "" and Classes.ABIL.has(id) == (id in Classes.DB[cls].pool), "wezel: " + id)
+	var g := await start("warrior", [])
+	var p := g.me()
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	g.start_night()
+	g.raid.stop()
+	p.global_position = Vector3(0, 0.1, 12)
+	p.yaw = 0.0
+	p.pitch = -0.05
+	await frames(3)
+	# Guardian.
+	p.perks = ["riposte", "bulwark", "unbroken"]
+	var e := await _dummy(g, p, 2.0)
+	p.blocking = true
+	p.hurt(10.0, e.global_position)
+	ok(e.hp < e.max_hp and e._stun_t > 0.0, "odbicie rani i chwieje napastnika")
+	p.blocking = true
+	var hp := p.hp
+	p.hurt(100.0, p.global_position + Vector3(0, 0, 3))
+	ok(hp - p.hp < 20.0, "mur tarcz blokuje cios w plecy")
+	p.blocking = false
+	p.hurt(9999.0, Vector3.ZERO)
+	ok(not p.downed and p.hp == 1.0, "niezlomny przezywa")
+	p.hurt(9999.0, Vector3.ZERO)
+	ok(not p.downed, "  i przez chwile jest nietykalny")
+	ok(p._saved_night == g.night, "  raz na dobe")
+	p.immune_t = 0.0
+	p.restore(60.0)
+	p.give_ward(60.0, 10.0)
+	p.hurt(20.0, Vector3.ZERO)
+	ok(p.hp == 60.0 and p.ward > 0.0 and p.ward < 60.0, "bariera pochlania obrazenia")
+	p.give_ward(0.0, 0.0)
+	# Berserker.
+	p.perks = ["leech", "execute", "slaughter"]
+	e.hp = 110.0
+	p.act.cds.charge = 9.0
+	p.frenzy_t = 5.0
+	p.act.req_melee(p.aim_dir())
+	await frames(2)
+	ok(e.dead, "egzekucja dobija")
+	ok(p.hp == 70.0, "krwiopijca leczy")
+	ok(not p.act.cds.has("charge") and p.frenzy_t > 5.5, "rzez odnawia szarze i wydluza szal")
+	p.frenzy_t = 3.0
+	p.stamina = 50.0
+	p.act.melee()
+	ok(p.stamina == 50.0 and p.act._cd < 0.3, "szal krwi: szybko i bez kondycji")
+	await secs(0.3)
+	Net.leave_to_menu()
+	await frames(5)
+	# Archer.
+	g = await start("archer", [])
+	p = g.me()
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	g.start_night()
+	g.raid.stop()
+	p.global_position = Vector3(0, 0.1, 12)
+	p.yaw = 0.0
+	await frames(3)
+	p.perks = ["weakspot"]
+	e = await _dummy(g, p, 4.0)
+	var head := (e.global_position + Vector3(0, 1.65, 0) - p.eye()).normalized()
+	g.shots.fire("arrow", p.eye(), head, 1, 20.0)
+	await secs(0.4)
+	ok(is_equal_approx(e.hp, 460.0), "strzal w glowe razy dwa (%.0f)" % e.hp)
+	e.mark(8.0)
+	e.take(10.0, 1)
+	ok(is_equal_approx(e.hp, 445.0), "znamie zwieksza obrazenia")
+	var e2 := await _dummy(g, p, 7.0)
+	p.perks = ["steady"]
+	hp = e.hp
+	p.act.req_shot.rpc_id(1, "piercer", p.eye(), (e.center() - p.eye()).normalized() * Vector3(1, 0.8, 1), 1.0)
+	await secs(0.5)
+	ok(e.hp < hp and e2.hp < e2.max_hp, "pewna reka przebija dwa potwory")
+	p.perks = ["nets", "hail", "scavenge"]
+	e.global_position = Vector3(20, 0, 20)
+	e2.global_position = Vector3(22, 0, 20)
+	e._root_t = 0.0
+	e2._root_t = 0.0
+	g.raid.add_trap(Vector3(20, 0, 20), 1, 5.0)
+	await frames(3)
+	ok(e._root_t > 3.0 and e2._root_t > 3.0, "wnyki lapia oba potwory")
+	var arrows := p.inv.box.count("arrow")
+	for i in 12:
+		g.shots.fire("hotarrow", e.center() + Vector3(0, 0, 2), Vector3(0, 0, -1), 1, 1.0)
+	await secs(0.3)
+	ok(e.burning(), "plonacy grad podpala")
+	ok(p.inv.box.count("arrow") > arrows, "odzysk zwraca strzaly")
+	Net.leave_to_menu()
+	await frames(5)
+	# Mage.
+	g = await start("mage", [])
+	p = g.me()
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	g.start_night()
+	g.raid.stop()
+	p.global_position = Vector3(0, 0.1, 12)
+	p.yaw = 0.0
+	await frames(3)
+	p.perks = ["embers", "combust"]
+	e = await _dummy(g, p, 5.0)
+	e2 = await _dummy(g, p, 6.5)
+	g.shots.fire("fireball", p.eye(), (e.center() - p.eye()).normalized(), 1, 1.0)
+	await secs(0.5)
+	ok(g.raid._zones.size() == 1 and e.burning(), "zar zostawia plonaca ziemie")
+	hp = e2.hp
+	e.take(1e6, 1)
+	await secs(0.3)
+	ok(e2.hp <= hp - 20.0 and e2.burning(), "zaplon wysadza")
+	p.perks = ["permafrost", "wellspring", "sanctuary", "rain"]
+	p.abil = ["nova", "healring", "meteor"]
+	e2.global_position = p.global_position + Vector3(0, 0, -3)
+	e2._root_t = 0.0
+	p.act.use_ability(0)
+	await frames(2)
+	ok(e2._root_t > 1.0, "zmarzlina unieruchamia")
+	p.act.use_ability(1)
+	e2._root_t = 0.0
+	p.mana = 0.0
+	p.hp = 20.0
+	await secs(1.2)
+	ok(p.hp > 20.0 and p.mana > 5.0, "krag leczy i oddaje mane")
+	ok(e2.global_position.distance_to(p.global_position) > 3.5, "azyl wypycha potwory")
+	p.restore(0.0)
+	p.downed = true
+	await secs(0.7)
+	ok(not p.downed and p.hp > 0.0, "azyl podnosi powalonego")
+	p.mana = 100.0
+	p.act.use_ability(2)
+	await secs(0.6)
+	ok(p.act.cds.meteor > 0.0, "meteor leci")
+	await secs(2.0)
+	Net.leave_to_menu()
+	await frames(5)
+
+
 ## Empty hands: gather from the ground with [E], craft the tools, only then chop, mine and build.
 func _bare_run(cls: String) -> void:
-	var g := await start(cls, Classes.default_abilities(cls), false)
+	var g := await start(cls, Classes.default_abilities(cls, Mastery.path_nodes(cls, 0)), false)
 	var p := g.me()
 	ok(p.inv.weapon == "" and p.inv.box.slots.all(func(s: Variant) -> bool: return s == null), cls + ": pusty ekwipunek")
 	for i in [1, 2, 3]:
@@ -404,8 +574,9 @@ func _dummy(g: Game, p: Player, dist: float) -> Enemy:
 
 
 func _night_run() -> void:
-	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var g := await start("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)))
 	var p := g.me()
+	p.perks = []
 	var c := p.global_position + Vector3(0, 0, -4)
 	c = Vector3(roundf(c.x), 0, roundf(c.z))
 	g.structures.req_place.rpc_id(1, "heart", c, 0.0)
@@ -556,7 +727,7 @@ func click(button: MouseButton) -> void:
 
 
 func _input_run() -> void:
-	var g := await start("archer", Classes.default_abilities("archer"))
+	var g := await start("archer", Classes.default_abilities("archer", Mastery.path_nodes("archer", 0)))
 	var p := g.me()
 	p.yaw = 0.0
 	p.pitch = -0.3  # Beyond arm's reach: nothing to pick up there.
@@ -667,7 +838,7 @@ func ghost_at(p: Player, pos: Vector3) -> bool:
 
 
 func _build_run() -> void:
-	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var g := await start("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)))
 	var p := g.me()
 	g.structures.place("heart", Vector3(0, 0, -20), 0.0)
 	for id: String in ["wood", "stone", "fiber", "herb", "crystal"]:
@@ -743,7 +914,7 @@ func _build_run() -> void:
 
 ## Walks through a gate with real keys: bare, with floors, with a storey above, off-centre, both ways.
 func _gate_run() -> void:
-	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var g := await start("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)))
 	var p := g.me()
 	g.structures.place("heart", Vector3(0, 0, -30), 0.0)
 	# Random trees and ruins must not stand in the way of the test.

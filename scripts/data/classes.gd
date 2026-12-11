@@ -1,6 +1,6 @@
 class_name Classes
-## The three prototype classes. `pool` lists abilities in the order class mastery unlocks them (see Progress);
-## a player brings at most ABILITY_SLOTS of them.
+## The three prototype classes. `pool` lists every ability: the first one is known from the start, the others are nodes of
+## the class mastery tree (see Mastery). A player brings at most ABILITY_SLOTS of them.
 
 const ORDER: Array[String] = ["warrior", "archer", "mage"]
 const ABILITY_SLOTS := 3
@@ -12,7 +12,7 @@ static var DB: Dictionary = {
 		"primary": "Cięcie mieczem", "secondary": "Blok tarczą",
 		"bars": {"Życie": 1.0, "Obrażenia": 0.8, "Zasięg": 0.15},
 		"level": "Łatwa",
-		"pool": ["charge", "whirl", "warcry", "slam"],
+		"pool": ["charge", "warcry", "slam", "whirl", "frenzy"],
 	},
 	"archer": {
 		"name": "Łucznik", "tag": "Im dłużej napina cięciwę, tym krótsza noc.",
@@ -20,7 +20,7 @@ static var DB: Dictionary = {
 		"primary": "Naciągany strzał", "secondary": "Celowanie",
 		"level": "Trudniejsza: robi strzały",
 		"bars": {"Życie": 0.55, "Obrażenia": 0.75, "Zasięg": 1.0},
-		"pool": ["multishot", "firearrow", "backstep", "snare"],
+		"pool": ["multishot", "pierce", "backstep", "mark", "snare", "firearrow"],
 	},
 	"mage": {
 		"name": "Mag", "tag": "Zmienia pole bitwy. Nie lubi, gdy ktoś podchodzi blisko.",
@@ -28,7 +28,7 @@ static var DB: Dictionary = {
 		"primary": "Pocisk magii", "secondary": "Kula ognia",
 		"level": "Trudna: robi mikstury many",
 		"bars": {"Życie": 0.45, "Obrażenia": 1.0, "Zasięg": 0.8},
-		"pool": ["nova", "chain", "healring", "meteor"],
+		"pool": ["nova", "chain", "meteor", "healring", "barrier"],
 	},
 }
 
@@ -44,25 +44,30 @@ static var ABIL: Dictionary = {
 	"firearrow": {"name": "Ognista strzała", "icon": "flame", "arrows": 1, "cd": 12.0, "sta": 15, "desc": "Wybucha i podpala wrogów."},
 	"backstep": {"name": "Odskok", "icon": "dash", "cd": 6.0, "sta": 15, "desc": "Szybki skok w tył."},
 	"snare": {"name": "Sidła", "icon": "trap", "cd": 12.0, "sta": 15, "desc": "Pułapka unieruchamia pierwszego wroga na 4 s."},
+	"frenzy": {"name": "Szał krwi", "icon": "sword", "cd": 24.0, "sta": 10, "desc": "Przez 8 s tniesz dwa razy szybciej i bez kondycji, ale ciosy wrogów bolą o 30% mocniej."},
+	"pierce": {"name": "Strzał przebijający", "icon": "pierce", "arrows": 1, "cd": 8.0, "sta": 18, "desc": "Ciężka strzała przechodzi przez wszystkie potwory."},
+	"mark": {"name": "Znamię", "icon": "target", "cd": 14.0, "sta": 10, "desc": "Przez 8 s wskazany potwór dostaje od całej drużyny o połowę więcej obrażeń."},
 	"nova": {"name": "Lodowa nova", "icon": "frost", "cd": 10.0, "mana": 25, "desc": "Rani i spowalnia wrogów wokół."},
 	"chain": {"name": "Łańcuch błyskawic", "icon": "bolt", "cd": 8.0, "mana": 25, "desc": "Przeskakuje między pięcioma wrogami."},
 	"healring": {"name": "Krąg leczenia", "icon": "heal", "cd": 20.0, "mana": 35, "desc": "Leczy sojuszników w kręgu przez 5 s."},
+	"barrier": {"name": "Bariera", "icon": "barrier", "cd": 24.0, "mana": 30, "desc": "Przez 10 s tarcza magii pochłania 60 obrażeń każdemu sojusznikowi do 8 m."},
 	"meteor": {"name": "Meteor", "icon": "meteor", "cd": 24.0, "mana": 45, "desc": "Po chwili spada we wskazane miejsce."},
 }
 
 
-static func unlocked(cls: String, level := 99) -> Array:
-	return DB[cls].pool.slice(0, maxi(1, level))
+## perks: nodes of the mastery tree the player owns.
+static func unlocked(cls: String, perks: Array) -> Array:
+	return DB[cls].pool.slice(0, 1) + perks.filter(func(id: Variant) -> bool: return id in DB[cls].pool)
 
 
-static func default_abilities(cls: String, level := 99) -> Array:
-	return unlocked(cls, level).slice(0, ABILITY_SLOTS)
+static func default_abilities(cls: String, perks: Array) -> Array:
+	return unlocked(cls, perks).slice(0, ABILITY_SLOTS)
 
 
 ## Cleans a loadout coming from the network.
-static func valid_abilities(cls: String, wanted: Array, level := 99) -> Array:
+static func valid_abilities(cls: String, wanted: Array, perks: Array) -> Array:
 	var out := []
-	var known := unlocked(cls, level)
+	var known := unlocked(cls, perks)
 	for a: Variant in wanted:
 		if a in known and a not in out and out.size() < ABILITY_SLOTS:
 			out.append(a)

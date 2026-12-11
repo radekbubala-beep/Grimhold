@@ -47,7 +47,7 @@ func fort(g: Game, c: Vector3) -> void:
 
 
 func begin(cls: String) -> Game:
-	var g := await start(cls, Classes.default_abilities(cls))
+	var g := await start(cls, Classes.default_abilities(cls, Mastery.path_nodes(cls, 0)))
 	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
 	await frames(2)
 	return g
@@ -55,6 +55,9 @@ func begin(cls: String) -> Game:
 
 func _tour() -> void:
 	seed(5)
+	for cls in Classes.ORDER:
+		Settings.profile.mastery[cls] = 900
+		Settings.profile.perks[cls] = []
 	get_tree().change_scene_to_file(Net.MENU)
 	await secs(1.5)
 	await shot("01_menu")
@@ -63,10 +66,23 @@ func _tour() -> void:
 	Net.start_solo()
 	await secs(0.4)
 	await shot("03_lobby_warrior")
+	var screen := MasteryScreen.new()
+	get_tree().current_scene.add_child(screen)
+	await shot("03b_mastery_classes")
+	for cls in Classes.ORDER:
+		screen.open(cls)
+		await shot("03c_mastery_" + cls)
+		for id: String in Mastery.path_nodes(cls, 0).slice(0, 2):
+			Settings.buy_perk(cls, id)
+		screen.picked = Mastery.path_nodes(cls, 0)[3]
+		screen._refresh()
+		await shot("03d_mastery_" + cls)
+	screen.queue_free()
+	get_tree().current_scene._fill_abilities()
 	get_tree().current_scene._select("mage")
 	await shot("04_lobby_mage")
 
-	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var g := await start("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)))
 	var p := g.me()
 	look_at_point(p, Vector3(0, 0, -5))
 	await secs(1.0)

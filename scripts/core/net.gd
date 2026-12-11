@@ -7,12 +7,12 @@ signal all_loaded
 
 const PORT := 24910
 const MAX_PLAYERS := 4
-const PROTOCOL := 6
+const PROTOCOL := 7
 const LOBBY := "res://scenes/lobby.tscn"
 const MENU := "res://scenes/main_menu.tscn"
 const GAME := "res://scenes/game.tscn"
 
-var players := {}  ## pid -> {name, cls, abil, tree, ready}
+var players := {}  ## pid -> {name, cls, abil, perks, tree, ready}
 var tempo := 0
 var in_match := false
 var match_seed := 0
@@ -46,7 +46,7 @@ func is_host() -> bool:
 
 func _fresh_info() -> Dictionary:
 	return {"name": Settings.player_name, "cls": "warrior",
-		"abil": Classes.default_abilities("warrior", 1), "tree": [], "ready": false}
+		"abil": Classes.default_abilities("warrior", []), "perks": [], "tree": [], "ready": false}
 
 
 func start_solo() -> void:
@@ -65,7 +65,8 @@ func start_sandbox(map_seed := -1) -> void:
 	Settings.use_profile(sandbox_profile)
 	var info := _fresh_info()
 	info.cls = sandbox_cls
-	info.abil = Classes.default_abilities(sandbox_cls, Settings.mastery_level(sandbox_cls))
+	info.perks = Settings.perks(sandbox_cls).duplicate()
+	info.abil = Classes.default_abilities(sandbox_cls, info.perks)
 	info.tree = Settings.profile.tree.duplicate()
 	_begin(map_seed if map_seed >= 0 else randi(), {1: info}, 0)
 
@@ -177,18 +178,19 @@ func _sync(roster: Dictionary, new_tempo: int) -> void:
 
 
 func set_my_loadout(cls: String, abil: Array, ready_flag: bool) -> void:
-	_set_loadout.rpc_id(1, cls, abil, ready_flag, Settings.mastery_level(cls), Settings.profile.tree)
+	_set_loadout.rpc_id(1, cls, abil, ready_flag, Settings.perks(cls), Settings.profile.tree)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _set_loadout(cls: String, abil: Array, ready_flag: bool, level: int, tree: Array) -> void:
+func _set_loadout(cls: String, abil: Array, ready_flag: bool, perks: Array, tree: Array) -> void:
 	if not multiplayer.is_server() or in_match:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not players.has(id) or not Classes.DB.has(cls):
 		return
 	players[id].cls = cls
-	players[id].abil = Classes.valid_abilities(cls, abil, level)
+	players[id].perks = Mastery.valid(cls, perks)
+	players[id].abil = Classes.valid_abilities(cls, abil, players[id].perks)
 	players[id].tree = tree.duplicate()
 	players[id].ready = ready_flag
 	_sync.rpc(players, tempo)

@@ -10,6 +10,8 @@ var _abil_title: Label
 var _party: VBoxContainer
 var _tempo: OptionButton
 var _start: Button
+var _mastery_btn: Button
+var _ranks := {}  ## class -> Label
 
 
 func _ready() -> void:
@@ -30,7 +32,7 @@ func _ready() -> void:
 	main.add_child(UI.label("Wybierz klasę", 42, UI.BONE, true))
 	var row := UI.hbox(main, 20)
 	for c in Classes.ORDER:
-		_picks[c] = Classes.default_abilities(c, Settings.mastery_level(c))
+		_picks[c] = Classes.default_abilities(c, Settings.perks(c))
 		row.add_child(_card(c))
 	_abil_title = UI.label("", 24, UI.BONE, true)
 	main.add_child(_abil_title)
@@ -52,6 +54,8 @@ func _ready() -> void:
 	_tempo.disabled = not Net.is_host()
 	_tempo.item_selected.connect(func(i: int) -> void: Net.set_tempo(i))
 	side.add_child(_tempo)
+	_mastery_btn = UI.button("Maestrie", _show_mastery)
+	side.add_child(_mastery_btn)
 	side.add_child(UI.button("Drzewko progresji", _show_tree))
 	_start = UI.button("", _on_start)
 	_start.custom_minimum_size.y = 64
@@ -61,7 +65,7 @@ func _ready() -> void:
 	Net.roster_changed.connect(_refresh)
 	var mine := Net.me()
 	_cls = mine.cls
-	_picks[_cls] = Classes.valid_abilities(_cls, mine.abil, Settings.mastery_level(_cls))
+	_picks[_cls] = Classes.valid_abilities(_cls, mine.abil, Settings.perks(_cls))
 	_select(_cls)
 
 
@@ -78,12 +82,13 @@ func _card(c: String) -> Button:
 	var head := UI.hbox(v)
 	head.mouse_filter = MOUSE_FILTER_IGNORE
 	head.add_child(ic)
-	var rank := UI.label("Maestria %d" % Settings.mastery_level(c), 18, Color(d.color).lightened(0.35))
+	var rank := UI.label("", 18, Color(d.color).lightened(0.35))
 	rank.size_flags_vertical = SIZE_SHRINK_BEGIN
 	var notes := UI.vbox(head, 4)
 	notes.mouse_filter = MOUSE_FILTER_IGNORE
 	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	notes.add_child(rank)
+	_ranks[c] = rank
 	var level := UI.label(d.level, 16, UI.DIM)
 	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	notes.add_child(level)
@@ -129,19 +134,31 @@ func _select(c: String) -> void:
 	_push()
 
 
+## What the masteries say on the class cards and on the button.
+func _show_ranks() -> void:
+	var left := 0
+	for c: String in _ranks:
+		var owned := Settings.perks(c)
+		var way := Mastery.title(c, owned) + "   ·   " if not owned.is_empty() else ""
+		_ranks[c].text = way + "Maestria %d" % Settings.mastery_level(c)
+		left += Settings.mastery_points(c)
+	_mastery_btn.text = "Maestrie" + ("   (punkty: %d)" % left if left > 0 else "")
+
+
 func _fill_abilities() -> void:
 	for c in _abil_row.get_children():
 		_abil_row.remove_child(c)
 		c.queue_free()
 	var chosen: Array = _picks[_cls]
-	var known := Classes.unlocked(_cls, Settings.mastery_level(_cls))
+	var owned := Settings.perks(_cls)
+	var known := Classes.unlocked(_cls, owned)
+	_show_ranks()
 	_abil_title.text = Progress.mastery_text(Settings.mastery(_cls))
+	if not owned.is_empty():
+		_abil_title.text = Mastery.title(_cls, owned) + "   ·   " + _abil_title.text
 	if known.size() > Classes.ABILITY_SLOTS:
 		_abil_title.text += "   ·   wybierz %d z %d umiejętności" % [Classes.ABILITY_SLOTS, known.size()]
-	for id: String in Classes.DB[_cls].pool:
-		if id not in known:
-			_abil_row.add_child(_locked(id))
-			continue
+	for id: String in known:
 		var a: Dictionary = Classes.ABIL[id]
 		var color: Color = Classes.DB[_cls].color
 		var on := id in chosen
@@ -165,24 +182,46 @@ func _fill_abilities() -> void:
 		v.add_child(UI.wrap(UI.label(a.desc, 15, UI.DIM), 120))
 		v.add_child(UI.label("%d s   ·   %s" % [a.cd, UI.cost_of(a)], 15, UI.STAMINA.darkened(0.1)))
 		_abil_row.add_child(b)
+	if known.size() < 4:
+		_abil_row.add_child(_more())
+	var perks := owned.filter(func(id: String) -> bool: return id not in known)
+	if not perks.is_empty():
+		_abil_title.text += "   ·   cechy: " + ", ".join(perks.map(func(id: String) -> String: return Mastery.info(id).name))
 
 
-func _locked(id: String) -> Button:
-	var b := UI.button("", func() -> void: pass)
-	b.disabled = true
-	b.focus_mode = FOCUS_NONE
+## Last card of the row: the way to the mastery tree.
+func _more() -> Button:
+	var n := Settings.mastery_points(_cls)
+	var b := UI.button("", _show_mastery.bind(_cls))
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
 	b.custom_minimum_size.y = 210
 	var v := UI.vbox(b, 6)
 	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
 	v.mouse_filter = MOUSE_FILTER_IGNORE
-	var ic := IconRect.make("lock", 52, UI.DIM.darkened(0.4))
+	var ic := IconRect.make("stairs" if n > 0 else "lock", 52, UI.EMBER if n > 0 else UI.DIM.darkened(0.4))
 	ic.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(ic)
-	v.add_child(UI.label(Classes.ABIL[id].name, 20, UI.DIM))
-	v.add_child(UI.wrap(UI.label(Classes.ABIL[id].desc, 15, UI.DIM.darkened(0.2)), 120))
-	v.add_child(UI.label("Od maestrii %d" % (Classes.DB[_cls].pool.find(id) + 1), 16, UI.EMBER.darkened(0.15)))
+	v.add_child(UI.label("Drzewko maestrii", 20, UI.BONE if n > 0 else UI.DIM))
+	var paths: Array = Mastery.PATHS[_cls]
+	v.add_child(UI.wrap(UI.label("Podklasy: %s albo %s." % [paths[0].name, paths[1].name], 15, UI.DIM), 120))
+	var level := Settings.mastery_level(_cls)
+	var hint := "Pełna maestria" if level >= Progress.MASTERY.size() else "Następny punkt: maestria %d" % (level + 1)
+	v.add_child(UI.label("Punkty do wydania: %d" % n if n > 0 else hint, 16, UI.EMBER.darkened(0.15)))
 	return b
+
+
+## With a class it goes straight to that class's tree.
+func _show_mastery(cls := "") -> void:
+	var m := MasteryScreen.new()
+	add_child(m)
+	if cls != "":
+		m.open(cls)
+	m.closed.connect(func() -> void:
+		m.queue_free()
+		for c in Classes.ORDER:
+			_picks[c] = Classes.valid_abilities(c, _picks[c], Settings.perks(c))
+		_fill_abilities()
+		_push())
 
 
 func _show_tree() -> void:
@@ -227,7 +266,7 @@ func _refresh() -> void:
 		var v := UI.vbox(h, 0)
 		v.add_child(UI.label(p.name + ("  (ty)" if id == Net.my_id() and Net.online else ""), 19))
 		var state: String = "" if not Net.online else ("  ·  host" if id == 1 else ("  ·  gotowy" if p.ready else "  ·  wybiera"))
-		v.add_child(UI.label(d.name + state, 15, UI.MOSS if p.ready else UI.DIM))
+		v.add_child(UI.label(Mastery.title(p.cls, p.perks) + state, 15, UI.MOSS if p.ready else UI.DIM))
 	_tempo.select(Net.tempo)
 	_tempo.disabled = not Net.is_host()
 	if Net.is_host():

@@ -97,6 +97,7 @@ func _show_main() -> void:
 	_btn("Graj solo", Net.start_solo).grab_focus()
 	_btn("Kooperacja", _show_coop)
 	_btn("Drzewko progresji", _show_tree)
+	_btn("Maestrie", _show_mastery)
 	if OS.is_debug_build():
 		_btn("Poligon (tryb testowy)", func() -> void: Net.start_sandbox())
 		_btn("Profil: " + Settings.PROFILES[Settings.profile_mode], func() -> void:
@@ -116,6 +117,14 @@ func _show_tree() -> void:
 	_ui.add_child(t)
 	t.closed.connect(func() -> void:
 		t.queue_free()
+		_show_main())
+
+
+func _show_mastery() -> void:
+	var m := MasteryScreen.new()
+	_ui.add_child(m)
+	m.closed.connect(func() -> void:
+		m.queue_free()
 		_show_main())
 
 

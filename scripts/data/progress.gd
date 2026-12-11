@@ -1,9 +1,9 @@
 class_name Progress
-## What an account unlocks between runs: class mastery (abilities) and the tree bought with "popiół dusz".
+## What an account unlocks between runs: class mastery points (spent in Mastery trees) and the tree bought with "popiół dusz".
 ## Nothing here is a percentage bonus. Every unlock is a new ability, building, item or action.
 
-## Mastery points needed for level 1, 2, 3... Level N knows the first N abilities of the class pool.
-const MASTERY: Array[int] = [0, 120, 350, 750]
+## Mastery points needed for level 1, 2, 3... Every level after the first gives one point.
+const MASTERY: Array[int] = [0, 120, 350, 750, 1300, 2000]
 const KILL_POINTS := {"ghoul": 2, "stalker": 2, "spitter": 3, "brute": 6, "boss": 40}
 
 const BRANCHES: Array[String] = ["Twierdza", "Rzemiosło", "Klątwa"]

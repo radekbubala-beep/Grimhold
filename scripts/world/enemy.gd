@@ -16,6 +16,7 @@ void fragment() {
 const F_SLOW := 1
 const F_STUN := 2
 const F_BURN := 4
+const F_MARK := 8
 
 static var _bar_shader: Shader
 
@@ -60,6 +61,7 @@ var _burn_t := 0.0
 var _burn := 0.0
 var _burn_by := 0
 var _burn_tick := 0.0
+var _mark_t := 0.0
 var _aggro: Player
 var _aggro_t := 0.0
 var _taunted := false
@@ -186,6 +188,8 @@ func _animate(delta: float) -> void:
 	var tint := Color.BLACK
 	if flags & F_BURN:
 		tint = Color(0.9, 0.3, 0.05)
+	elif flags & F_MARK:
+		tint = Color(0.8, 0.15, 0.5)
 	elif flags & F_STUN:
 		tint = Color(0.7, 0.6, 0.15)
 	elif flags & F_SLOW:
@@ -199,6 +203,8 @@ func _animate(delta: float) -> void:
 func take(amount: float, by: int, push := Vector3.ZERO) -> void:
 	if dead:
 		return
+	if _mark_t > 0.0 and by > 0:
+		amount *= 1.5
 	if by > 0:
 		amount *= Devtools.num("damage", 1.0)
 	Devtools.note_damage(amount)
@@ -214,7 +220,7 @@ func take(amount: float, by: int, push := Vector3.ZERO) -> void:
 		_aggro_t = 4.0
 	if hp <= 0.0:
 		dead = true
-		Game.inst.raid.kill(self)
+		Game.inst.raid.kill(self, by)
 	else:
 		Game.inst.raid.hurt.rpc(eid, hp, roundi(amount))
 
@@ -239,6 +245,21 @@ func burn(dps: float, t: float, by: int) -> void:
 	_burn_by = by
 
 
+func burning() -> bool:
+	return _burn_t > 0.0
+
+
+## Takes more damage from every player.
+func mark(t: float) -> void:
+	_mark_t = t
+
+
+## A push without damage.
+func shove(push: Vector3) -> void:
+	if not dummy:
+		_knock += push * (0.25 if def().get("boss", false) else 1.0)
+
+
 func taunt(p: Player, t: float) -> void:
 	_aggro = p
 	_aggro_t = t
@@ -246,7 +267,7 @@ func taunt(p: Player, t: float) -> void:
 
 
 func status_flags() -> int:
-	return (F_SLOW if _slow_t > 0.0 or _root_t > 0.0 else 0) | (F_STUN if _stun_t > 0.0 else 0) | (F_BURN if _burn_t > 0.0 else 0)
+	return (F_SLOW if _slow_t > 0.0 or _root_t > 0.0 else 0) | (F_STUN if _stun_t > 0.0 else 0) | (F_BURN if _burn_t > 0.0 else 0) | (F_MARK if _mark_t > 0.0 else 0)
 
 
 # --- Host: brain ------------------------------------------------------------------
@@ -256,6 +277,7 @@ func _think(dt: float) -> void:
 	_slow_t -= dt
 	_stun_t -= dt
 	_root_t -= dt
+	_mark_t -= dt
 	_cd -= dt
 	_aggro_t -= dt
 	_blocker_t -= dt

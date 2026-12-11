@@ -3,6 +3,26 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Pomysły i zasady (aktualizowane przy każdej zmianie)
+
+- **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
+- **Start od zera.** Zaczynasz z pustymi rękami i jedną umiejętnością, resztę zdobywasz.
+- **Trzy klasy.** Wojownik jest łatwy, łucznik musi robić strzały, mag robi mikstury many.
+- **Odblokowania zamiast procentów.** Każde odblokowanie to nowa umiejętność, budowla, przedmiot albo mechanika.
+- **Drzewko progresji.** Wspólne dla konta, kupowane za popiół dusz. Gałęzie: Twierdza, Rzemiosło, Klątwa.
+- **Maestrie.** Mają osobny ekran: wybierasz klasę, a w jej drzewku jedną z dwóch podklas. Każdy poziom maestrii po pierwszym
+  daje punkt, a poziomów jest sześć, więc jedną drogę da się ukończyć w całości. Druga droga jest wtedy zamknięta.
+  Między podejściami możesz za darmo zacząć od nowa.
+
+| Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
+| --- | --- | --- | --- |
+| Wojownik (Szarża) | **Strażnik**, tank | Okrzyk bojowy, Wstrząs | Odbicie, Niezłomny, Mur tarcz |
+| | **Berserker**, obrażenia z bliska | Wir ostrza, Szał krwi | Krwiopijca, Egzekucja, Rzeź |
+| Łucznik (Wielostrzał) | **Snajper**, pojedynczy cel | Strzał przebijający, Odskok, Znamię | Słaby punkt, Pewna ręka |
+| | **Tropiciel**, pułapki i ogień | Sidła, Ognista strzała | Odzysk, Wnyki, Płonący grad |
+| Mag (Lodowa nova) | **Niszczyciel**, obrażenia obszarowe | Łańcuch błyskawic, Meteor | Żar, Zapłon, Deszcz meteorów |
+| | **Opiekun**, wsparcie | Krąg leczenia, Bariera | Wieczna zmarzlina, Źródło, Azyl |
+
 ## Controls
 
 | Key | Action |
@@ -15,6 +35,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | Q, R, F | abilities (R rotates while placing a piece) |
 | E | interact, pick up; hold to revive a team mate |
 | Tab | inventory and crafting |
+| K | mastery tree of your class: spend points earned during the run |
 | Hammer: LMB / RMB | place / build menu. R or wheel turns by 90°, Alt places freely (wheel: 15°), X dismantles |
 | Esc | close a screen, pause (solo) |
 | F1 | host, debug builds: list of test shortcuts (F6 next phase, F7 resources, F8 boss) |
@@ -23,7 +44,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 "Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
-live balance values, debug views, class mastery and
+live balance values, debug views, class mastery (level, subclass, any mix of single nodes) and
 progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
@@ -45,7 +66,7 @@ open the tree and reset the test account.
 
 | Path | Contents |
 | --- | --- |
-| `scripts/data` | all numbers: classes, abilities, progression tree, items, recipes, build pieces, monsters, `tuning.gd` |
+| `scripts/data` | all numbers: classes, abilities, mastery trees, progression tree, items, recipes, build pieces, monsters, `tuning.gd` |
 | `scripts/core` | autoloads: `Net` (session, lobby), `Settings` (options, account profile), `Sfx` (sounds, music) |
 | `scripts/world` | `Game` (phase clock) and systems: world, structures, raid, enemies, projectiles, drops, effects |
 | `scripts/player` | movement and health, actions and abilities, inventory, hammer, first-person hands |
@@ -76,8 +97,9 @@ They write to the game's user data folder; point `APPDATA` somewhere else to kee
   pickaxe, hammer and weapon, crafted by hand in [Tab]. Until then: fists, no abilities. Tools work while carried.
 - Dawn restores the artifact and all players to full health and lifts downed players.
 - Repair: a fifth of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
-- Each class starts with one ability. Class mastery (points for every kill and dawn, kept between runs) unlocks the second,
-  third and fourth; a player brings at most three. Unlocks 2 and 3 arrive in the middle of a run.
+- Each class starts with one ability. Every mastery level (kills and dawns, kept between runs) gives one point for the
+  mastery tree of that class (`scripts/data/mastery.gd`); points can be spent during a run. A player brings at most three
+  abilities. Accounts older than the trees keep their level and get the points back to spend.
 - Warrior is the easy class. An archer spends crafted arrows, a mage regenerates mana slowly and brews mana potions.
 - The progression tree (`scripts/data/progress.gd`) is bought with ash, refunds are free and no node is a percentage bonus.
   Each player builds and crafts what they unlocked; anyone may use the result. Leaving a run pays for nights survived.

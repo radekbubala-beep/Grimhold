@@ -205,9 +205,11 @@ func telegraph(eid: int) -> void:
 		Sfx.at(all[eid].kind, all[eid].center())
 
 
-func kill(e: Enemy) -> void:
+func kill(e: Enemy, by: int) -> void:
 	var g := Game.inst
 	g.stats.kills += 1
+	if g.players.has(by):
+		g.players[by].on_kill(e)
 	var pos := e.global_position
 	if e.kind == "boss":
 		g.drops.spawn("crystal", 6, pos)
@@ -254,16 +256,29 @@ func _tick_traps(dt: float) -> void:
 		t.t -= dt
 		var hits := within(t.pos, 0.9)
 		if not hits.is_empty():
-			hits[0].root(4.0)
-			hits[0].take(t.dmg, t.by)
+			var p: Player = Game.inst.players.get(t.by)
+			var caught := hits.slice(0, 1)
+			if p and p.perk("nets"):
+				caught = within(t.pos, 3.0)
+				Game.inst.fx.play.rpc("ring", t.pos, {"r": 3.0, "c": Color("9a9c9e")})
+			for e: Enemy in caught:
+				e.root(4.0)
+				e.take(t.dmg, t.by)
 		if not hits.is_empty() or t.t <= 0.0:
 			Game.inst.fx.play.rpc("untrap", t.pos, {"id": t.id})
 			_traps.erase(t)
 
 
-func add_heal_zone(p: Vector3, r: float, seconds: float, per_tick: float) -> void:
-	_zones.append({"pos": p, "r": r, "t": seconds, "tick": 0.0, "heal": per_tick})
+func add_heal_zone(p: Vector3, r: float, seconds: float, per_tick: float, by: Player = null) -> void:
+	_zones.append({"pos": p, "r": r, "t": seconds, "tick": 0.0, "heal": per_tick,
+		"refill": by != null and by.perk("wellspring"), "sanctuary": by != null and by.perk("sanctuary")})
 	Game.inst.fx.play.rpc("zone", p, {"r": r, "t": seconds, "c": Color("7fd08a")})
+
+
+## Burning ground.
+func add_fire_zone(p: Vector3, r: float, seconds: float, dps: float, by: int) -> void:
+	_zones.append({"pos": p, "r": r, "t": seconds, "tick": 0.0, "burn": dps, "by": by})
+	Game.inst.fx.play.rpc("zone", p, {"r": r, "t": seconds, "c": Color("ff7a2e"), "quiet": true})
 
 
 func _tick_zones(dt: float) -> void:
@@ -272,8 +287,26 @@ func _tick_zones(dt: float) -> void:
 		z.tick -= dt
 		if z.tick <= 0.0:
 			z.tick = 0.5
-			for p: Player in Game.inst.players.values():
-				if not p.downed and p.global_position.distance_to(z.pos) < z.r:
-					p.heal(z.heal)
+			if z.has("burn"):
+				for e: Enemy in within(z.pos, z.r):
+					e.burn(z.burn, 1.0, z.by)
+			else:
+				_tick_heal(z)
 		if z.t <= 0.0:
 			_zones.erase(z)
+
+
+func _tick_heal(z: Dictionary) -> void:
+	for p: Player in Game.inst.players.values():
+		if p.global_position.distance_to(z.pos) >= z.r or p.offline:
+			continue
+		if p.downed:
+			if z.sanctuary:
+				p.restore(p.max_hp * 0.3)
+			continue
+		p.heal(z.heal)
+		if z.refill:
+			p.refill(2.0, 8.0)
+	if z.sanctuary:
+		for e: Enemy in within(z.pos, z.r):
+			e.shove(((e.global_position - z.pos) * Vector3(1, 0, 1)).normalized() * 7.0)

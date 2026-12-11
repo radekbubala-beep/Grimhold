@@ -17,7 +17,7 @@ const STAGES := {
 	"Nowe konto": [1, [], 0],
 	"Po kilku podejściach": [2, ["slit", "bomb", "shrine"], 40],
 	"Środek gry": [3, ["slit", "tar", "bomb", "hook", "shrine", "frost"], 60],
-	"Wszystko": [4, [], 0],  # The whole tree, whatever it holds.
+	"Wszystko": [6, [], 0],  # The whole tree, whatever it holds.
 }
 
 static var inst: Devtools
@@ -38,6 +38,7 @@ var _night: SpinBox
 var _event: OptionButton
 var _abil_flow: HFlowContainer
 var _mastery_btns: Array[Button] = []
+var _perk_box: VBoxContainer
 var _ash: Label
 var _tree_screen: TreeScreen
 var _node_btns := {}  ## progression node -> Button
@@ -206,8 +207,12 @@ func set_class(cls: String, abil: Array = []) -> void:
 	var g := _game()
 	var p := _me()
 	var rarity := Items.rarity_of(p.inv.weapon)
+	if cls != p.cls:
+		p.perks = Settings.perks(cls).duplicate()
 	p.cls = cls
-	p.abil = Classes.valid_abilities(cls, abil, Settings.mastery_level(cls))
+	p.abil = Classes.valid_abilities(cls, abil, _known(cls))
+	p.frenzy_t = 0.0
+	p.ward = 0.0
 	p.max_hp = p.info().hp
 	p.max_mana = p.info().mana
 	p.mana = p.max_mana
@@ -533,11 +538,19 @@ func _tab_player() -> void:
 	_btn(f, "Do artefaktu", func() -> void: teleport(_game().structures.heart().position + Vector3(0, 0, 2.5)))
 
 
+## Mastery nodes whose abilities can be put on a key: the test profile keeps to its own, otherwise all of the class.
+func _known(cls: String) -> Array:
+	var out := _me().perks if cls == _me().cls else Settings.perks(cls)
+	if natural():
+		return out
+	return out + Mastery.all_nodes(cls).filter(func(id: String) -> bool: return id not in out)
+
+
 func _fill_abilities() -> void:
 	for c in _abil_flow.get_children():
 		c.queue_free()
 	var p := _me()
-	for id: String in Classes.unlocked(p.cls, Settings.mastery_level(p.cls)):
+	for id: String in Classes.unlocked(p.cls, _known(p.cls)):
 		var slot := p.abil.find(id)
 		var key: String = "[%s]  " % ["Q", "R", "F"][slot] if slot >= 0 else ""
 		_btn(_abil_flow, key + Classes.ABIL[id].name, func() -> void:
@@ -555,12 +568,13 @@ func _tab_progress() -> void:
 		_btn(stages, s, func() -> void: go_stage(s))
 	if natural():
 		_btn(stages, "Wyzeruj profil testowy", reset_profile)
-	_head(v, "Maestria klasy (ile umiejętności na start)")
+	_head(v, "Poziom maestrii klasy (punkty idą w jej podklasę)")
 	var levels := _flow(v)
 	for n in range(1, Progress.MASTERY.size() + 1):
 		var b := _btn(levels, str(n), func() -> void: set_mastery(n))
 		b.toggle_mode = true
 		_mastery_btns.append(b)
+	_perk_box = UI.vbox(v, 6)
 	_head(v, "Popiół dusz")
 	_ash = UI.label("", 16)
 	v.add_child(_ash)
@@ -590,7 +604,57 @@ func _show_progress() -> void:
 	for id: String in _node_btns:
 		_node_btns[id].set_pressed_no_signal(id in _me().tree)
 	_ash.text = "Masz: %d" % int(Settings.profile.currency)
+	_fill_perks()
 	_fill_abilities()
+
+
+func _fill_perks() -> void:
+	for c in _perk_box.get_children():
+		_perk_box.remove_child(c)
+		c.queue_free()
+	var p := _me()
+	_perk_box.add_child(UI.wrap(UI.label("Podklasa wydaje wszystkie punkty w swoją drogę. Pojedyncze węzły możesz dowolnie mieszać, żeby je sprawdzić.", 15, UI.DIM), 400))
+	for i in 2:
+		var f := _flow(_perk_box)
+		_btn(f, "Podklasa: " + Mastery.PATHS[p.cls][i].name, func() -> void: set_path(i))
+		for id: String in Mastery.path_nodes(p.cls, i):
+			var b := _btn(f, Mastery.info(id).name, func() -> void: toggle_perk(id))
+			b.toggle_mode = true
+			b.set_pressed_no_signal(id in p.perks)
+	var row := _flow(_perk_box)
+	_btn(row, "Cofnij wybory maestrii", func() -> void:
+		Settings.reset_perks(p.cls)
+		_apply_perks(Settings.perks(p.cls)))
+	_btn(row, "Otwórz ekran maestrii  [K]", func() -> void:
+		show_panel(false)
+		_game().hud.open_mastery())
+
+
+## Spends every point of the class on one subclass.
+func set_path(i: int) -> void:
+	var p := _me()
+	Settings.profile.perks[p.cls] = Mastery.path_nodes(p.cls, i).slice(0, Mastery.points(Settings.mastery_level(p.cls)))
+	Settings.save_profile()
+	_apply_perks(Settings.perks(p.cls))
+
+
+## Any mix of nodes, for this run only.
+func toggle_perk(id: String) -> void:
+	var now := _me().perks.duplicate()
+	if id in now:
+		now.erase(id)
+	else:
+		now.append(id)
+	_apply_perks(now)
+
+
+func _apply_perks(now: Array) -> void:
+	var p := _me()
+	p.perks = now.duplicate()
+	p.abil = Classes.valid_abilities(p.cls, p.abil, p.perks)
+	p.act.cds.clear()
+	_game().hud.fill_abilities()
+	_show_progress()
 
 
 func set_profile(mode: String) -> void:
@@ -639,11 +703,7 @@ func _close_tree() -> void:
 func set_mastery(level: int) -> void:
 	var p := _me()
 	Settings.profile.mastery[p.cls] = Progress.MASTERY[level - 1]
-	Settings.save_profile()
-	p.abil = Classes.valid_abilities(p.cls, p.abil, level)
-	p.act.cds.clear()
-	_game().hud.fill_abilities()
-	_show_progress()
+	set_path(maxi(0, Mastery.chosen(p.cls, Settings.perks(p.cls))))
 
 
 func toggle_node(id: String) -> void:

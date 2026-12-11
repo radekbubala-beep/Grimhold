@@ -13,6 +13,7 @@ var pid := 1
 var nick := ""
 var cls := "warrior"
 var abil: Array = []
+var perks: Array = []  ## Mastery tree nodes (see Mastery).
 var tree: Array = []  ## Unlocks of this account (Progress.TREE).
 var local := false
 
@@ -30,6 +31,8 @@ var yaw := 0.0
 var pitch := 0.0
 var blocking := false
 var slow_walk := false
+var frenzy_t := 0.0  ## Owner and host.
+var ward := 0.0  ## Barrier: damage it still absorbs. Replicated.
 var hurt_flash := 0.0
 var _sta_wait := 0.0
 var _dash := Vector3.ZERO
@@ -43,6 +46,9 @@ var _was_floor := true
 
 # Host only
 var guard_t := 0.0
+var ward_t := 0.0
+var immune_t := 0.0
+var _saved_night := -1  ## Last night "unbroken" was used.
 
 var head := Node3D.new()
 var cam: Camera3D
@@ -67,21 +73,27 @@ func knows(node: String) -> bool:
 	return node in tree
 
 
-## Owner: the class reached a new mastery level during the run.
-func learn(level: int) -> void:
-	_req_learn.rpc_id(1, level)
+func perk(id: String) -> bool:
+	return id in perks
+
+
+## Owner: bought a mastery node during the run.
+func learn(now: Array) -> void:
+	_req_learn.rpc_id(1, now)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _req_learn(level: int) -> void:
+func _req_learn(now: Array) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and (id == pid or id == 0):
-		_set_abil.rpc(Classes.valid_abilities(cls, abil, level))
+		now = Mastery.valid(cls, now)
+		_set_perks.rpc(now, Classes.valid_abilities(cls, abil, now))
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_abil(now: Array) -> void:
-	abil = now
+func _set_perks(now: Array, now_abil: Array) -> void:
+	perks = now
+	abil = now_abil
 	if local:
 		Game.inst.hud.fill_abilities()
 
@@ -91,6 +103,7 @@ func setup(id: int, data: Dictionary) -> void:
 	nick = data.name
 	cls = data.cls
 	abil = data.abil.duplicate()
+	perks = data.get("perks", []).duplicate()
 	tree = data.get("tree", [])
 	max_hp = info().hp
 	hp = max_hp
@@ -195,6 +208,11 @@ func look(rel: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		guard_t = maxf(0.0, guard_t - delta)
+		immune_t = maxf(0.0, immune_t - delta)
+		ward_t = maxf(0.0, ward_t - delta)
+		if ward > 0.0 and ward_t <= 0.0:
+			_set_ward.rpc(0.0)
+	frenzy_t = maxf(0.0, frenzy_t - delta)
 	_footsteps()
 	if not local:
 		var k := 1.0 - exp(-14.0 * delta)
@@ -376,17 +394,42 @@ func hurt(amount: float, from: Vector3) -> void:
 	if Devtools.on("god"):
 		_hurt_fx.rpc_id(pid, false)
 		return
+	if immune_t > 0.0:
+		_hurt_fx.rpc_id(pid, true, 0.0)
+		return
 	amount *= 1.0 - Items.ARMOR_POWER[Items.rarity_of(inv.armor)]
 	amount *= 1.0 - float(info().get("tough", 0.0))
 	if guard_t > 0.0:
 		amount *= 0.6
+	if frenzy_t > 0.0:
+		amount *= 1.3
+	for p: Player in Game.inst.players.values():
+		if p != self and p.blocking and not p.downed and p.perk("bulwark") and p.global_position.distance_to(global_position) < 5.0:
+			amount *= 0.5
+			break
 	var blocked := false
 	if blocking:
 		var to := (from - global_position) * Vector3(1, 0, 1)
 		var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-		if to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
+		if perk("bulwark") or to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
 			amount *= 0.2
 			blocked = true
+			if perk("riposte"):
+				_riposte(from)
+	if ward > 0.0:
+		var eaten := minf(ward, amount)
+		amount -= eaten
+		_set_ward.rpc(ward - eaten)
+		if amount <= 0.0:
+			_hurt_fx.rpc_id(pid, true, 0.0)
+			return
+	if amount >= hp and perk("unbroken") and _saved_night != Game.inst.night:
+		_saved_night = Game.inst.night
+		immune_t = 3.0
+		_vitals.rpc(1.0, false)
+		Game.inst.fx.play.rpc("ring", global_position, {"r": 3.0, "c": Color("cfe0ff"), "s": "warcry"})
+		Game.inst.toast_all("%s nie daje się powalić!" % nick)
+		return
 	if amount >= hp and inv.box.take("phoenix", 1) > 0:
 		inv.push()
 		_vitals.rpc(max_hp * 0.5, false)
@@ -401,6 +444,64 @@ func hurt(amount: float, from: Vector3) -> void:
 	if downed:
 		Game.inst.toast_all("%s pada na ziemię!" % nick)
 		Game.inst.check_wipe()
+
+
+## Host. The monster whose blow was just blocked.
+func _riposte(from: Vector3) -> void:
+	for e: Enemy in Game.inst.raid.within(from, 0.1):
+		e.stun(0.6)
+		e.take(20.0, pid, (e.global_position - global_position).normalized() * 3.0)
+		return
+
+
+## Host: this player killed a monster.
+func on_kill(e: Enemy) -> void:
+	if perk("leech"):
+		heal(10.0)
+	if perk("slaughter"):
+		if frenzy_t > 0.0 and not local:
+			frenzy_t += 1.0
+		if not offline:
+			_slaughter.rpc_id(pid)
+	if perk("combust") and e.burning():
+		var at := e.global_position
+		await get_tree().create_timer(0.15, false).timeout
+		if not is_inside_tree():
+			return
+		Game.inst.fx.play.rpc("ring", at, {"r": 3.0, "c": Color("ff7a2e"), "s": "explosion"})
+		for o: Enemy in Game.inst.raid.within(at, 3.0):
+			o.burn(6.0, 3.0, pid)
+			o.take(20.0, pid, (o.global_position - at).normalized() * 3.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _slaughter() -> void:
+	act.cds.erase("charge")
+	if frenzy_t > 0.0:
+		frenzy_t += 1.0
+
+
+## Host.
+func give_ward(amount: float, seconds: float) -> void:
+	ward_t = seconds
+	_set_ward.rpc(amount)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_ward(amount: float) -> void:
+	ward = amount
+
+
+## Host -> owner, who keeps count of mana and stamina.
+func refill(new_mana: float, new_stamina: float) -> void:
+	if not offline:
+		_refill.rpc_id(pid, new_mana, new_stamina)
+
+
+@rpc("authority", "call_local", "reliable")
+func _refill(new_mana: float, new_stamina: float) -> void:
+	mana = minf(max_mana, mana + new_mana)
+	stamina = minf(100.0, stamina + new_stamina)
 
 
 func heal(amount: float) -> void:
@@ -432,11 +533,13 @@ func _vitals(new_hp: float, is_down: bool) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _hurt_fx(blocked: bool) -> void:
+func _hurt_fx(blocked: bool, cost := -1.0) -> void:
 	if blocked:
 		Sfx.play("block")
-		stamina = maxf(0.0, stamina - float(info().get("block", 9.0)))
-		_sta_wait = 0.8
+		if cost < 0.0:
+			cost = float(info().get("block", 9.0))
+			_sta_wait = 0.8
+		stamina = maxf(0.0, stamina - cost)
 		if stamina <= 0.0:
 			blocking = false
 	else:
