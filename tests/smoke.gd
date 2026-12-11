@@ -1095,6 +1095,74 @@ func drag(a: Control, b: Vector2) -> void:
 	await frames(4)
 
 
+func at_node(n: String) -> Button:
+	return get_tree().current_scene.find_child(n, true, false)
+
+
+## Start screen with a mage: subclass change, points and keys.
+func _lobby_run() -> void:
+	ok(Net.me().abil == ["nova", "chain", "meteor"], "zestaw niszczyciela")
+	await press(at_node("Slot_0"))
+	await press(at_node("Slot_2"))
+	ok(Net.me().abil == ["meteor", "chain", "nova"], "dwa klikniecia zamieniaja klawisze")
+	await press(find_button("Rozdaj od nowa"))
+	ok(Net.me().perks.is_empty() and Net.me().abil == ["nova"], "rozdanie od nowa zwraca punkty")
+	await press(at_node("Perk_meteor"))
+	ok(Net.me().perks.is_empty(), "dalszy wezel jest zamkniety")
+	await press(at_node("Perk_chain"))
+	await press(at_node("Perk_combust"))
+	await press(at_node("Perk_meteor"))
+	ok(Net.me().perks == ["chain", "combust", "meteor"], "punkty wydaje sie na ekranie startu")
+	await press(find_button("Kriomanta"))
+	ok(Net.me().perks == Mastery.path_nodes("mage", 1) and "blizzard" in Net.me().abil, "jedno klikniecie zmienia podklase")
+	await press(find_button("Niszczyciel"))
+	ok(Net.me().perks == ["chain", "combust", "meteor"], "podklasa pamieta swoj uklad")
+	ok(find_button("Maestrie") == null and find_button("Drzewko progresji") == null, "bez zbednych przyciskow")
+	# A sniper knows one ability too many.
+	await press(find_button("Łucznik"))
+	var spare := at_node("Slot_3")
+	ok(Net.me().abil.size() == 3 and spare != null, "czwarta umiejetnosc czeka w zapasie")
+	await press(spare)
+	await press(at_node("Slot_0"))
+	ok(Net.me().abil == ["mark", "pierce", "backstep"], "zapasowa wchodzi na klawisz: %s" % [Net.me().abil])
+	# A full release roster must fit.
+	add_classes(12)
+	Net.return_to_lobby()
+	await frames(6)
+	var grid: ClassGrid = get_tree().current_scene.find_children("*", "ClassGrid", true, false)[0]
+	var view := get_viewport().get_visible_rect()
+	var fits := grid.tiles.size() == 12 and grid.get_v_scroll_bar().max_value <= grid.size.y
+	for b: Button in grid.tiles.values():
+		fits = fits and grid.get_global_rect().encloses(b.get_global_rect())
+	ok(fits and view.encloses(find_button("Rozpocznij podejście").get_global_rect()), "12 klas miesci sie bez przewijania")
+	await press(grid.tiles.test_9)
+	ok(Net.me().cls == "test_9", "dwunasta klasa daje sie wybrac")
+	remove_classes()
+	Net.set_my_loadout("mage", [], false)
+	Net.return_to_lobby()
+	await frames(6)
+	ok(Net.me().cls == "mage", "lobby wraca do maga")
+
+
+## Stand-ins for the classes that do not exist yet.
+func add_classes(total: int) -> void:
+	var real := Classes.ORDER.duplicate()
+	for i in range(1, total - real.size() + 1):
+		var like: String = real[i % real.size()]
+		var id := "test_%d" % i
+		Classes.DB[id] = Classes.DB[like].duplicate()
+		Classes.DB[id].name = "Nowa klasa %d" % i
+		Mastery.PATHS[id] = Mastery.PATHS[like]
+		Classes.ORDER.append(id)
+
+
+func remove_classes() -> void:
+	for id: String in Classes.ORDER.filter(func(c: String) -> bool: return c.begins_with("test_")):
+		Classes.ORDER.erase(id)
+		Classes.DB.erase(id)
+		Mastery.PATHS.erase(id)
+
+
 func _ui_run() -> void:
 	get_tree().change_scene_to_file(Net.MENU)
 	await frames(5)
@@ -1102,8 +1170,7 @@ func _ui_run() -> void:
 	ok(get_tree().current_scene.name == "Lobby", "menu: Graj solo otwiera wybor klasy")
 	await press(find_button("Mag"))
 	ok(Net.me().cls == "mage", "karta klasy wybiera maga")
-	await press(find_button("Meteor"))
-	ok("meteor" in Net.me().abil and Net.me().abil.size() == 3, "kafelek dodaje umiejetnosc: %s" % [Net.me().abil])
+	await _lobby_run()
 	await press(find_button("Rozpocznij podejście"))
 	await frames(10)
 	var g := Game.inst

@@ -7,7 +7,7 @@ class_name Mastery
 const SHAPE: Array[Vector2] = [Vector2(0, -135), Vector2(-115, -285), Vector2(115, -285), Vector2(0, -435), Vector2(0, -585)]
 
 ## nodes: [first, left, right, third, last]
-const PATHS: Dictionary = {
+static var PATHS: Dictionary = {
 	"warrior": [
 		{"id": "guardian", "name": "Strażnik", "icon": "shield", "color": Color("6f93b8"), "role": "Tank",
 			"desc": "Bierze na siebie całą noc. Ściąga potwory, odbija ciosy i osłania drużynę tarczą.",

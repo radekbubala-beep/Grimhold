@@ -151,3 +151,10 @@ static func clock(seconds: float) -> String:
 static func cost_of(a: Dictionary) -> String:
 	var text := "%d many" % a.mana if a.has("mana") else "%d kondycji" % a.sta
 	return text + ("   ·   strzały: %d" % a.arrows if a.has("arrows") else "")
+
+
+## A button in its own colours; the border lights up under the mouse.
+static func paint(b: Button, bg: Color, edge: Color, width := 1) -> void:
+	b.add_theme_stylebox_override("normal", box(bg, edge, width))
+	b.add_theme_stylebox_override("hover", box(bg.lightened(0.06), edge.lightened(0.3), width))
+	b.add_theme_stylebox_override("pressed", box(bg.lightened(0.1), edge.lightened(0.3), width))

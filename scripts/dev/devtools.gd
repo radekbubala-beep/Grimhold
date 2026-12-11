@@ -636,6 +636,7 @@ func _fill_perks() -> void:
 			b.toggle_mode = true
 			b.set_pressed_no_signal(id in p.perks)
 	var row := _flow(_perk_box)
+	_btn(row, "Druga podklasa (jak przed podejściem)", swap_path)
 	_btn(row, "Cofnij wybory maestrii", func() -> void:
 		Settings.reset_perks(p.cls)
 		_apply_perks(Settings.perks(p.cls)))
@@ -650,6 +651,13 @@ func set_path(i: int) -> void:
 	Settings.profile.perks[p.cls] = Mastery.path_nodes(p.cls, i).slice(0, Mastery.points(Settings.mastery_level(p.cls)))
 	Settings.save_profile()
 	_apply_perks(Settings.perks(p.cls))
+
+
+## The free change from the start screen: each subclass remembers where its points went.
+func swap_path() -> void:
+	var cls := _me().cls
+	Settings.switch_path(cls, 1 if Mastery.chosen(cls, Settings.perks(cls)) == 0 else 0)
+	_apply_perks(Settings.perks(cls))
 
 
 ## Any mix of nodes, for this run only.

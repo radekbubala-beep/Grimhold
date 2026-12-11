@@ -2,7 +2,9 @@ class_name Classes
 ## The three prototype classes. `pool` lists every ability: the first one is known from the start, the others are nodes of
 ## the class mastery tree (see Mastery). A player brings at most ABILITY_SLOTS of them.
 
-const ORDER: Array[String] = ["warrior", "archer", "mage"]
+## Order on every class list. The screens hold 12 classes without scrolling; a new one needs no change there.
+## Not a constant, so tests can add classes.
+static var ORDER: Array[String] = ["warrior", "archer", "mage"]
 const ABILITY_SLOTS := 3
 
 static var DB: Dictionary = {

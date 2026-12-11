@@ -172,6 +172,9 @@ func _sandbox() -> void:
 	for i in 2:
 		t.set_path(i)
 		ok(p.perks == Mastery.path_nodes("archer", i), "podklasa: " + Mastery.PATHS.archer[i].name)
+	t.swap_path()
+	ok(p.perks == Mastery.path_nodes("archer", 0), "poligon zmienia podklase tak jak ekran startu")
+	t.swap_path()
 	t.toggle_perk("weakspot")
 	ok(p.perk("weakspot") and p.perk("hail"), "poligon miesza wezly")
 	t._apply_perks([])

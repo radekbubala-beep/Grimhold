@@ -67,51 +67,13 @@ func _show_classes() -> void:
 	var v := UI.vbox(_new_page(), 24)
 	v.add_child(UI.label("Maestrie", 42, UI.BONE, true))
 	v.add_child(UI.label("Wybierz klasę, żeby zobaczyć jej drzewko. Punkty dostajesz za poziomy maestrii: za zabite potwory i przetrwane noce.", 18, UI.DIM))
-	var row := UI.hbox(v, 24)
-	row.size_flags_vertical = SIZE_EXPAND_FILL
-	for c in Classes.ORDER:
-		row.add_child(_class_card(c))
+	var grid := ClassGrid.make(4, Vector2(446, 250))
+	grid.size_flags_vertical = SIZE_EXPAND_FILL
+	grid.picked.connect(open)
+	v.add_child(grid)
 	var back := UI.button("Wróć", func() -> void: closed.emit(), 280)
 	back.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(back)
-
-
-func _class_card(c: String) -> Button:
-	var d: Dictionary = Classes.DB[c]
-	var color: Color = d.color
-	var b := UI.button("", func() -> void: open(c))
-	b.name = "Class_" + c
-	b.tooltip_text = d.name
-	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.size_flags_vertical = SIZE_EXPAND_FILL
-	var v := UI.vbox(b, 14)
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 32)
-	v.mouse_filter = MOUSE_FILTER_IGNORE
-	var ic := IconRect.make(d.icon, 110, color.lightened(0.25))
-	ic.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_child(ic)
-	v.add_child(UI.label(d.name, 36, UI.BONE, true))
-	v.add_child(UI.label(Progress.mastery_text(Settings.mastery(c)), 20, color.lightened(0.35)))
-	var n := Settings.mastery_points(c)
-	v.add_child(UI.label("Punkty do wydania: %d" % n, 20, UI.EMBER if n > 0 else UI.DIM))
-	v.add_child(_gap(20))
-	var mine := Mastery.chosen(c, Settings.perks(c))
-	for i in 2:
-		var p: Dictionary = Mastery.PATHS[c][i]
-		var off := mine >= 0 and mine != i
-		var h := UI.hbox(v, 16)
-		h.mouse_filter = MOUSE_FILTER_IGNORE
-		h.modulate.a = 0.4 if off else 1.0
-		h.add_child(IconRect.make(p.icon, 56, Color(p.color).lightened(0.2)))
-		var t := UI.vbox(h, 2)
-		t.mouse_filter = MOUSE_FILTER_IGNORE
-		t.add_child(UI.label(p.name, 24, UI.BONE, true))
-		t.add_child(UI.label(p.role + ("   ·   %d / 5" % Settings.perks(c).size() if mine == i else ""), 17, Color(p.color).lightened(0.3)))
-		var about := UI.wrap(UI.label(p.desc, 18, UI.DIM), 300)
-		about.modulate.a = h.modulate.a
-		v.add_child(about)
-		v.add_child(_gap(8))
-	return b
 
 
 func _gap(y: float) -> Control:

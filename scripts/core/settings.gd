@@ -84,7 +84,7 @@ func save_profile() -> void:
 
 
 static func empty_profile() -> Dictionary:
-	return {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}, "perks": {}}
+	return {"currency": 0, "best": 0, "runs": [], "tree": [], "mastery": {}, "perks": {}, "builds": {}}
 
 
 func _load_profile(path: String) -> Dictionary:
@@ -121,6 +121,7 @@ func set_stage(level: int, tree: Array, ash: int) -> void:
 	for cls: String in Classes.ORDER:
 		profile.mastery[cls] = Progress.MASTERY[level - 1]
 		profile.perks[cls] = Mastery.path_nodes(cls, 0).slice(0, Mastery.points(level))
+	profile.builds = {}
 	profile.tree = tree.duplicate()
 	profile.currency = ash
 	save_profile()
@@ -177,7 +178,26 @@ func buy_perk(cls: String, id: String) -> bool:
 
 ## Free between runs.
 func reset_perks(cls: String) -> void:
+	var i := Mastery.chosen(cls, perks(cls))
+	if i >= 0 and profile.builds.has(cls):
+		profile.builds[cls].erase(Mastery.PATHS[cls][i].id)
 	profile.perks[cls] = []
+	save_profile()
+
+
+## Free between runs: the other subclass, with its points as they were left. The first time they go to its nodes in order.
+func switch_path(cls: String, i: int) -> void:
+	var now := perks(cls)
+	var from := Mastery.chosen(cls, now)
+	if from == i:
+		return
+	var kept: Dictionary = profile.builds.get_or_add(cls, {})
+	if from >= 0:
+		kept[Mastery.PATHS[cls][from].id] = now
+	var own := Mastery.path_nodes(cls, i)
+	var want: Array = kept.get(Mastery.PATHS[cls][i].id, [])
+	want = want.filter(func(id: Variant) -> bool: return id in own)
+	profile.perks[cls] = Mastery.valid(cls, own if want.is_empty() else want, Mastery.points(mastery_level(cls)))
 	save_profile()
 
 

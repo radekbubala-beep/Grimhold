@@ -13,6 +13,11 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 - **Maestrie.** Mają osobny ekran: wybierasz klasę, a w jej drzewku jedną z dwóch podklas. Każdy poziom maestrii po pierwszym
   daje punkt, a poziomów jest sześć, więc jedną drogę da się ukończyć w całości. Druga droga jest wtedy zamknięta.
   Między podejściami możesz za darmo zacząć od nowa.
+- **Ekran startu.** Czyta się go od góry do dołu: klasa, podklasa, umiejętności, start. Podklasę zmieniasz jednym kliknięciem
+  i za darmo, a każda pamięta swój układ punktów. Umiejętności zamieniasz miejscami, klikając dwie po kolei. Opis pokazuje się
+  po najechaniu. Drzewko progresji i pełne maestrie są w menu głównym.
+- **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
+  więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
 
 | Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
 | --- | --- | --- | --- |
@@ -47,7 +52,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 "Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
-live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes) and
+live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes, the free subclass change of the start screen) and
 progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
