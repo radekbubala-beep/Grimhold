@@ -1,0 +1,665 @@
+extends Node
+## Headless solo test of the whole loop. Run:
+##   godot --headless --path . res://tests/smoke.tscn
+## Exit code 0 = everything passed.
+
+var _fails := 0
+var _checks := 0
+var _mouse_pos := Vector2.ZERO
+
+
+func _ready() -> void:
+	# Survive the scene changes made by Net.
+	if get_parent() != get_tree().root or name != "SmokeDriver":
+		var me: Node = get_script().new()
+		me.name = "SmokeDriver"
+		get_tree().root.add_child.call_deferred(me)
+		return
+	_run()
+
+
+func ok(cond: bool, what: String) -> void:
+	_checks += 1
+	if not cond:
+		_fails += 1
+	print(("  ok    " if cond else "  FAIL  ") + what)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func secs(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func start(cls: String, abil: Array, equipped := true) -> Game:
+	Net.start_solo()
+	await frames(5)
+	Net.set_my_loadout(cls, abil, true)
+	Net.start_match()
+	await frames(10)
+	if equipped:
+		Game.inst.me().inv.full_kit()
+		await frames(2)
+	return Game.inst
+
+
+func _run() -> void:
+	for cls in Classes.ORDER:
+		print("== ", cls)
+		await _class_run(cls)
+	print("== start z niczym")
+	for cls in Classes.ORDER:
+		await _bare_run(cls)
+	print("== klikanie w interfejs")
+	await _ui_run()
+	print("== sterowanie")
+	await _input_run()
+	print("== budowanie")
+	await _build_run()
+	print("== noc i koniec podejscia")
+	await _night_run()
+	print("== dzwiek")
+	for id: String in Sfx.CLIPS:
+		ok(ResourceLoader.exists("res://audio/sfx/%s.mp3" % id), "plik dzwieku: " + id)
+	for id: String in Sfx.MUSIC:
+		ok(ResourceLoader.exists("res://audio/music/%s.mp3" % id), "muzyka: " + id)
+	for id: String in Bestiary.DB:
+		ok(Sfx.CLIPS.has(id), "glos potwora: " + id)
+	print("  nie zagraly w tescie: ", Sfx.CLIPS.keys().filter(func(id: String) -> bool: return not Sfx._last.has(id)))
+	print("RESULT %d checks, %d failed" % [_checks, _fails])
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _class_run(cls: String) -> void:
+	var pool: Array = Classes.DB[cls].pool
+	var g := await start(cls, pool.slice(1))
+	var p := g.me()
+	ok(g.started and g.phase == Game.Phase.SETUP, "mecz startuje w fazie umieszczania artefaktu")
+	ok(p.cls == cls and p.abil == pool.slice(1), "klasa i wybrane umiejetnosci przechodza z lobby")
+	ok(p.hp == Classes.DB[cls].hp and p.inv.weapon.ends_with("_0"), "zycie i bron startowa")
+	ok(not g.structures.check("wall", Transform3D(Basis(), Vector3(3, 0, 3)), p).ok, "nie mozna budowac przed artefaktem")
+	g.structures.req_place.rpc_id(1, "heart", p.global_position + Vector3(0, 0, -4), 0.0)
+	await frames(3)
+	ok(g.phase == Game.Phase.DAY and g.structures.heart() != null, "artefakt zaczyna pierwszy dzien")
+	g.start_night()
+	await frames(3)
+	ok(g.phase == Game.Phase.NIGHT and g.night == 1, "zapada noc 1")
+	ok(not g.structures.check("wall", Transform3D(Basis(), p.position + Vector3(3, 0, 0)), p).ok, "noca nie mozna budowac")
+	g.raid.stop()
+	# Basic attack against a dummy right in front of the player.
+	p.yaw = 0.0
+	p.pitch = -0.05
+	await frames(3)
+	var e := await _dummy(g, p, 2.0)
+	match cls:
+		"warrior": p.act.melee()
+		"archer":
+			p.act.charge = 1.0
+			p.act.release_arrow()
+		"mage": p.act.req_shot.rpc_id(1, "bolt", p.eye(), (e.center() - p.eye()).normalized(), 1.0)
+	await secs(0.6)
+	ok(e.hp < e.max_hp, "atak podstawowy rani wroga (%.0f/%.0f)" % [e.hp, e.max_hp])
+	# Every ability of the class, one after another, each on a fresh dummy.
+	for id: String in pool:
+		p.abil = [id, pool[0], pool[1]]
+		p.act.cds.clear()
+		p.stamina = 100.0
+		p.mana = p.max_mana
+		p.guard_t = 0.0
+		p.hp = p.max_hp * 0.5
+		for old: Enemy in g.raid.all.values():
+			old.take(1e6, 0)
+		await frames(2)
+		e = await _dummy(g, p, 2.2)
+		p.pitch = -0.35 if id in ["meteor", "snare"] else -0.05
+		var at := p.global_position
+		var fired := p.act.use_ability(0)
+		await secs(1.7)
+		var moved := p.global_position.distance_to(at)
+		var effect := e.hp < e.max_hp or e.dead or not is_instance_valid(e)
+		if id == "backstep":
+			effect = moved > 2.0
+		elif id == "warcry":
+			effect = p.guard_t > 0.0 and e._taunted
+		elif id == "healring":
+			effect = p.hp > p.max_hp * 0.5
+		ok(fired and effect, "umiejetnosc: " + Classes.ABIL[id].name)
+		ok(p.act.cds[id] > 0.0, "  odnowienie odlicza")
+		p.global_position = at
+		p.velocity = Vector3.ZERO
+	Net.leave_to_menu()
+	await frames(5)
+
+
+## Empty hands: gather from the ground with [E], craft the tools, only then chop, mine and build.
+func _bare_run(cls: String) -> void:
+	var g := await start(cls, Classes.default_abilities(cls), false)
+	var p := g.me()
+	ok(p.inv.weapon == "" and p.inv.box.slots.all(func(s: Variant) -> bool: return s == null), cls + ": pusty ekwipunek")
+	for i in [1, 2, 3]:
+		p.act.select(i)
+	ok(p.act.tool == 0 and p.view.held() == "fists", "bez narzedzi zostaja piesci")
+	ok(not p.act.use_ability(0), "bez broni nie ma umiejetnosci")
+	var near := {"branch": 0, "pebble": 0}
+	for n in g.world.nodes:
+		if near.has(n.kind) and n.position.length() < World.LITTER_NEAR:
+			near[n.kind] += 1
+	ok(near.branch >= 60 and near.pebble >= 50, "galazki i kamienie blisko startu: %s" % [near])
+	var litter := {"branch": [], "pebble": [], "bush": []}
+	for n in g.world.nodes:
+		if litter.has(n.kind):
+			litter[n.kind].append(n)
+	# One of each with the real key, before the artifact stands.
+	for kind: String in ["branch", "pebble"]:
+		var n: ResNode = litter[kind][0]
+		p.global_position = n.position + Vector3(0, 0.1, 1.5)
+		await frames(3)
+		look_at_point(p, n.position + Vector3(0, 0.1, 0))
+		await secs(0.3)
+		await click(MOUSE_BUTTON_LEFT)
+		ok(g.phase == Game.Phase.SETUP and p.builder.current() == "", "klik przy zbieraniu nie stawia artefaktu")
+		ok(p.act.prompt_text == "[E]  Zbierz: " + ResNode.KINDS[kind].name, "podpowiedz: " + p.act.prompt_text)
+		await tap(KEY_E)
+		await frames(3)
+		ok(not n.alive and p.inv.box.count(ResNode.KINDS[kind].item) == 1, "E podnosi: " + ResNode.KINDS[kind].name)
+	p.inv.req_craft.rpc_id(1, "axe")
+	ok(p.inv.box.count("axe") == 0, "za malo materialow na siekiere")
+	var tree: ResNode = g.world.nodes[0]
+	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
+	for i in 4:
+		g.world.req_hit.rpc_id(1, tree.rid, "axe")
+	ok(tree.alive and tree.hp == 4, "bez siekiery drzewo stoi")
+	g.structures.place("heart", Vector3.ZERO, 0.0)
+	p.inv.give("wood", 20, false)
+	p.inv.give("stone", 20, false)
+	p.global_position = Vector3(0, 0.1, 5)
+	await frames(3)
+	g.structures.req_place.rpc_id(1, "wall", Vector3(3, 0, 5), 0.0)
+	ok(g.structures.all.size() == 1, "bez mlotka nie ma budowania")
+	p.inv.box.take("wood", 99)
+	p.inv.box.take("stone", 99)
+	for kind: String in ["branch", "pebble", "bush"]:
+		for n: ResNode in litter[kind].slice(1, 20):
+			p.global_position = n.position + Vector3(0, 0.1, 1)
+			g.world.req_hit.rpc_id(1, n.rid, "")
+	var e := await _dummy(g, p, 1.5)
+	p.yaw = 0.0
+	e.global_position = p.global_position + Vector3(0, 0, -1.5)
+	p.stamina = 100.0
+	p.act.melee()
+	await secs(0.5)
+	ok(is_equal_approx(e.hp, e.max_hp - 8.0), "piesci bija za 8")
+	var line := Items.weapon_line(cls) + "_0"
+	for id: String in ["axe", "pick", "hammer", line]:
+		p.inv.req_craft.rpc_id(1, id)
+	await frames(2)
+	ok(p.inv.has_tool("axe") and p.inv.has_tool("pick") and p.inv.has_tool("hammer"), "narzedzia z rzeczy z ziemi")
+	ok(p.inv.weapon == line and p.view.held() == "weapon", "pierwsza bron trafia do reki")
+	p.act.select(1)
+	ok(p.act.tool_name() == "axe", "siekiera da sie wybrac")
+	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
+	for i in 4:
+		g.world.req_hit.rpc_id(1, tree.rid, "axe")
+	ok(not tree.alive, "wytworzona siekiera scina drzewo")
+	p.inv.req_drop.rpc_id(1, p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "axe"))
+	await frames(2)
+	ok(p.act.tool == 0, "upuszczona siekiera znika z reki")
+	Net.leave_to_menu()
+	await frames(5)
+
+
+## Spawns an armoured, rooted ghoul straight ahead of the player.
+func _dummy(g: Game, p: Player, dist: float) -> Enemy:
+	g.raid.spawn("ghoul", 0.0)
+	var e: Enemy = g.raid.all.values().back()
+	e.max_hp = 500.0
+	e.hp = 500.0
+	e._cd = 999.0
+	e.global_position = p.global_position + Basis(Vector3.UP, p.yaw) * Vector3(0, 0, -dist)
+	e.global_position.y = 0.0
+	e.root(99.0)
+	await frames(2)
+	return e
+
+
+func _night_run() -> void:
+	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var p := g.me()
+	var c := p.global_position + Vector3(0, 0, -4)
+	c = Vector3(roundf(c.x), 0, roundf(c.z))
+	g.structures.req_place.rpc_id(1, "heart", c, 0.0)
+	await frames(3)
+
+	# Gathering
+	var tree: ResNode = null
+	for n in g.world.nodes:
+		if n.kind == "tree":
+			tree = n
+			break
+	p.global_position = tree.position + Vector3(1.5, 0, 0)
+	await frames(2)
+	for i in 4:
+		g.world.req_hit.rpc_id(1, tree.rid, "pick")
+	ok(p.inv.box.count("wood") == 0, "kilof nie scina drzew")
+	for i in 4:
+		g.world.req_hit.rpc_id(1, tree.rid, "axe")
+	await frames(2)
+	ok(p.inv.box.count("wood") == 8 and not tree.alive, "sciete drzewo daje 8 drewna")
+
+	# Building, snapping lattice and support
+	for id: String in ["wood", "stone", "fiber", "iron", "herb", "crystal"]:
+		p.inv.give(id, 60, false)
+	p.global_position = c + Vector3(0, 0.1, 5)
+	await frames(3)
+	var wood := p.inv.box.count("wood")
+	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
+	await frames(2)
+	ok(g.structures.all.size() == 2 and p.inv.box.count("wood") == wood - 3, "sciana kosztuje 3 drewna")
+	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
+	await frames(2)
+	ok(g.structures.all.size() == 2, "nie mozna postawic dwoch scian w jednym miejscu")
+	ok(not g.structures.check("wall", Transform3D(Basis(), c + Vector3(3, 4, 3)), p).ok, "sciana w powietrzu nie ma podparcia")
+	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 2, 3), 0.0)
+	await frames(2)
+	g.structures.req_place.rpc_id(1, "floor", c + Vector3(0, 4, 4), 0.0)
+	await frames(2)
+	ok(g.structures.all.size() == 4, "pietro i podloga na scianie")
+	var low: Structure = null
+	for s: Structure in g.structures.all.values():
+		if s.part == "wall" and s.position.y < 0.1:
+			low = s
+	g.structures.req_demolish.rpc_id(1, low.sid)
+	await frames(2)
+	ok(g.structures.all.size() == 1, "po rozebraniu dolnej sciany reszta sie zawala")
+
+	# Crafting from a chest next to a workbench
+	g.structures.req_place.rpc_id(1, "workbench", c + Vector3(3, 0, 4), 0.0)
+	g.structures.req_place.rpc_id(1, "chest", c + Vector3(-3, 0, 4), 0.0)
+	await frames(3)
+	var chest: int = g.structures.boxes.keys()[0]
+	for i in p.inv.box.slots.size():
+		var s: Variant = p.inv.box.slots[i]
+		if s != null and s.id in ["wood", "fiber"]:
+			p.inv.req_transfer.rpc_id(1, -1, i, chest)
+	ok(p.inv.box.count("wood") == 0 and g.structures.boxes[chest].count("wood") > 0, "przenoszenie do skrzyni")
+	p.inv.req_craft.rpc_id(1, "sword_1")
+	ok(p.inv.box.count("sword_1") == 1, "warsztat pobiera materialy ze skrzyni")
+	p.inv.req_craft.rpc_id(1, "sword_2")
+	ok(p.inv.box.count("sword_2") == 0, "bez kuzni nie ma miecza z kuzni")
+	for i in p.inv.box.slots.size():
+		var s: Variant = p.inv.box.slots[i]
+		if s != null and s.id == "sword_1":
+			p.inv.req_use.rpc_id(1, i)
+			break
+	ok(p.inv.weapon == "sword_1" and p.inv.box.count("sword_0") == 1, "zalozenie broni zamienia stara")
+
+	# A full night without defenders against the clock: the raid must come, hit things and end.
+	g.start_night()
+	await secs(1.0)
+	ok(g.raid.left() > 5, "noc ma zaplanowany najazd (%d)" % g.raid.left())
+	Engine.time_scale = 8.0
+	p.global_position = c + Vector3(0, 0.1, 3)
+	var reached := false
+	for i in 600:
+		await frames(4)
+		if g.structures.heart().hp < 500.0 or p.hp < p.max_hp:
+			reached = true
+			break
+	ok(reached, "potwory docieraja i atakuja")
+	p.hp = p.max_hp
+	g.raid.kill_all()
+	await frames(10)
+	Engine.time_scale = 1.0
+	ok(g.phase == Game.Phase.DAY and g.night == 1 and g.stats.nights == 1, "po pokonaniu wszystkich nastaje swit")
+	ok(g.hud._reward.visible and g.structures.heart().hp == 500.0, "swit: nagroda i odnowiony artefakt")
+	var before := p.inv.box.slots.filter(func(s: Variant) -> bool: return s != null).size()
+	g.pick_reward.rpc_id(1, 2)
+	await frames(2)
+	ok(p.inv.box.slots.filter(func(s: Variant) -> bool: return s != null).size() == before + 1, "nagroda trafia do ekwipunku")
+	g.hud._reward.visible = false
+
+	# Blocking
+	g.start_night()
+	g.raid.stop()
+	await frames(2)
+	p.hp = p.max_hp
+	p.blocking = true
+	p.yaw = 0.0
+	p.hurt(50.0, p.global_position + Vector3(0, 0, -2))
+	ok(is_equal_approx(p.hp, p.max_hp - 10.0), "blok zatrzymuje 80% obrazen od przodu")
+
+	# Defeat
+	var profile_before := int(Settings.profile.currency)
+	p.blocking = false
+	p.hurt(9999.0, Vector3.ZERO)
+	await frames(3)
+	ok(g.phase == Game.Phase.OVER and g.hud._over != null, "smierc solo konczy podejscie")
+	ok(int(Settings.profile.currency) == profile_before + Tuning.currency_for(1), "wyplata waluty za 1 noc")
+	Net.return_to_lobby()
+	await frames(5)
+	ok(get_tree().current_scene.name == "Lobby" and Game.inst == null, "nowe podejscie wraca do wyboru klasy")
+	Net.leave_to_menu()
+	await frames(5)
+
+
+# --- Real key and mouse events through the input map ------------------------------------
+
+func key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func tap(code: Key) -> void:
+	key(code, true)
+	await frames(3)
+	key(code, false)
+	await frames(3)
+
+
+func mouse(button: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = down
+	e.position = Vector2(5, 5)
+	Input.parse_input_event(e)
+
+
+func click(button: MouseButton) -> void:
+	mouse(button, true)
+	await frames(3)
+	mouse(button, false)
+	await frames(3)
+
+
+func _input_run() -> void:
+	var g := await start("archer", Classes.default_abilities("archer"))
+	var p := g.me()
+	p.yaw = 0.0
+	p.pitch = -0.3  # Beyond arm's reach: nothing to pick up there.
+	await secs(0.5)
+	var at := p.global_position
+	key(KEY_W, true)
+	await secs(0.5)
+	key(KEY_W, false)
+	ok(p.global_position.z < at.z - 1.0, "W: ruch do przodu")
+	key(KEY_SPACE, true)
+	await secs(0.2)
+	key(KEY_SPACE, false)
+	ok(p.global_position.y > 0.4, "Spacja: skok")
+	await secs(1.0)
+	await click(MOUSE_BUTTON_LEFT)
+	ok(g.phase == Game.Phase.DAY, "LPM: umieszczenie artefaktu")
+	ok(p.act.charge == 0.0 and g.shots.get_child_count() == 0, "stawianie artefaktu nie strzela z luku")
+	await tap(KEY_2)
+	ok(p.act.tool_name() == "axe", "2: siekiera w dloni")
+	var tree: ResNode = g.world.nodes[0]
+	p.global_position = tree.position + Vector3(0, 0.1, 1.6)
+	p.yaw = 0.0
+	p.pitch = -0.1
+	await frames(5)
+	ok(p.act.prompt_text.contains("Drzewo"), "podpowiedz przy drzewie: " + p.act.prompt_text)
+	mouse(MOUSE_BUTTON_LEFT, true)
+	await secs(4.0)
+	mouse(MOUSE_BUTTON_LEFT, false)
+	ok(p.inv.box.count("wood") == 8, "przytrzymany LPM scina drzewo")
+	await tap(KEY_4)
+	await click(MOUSE_BUTTON_RIGHT)
+	ok(g.hud._build.visible, "PPM z mlotkiem: menu budowania")
+	await click(MOUSE_BUTTON_RIGHT)
+	ok(not g.hud._build.visible, "PPM zamyka menu")
+	p.global_position = g.structures.heart().position + Vector3(0, 0.1, 6)
+	p.yaw = PI
+	p.pitch = -0.4
+	await secs(0.6)
+	await click(MOUSE_BUTTON_LEFT)
+	ok(g.structures.all.size() == 2, "LPM z mlotkiem stawia sciane (%s)" % p.builder.status)
+	var wall: Structure = g.structures.all.values().back()
+	var to := wall.position + Vector3(0, 1, 0) - p.eye()
+	p.yaw = atan2(-to.x, -to.z)
+	p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	await secs(0.3)
+	await tap(KEY_X)
+	ok(g.structures.all.size() == 1, "X rozbiera element")
+	await tap(KEY_TAB)
+	ok(g.hud._inventory.visible, "Tab: ekwipunek")
+	await tap(KEY_ESCAPE)
+	ok(not g.hud.modal(), "Esc zamyka ekwipunek")
+	await tap(KEY_ESCAPE)
+	ok(g.hud._pause != null and get_tree().paused, "Esc: pauza solo")
+	await tap(KEY_ESCAPE)
+	ok(not get_tree().paused, "Esc: wznowienie")
+	await tap(KEY_1)
+	p.yaw = 0.0
+	p.pitch = 0.1
+	mouse(MOUSE_BUTTON_LEFT, true)
+	await secs(1.0)
+	ok(p.act.charge > 0.8, "przytrzymany LPM napina luk")
+	mouse(MOUSE_BUTTON_LEFT, false)
+	await frames(6)
+	ok(g.shots.get_child_count() == 1, "puszczenie wypuszcza strzale")
+	await tap(KEY_Q)
+	ok(p.act.cds.get("multishot", 0.0) > 0.0, "Q: umiejetnosc")
+	p.hp = 20.0
+	await tap(KEY_5)
+	ok(p.hp == 80.0 and p.inv.box.count("potion_hp") == 1, "5: mikstura leczy")
+	Net.leave_to_menu()
+	await frames(5)
+
+
+# --- Placing with the crosshair ------------------------------------------------------------
+
+func look_at_point(p: Player, at: Vector3) -> void:
+	var d := at - p.eye()
+	p.yaw = atan2(-d.x, -d.z)
+	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+
+
+## Aims the hammer and waits for the ghost to follow.
+func aim(p: Player, at: Vector3) -> void:
+	look_at_point(p, at)
+	await frames(4)
+
+
+func ghost_at(p: Player, pos: Vector3) -> bool:
+	var there: Vector3 = p.builder._ghost.global_position
+	if there.distance_to(pos) > 0.06:
+		print("        duch: %s zamiast %s (%s)" % [there, pos, p.builder.status])
+		return false
+	return true
+
+
+func _build_run() -> void:
+	var g := await start("warrior", Classes.default_abilities("warrior"))
+	var p := g.me()
+	g.structures.place("heart", Vector3(0, 0, -20), 0.0)
+	for id: String in ["wood", "stone", "fiber", "herb", "crystal"]:
+		p.inv.give(id, 60, false)
+	p.global_position = Vector3(0, 0.05, 4)
+	await tap(KEY_4)
+	await secs(0.4)
+	p.builder.choose("wall")
+
+	await aim(p, Vector3(0.3, 0, 0.5))
+	ok(ghost_at(p, Vector3(0.3, 0, 0.5)), "duch stoi dokladnie pod celownikiem")
+	await click(MOUSE_BUTTON_LEFT)
+	var first: Structure = g.structures.all.values().back()
+	ok(first.part == "wall" and first.position.distance_to(Vector3(0.3, 0, 0.5)) < 0.06, "element staje pod celownikiem")
+	g.structures.remove(first.sid)
+	await frames(3)
+
+	# Turning: R is a quarter turn and does not fire the ability on the same key.
+	await aim(p, Vector3(0, 0, 0))
+	var yaw := p.builder._yaw
+	await tap(KEY_R)
+	ok(is_equal_approx(absf(wrapf(p.builder._yaw - yaw, -PI, PI)), PI / 2.0), "R obraca o 90 stopni")
+	ok(p.act.cds.is_empty() and p.act.tool_name() == "hammer", "R z mlotkiem nie odpala umiejetnosci")
+	var turned := p.builder._yaw
+	await aim(p, Vector3(3, 0, 3))
+	ok(is_equal_approx(p.builder._yaw, turned), "rozgladanie sie nie obraca elementu")
+	for i in 3:
+		await tap(KEY_R)
+	ok(absf(wrapf(p.builder._yaw - yaw, -PI, PI)) < 0.01, "cztery obroty wracaja do poczatku")
+
+	# Walls: sideways, on top, round the corner.
+	g.structures.place("wall", Vector3.ZERO, 0.0)
+	await frames(3)
+	await aim(p, Vector3(1.5, 0, 0.5))
+	ok(p.builder.joined and ghost_at(p, Vector3(2, 0, 0)), "ziemia obok sciany: przedluzenie muru")
+	await aim(p, Vector3(0.9, 0.8, 0.1))
+	ok(ghost_at(p, Vector3(2, 0, 0)), "bok sciany: przedluzenie muru")
+	await aim(p, Vector3(0.2, 1.7, 0.1))
+	ok(ghost_at(p, Vector3(0, 2, 0)), "gora sciany: nastepne pietro")
+	await tap(KEY_R)
+	await aim(p, Vector3(0.9, 0.8, 0.1))
+	ok(ghost_at(p, Vector3(1, 0, 1)) and is_equal_approx(absf(p.builder._yaw), PI / 2.0), "obrocona sciana tworzy naroznik")
+	await click(MOUSE_BUTTON_LEFT)
+	ok(g.structures.all.size() == 3 and g.structures.taken("wall", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(1, 0, 1))), "naroznik postawiony")
+	p.builder.choose("floor")
+	await aim(p, Vector3(0, 1.8, 0.1))
+	ok(ghost_at(p, Vector3(0, 2, 1)) and p.builder.ok, "podloga opiera sie o szczyt sciany")
+	p.builder.choose("gate")
+	await tap(KEY_R)
+	await aim(p, Vector3(-0.9, 0.8, 0.1))
+	ok(ghost_at(p, Vector3(-2, 0, 0)), "brama wpasowuje sie w linie muru")
+
+	# Far from any piece nothing pulls the ghost away, and Alt always wins.
+	await aim(p, Vector3(-4, 0, 3))
+	ok(not p.builder.joined and ghost_at(p, Vector3(-4, 0, 3)), "z dala od budowli duch zostaje pod celownikiem")
+	key(KEY_ALT, true)
+	await aim(p, Vector3(-1.5, 0, 0.5))
+	ok(not p.builder.joined and ghost_at(p, Vector3(-1.5, 0, 0.5)), "Alt wylacza laczenie")
+	key(KEY_ALT, false)
+
+	# A piece set at an odd angle passes its own grid on.
+	g.structures.place("floor", Vector3(-4, 0, 1), 0.4)
+	await frames(3)
+	p.builder.choose("floor")
+	await aim(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0.1, 0.15, 0.8))
+	ok(ghost_at(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0, 0, 2)), "podloga laczy sie z podloga pod katem")
+	p.builder.choose("chest")
+	await aim(p, Vector3(0, 0.6, 0.1))
+	ok(not p.builder.joined and p.builder._ghost.global_position.z > 0.3, "skrzynia staje przed sciana, nie w niej")
+	Net.leave_to_menu()
+	await frames(5)
+
+
+# --- Mouse clicks on real controls ---------------------------------------------------------
+
+func mouse_at(pos: Vector2, button := MOUSE_BUTTON_NONE, down := false, mask := 0) -> void:
+	var e: InputEventMouse
+	if button == MOUSE_BUTTON_NONE:
+		e = InputEventMouseMotion.new()
+	else:
+		e = InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = down
+	e.button_mask = mask
+	e.position = pos
+	e.global_position = pos
+	if e is InputEventMouseMotion:
+		e.relative = pos - _mouse_pos  # Godot starts a drag from accumulated relative motion.
+	_mouse_pos = pos
+	get_tree().root.push_input(e, true)
+
+
+func press(c: Control, button := MOUSE_BUTTON_LEFT) -> void:
+	var at := c.get_global_rect().get_center()
+	mouse_at(at)
+	await frames(2)
+	mouse_at(at, button, true, 1)
+	await frames(2)
+	mouse_at(at, button, false)
+	await frames(4)
+
+
+func find_button(text: String) -> Button:
+	for b: Button in get_tree().root.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree():
+			continue
+		if b.text == text:
+			return b
+		for l: Label in b.find_children("*", "Label", true, false):
+			if l.text == text:
+				return b
+	return null
+
+
+func drag(a: Control, b: Vector2) -> void:
+	var from := a.get_global_rect().get_center()
+	mouse_at(from)
+	await frames(2)
+	mouse_at(from, MOUSE_BUTTON_LEFT, true, 1)
+	await frames(2)
+	for i in 6:
+		mouse_at(from.lerp(b, (i + 1) / 6.0), MOUSE_BUTTON_NONE, false, 1)
+		await frames(1)
+	mouse_at(b, MOUSE_BUTTON_LEFT, false)
+	await frames(4)
+
+
+func _ui_run() -> void:
+	get_tree().change_scene_to_file(Net.MENU)
+	await frames(5)
+	await press(find_button("Graj solo"))
+	ok(get_tree().current_scene.name == "Lobby", "menu: Graj solo otwiera wybor klasy")
+	await press(find_button("Mag"))
+	ok(Net.me().cls == "mage", "karta klasy wybiera maga")
+	await press(find_button("Meteor"))
+	ok("meteor" in Net.me().abil and Net.me().abil.size() == 3, "kafelek dodaje umiejetnosc: %s" % [Net.me().abil])
+	await press(find_button("Rozpocznij podejście"))
+	await frames(10)
+	var g := Game.inst
+	ok(g != null and g.started and g.me().cls == "mage", "start podejscia")
+	var p := g.me()
+	g.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	g.structures.place("workbench", Vector3(1, 0, -2), 0.0)
+	for id: String in ["wood", "fiber"]:
+		p.inv.give(id, 40)
+	p.inv.give("hammer", 1)
+	await frames(5)
+	p.act.select(3)
+	g.hud.open_build()
+	await frames(5)
+	await press(find_button("Podłoga"))
+	ok(p.builder.part == "floor" and not g.hud._build.visible, "menu budowania wybiera element")
+	g.hud.open_inventory(-1)
+	await frames(8)
+	var make: Button = null
+	for b: Button in g.hud._inventory._recipes.find_children("*", "Button", true, false):
+		for l: Label in b.get_parent().find_children("*", "Label", true, false):
+			if l.text == Items.get_name_of("armor_1"):
+				make = b
+	(g.hud._inventory._recipes.get_parent() as ScrollContainer).ensure_control_visible(make)
+	await frames(3)
+	ok(make != null and not make.disabled, "przepis dostepny przy warsztacie")
+	await press(make)
+	ok(p.inv.box.count("armor_1") == 1, "przycisk Wytworz tworzy pancerz")
+	var slots: GridContainer = g.hud._inventory._slots
+	var i := p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "armor_1")
+	await press(slots.get_child(i), MOUSE_BUTTON_RIGHT)
+	ok(p.inv.armor == "armor_1", "prawy klik zaklada pancerz")
+	await secs(0.3)  # The gear list refreshes and shifts the window.
+	await drag(slots.get_child(0), slots.get_child(17).get_global_rect().get_center())
+	ok(p.inv.box.slots[17] != null and p.inv.box.slots[0] == null, "przeciaganie przenosi przedmiot")
+	await drag(slots.get_child(17), Vector2(20, 500))
+	ok(p.inv.box.slots[17] == null and g.drops.all.size() == 1, "przeciagniecie poza okno upuszcza przedmiot")
+	g.hud._inventory.visible = false
+	g.start_night()
+	await frames(2)
+	g.raid.kill_all()
+	await frames(5)
+	var cards := g.hud._reward.find_children("*", "Button", true, false)
+	await press(cards[1])
+	ok(not g.hud._reward.visible and g._pending_rewards.is_empty(), "klik wybiera nagrode")
+	p.hurt(9999.0, Vector3.ZERO)
+	await frames(5)
+	await press(find_button("Nowe podejście"))
+	ok(get_tree().current_scene.name == "Lobby" and Net.me().cls == "mage", "Nowe podejscie: lobby pamieta klase")
+	Net.leave_to_menu()
+	await frames(5)

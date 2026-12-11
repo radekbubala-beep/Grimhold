@@ -1,0 +1,90 @@
+class_name Shots
+extends Node3D
+## Projectiles. Every peer flies them; only the host resolves hits.
+
+const KINDS := {
+	"arrow": {"speed": 46.0, "grav": 8.0, "color": Color("d8ccb0"), "size": Vector3(0.05, 0.05, 0.8)},
+	"firearrow": {"speed": 46.0, "grav": 8.0, "color": Color("ff8a3c"), "size": Vector3(0.08, 0.08, 0.8), "glow": 3.0, "aoe": 3.5, "burn": 8.0},
+	"bolt": {"speed": 34.0, "grav": 0.0, "color": Color("8fb4ff"), "size": Vector3(0.18, 0.18, 0.3), "glow": 3.0},
+	"fireball": {"speed": 24.0, "grav": 3.0, "color": Color("ff7a2e"), "size": Vector3(0.4, 0.4, 0.4), "glow": 3.5, "aoe": 2.8, "burn": 5.0},
+	"turret": {"speed": 30.0, "grav": 0.0, "color": Color("b48cff"), "size": Vector3(0.12, 0.12, 0.35), "glow": 3.0},
+	"spit": {"speed": 17.0, "grav": 4.0, "color": Color("7dff9a"), "size": Vector3(0.25, 0.25, 0.25), "glow": 2.0, "hostile": true},
+}
+
+## kind -> [sound, dB, pitch]
+const SOUNDS := {"arrow": ["bow", 0.0, 1.0], "firearrow": ["bow", 0.0, 0.85], "bolt": ["bolt", 0.0, 1.0],
+	"fireball": ["fireball", 0.0, 1.0], "turret": ["bolt", -3.0, 1.35], "spit": ["spitter", 0.0, 1.2]}
+
+
+class Shot:
+	extends Node3D
+	var kind := ""
+	var vel := Vector3.ZERO
+	var by := 0
+	var dmg := 0.0
+	var life := 4.0
+
+
+## Host. by: player id, 0 = construction, -1 = monster.
+func fire(kind: String, from: Vector3, dir: Vector3, by: int, dmg: float, speed := 1.0) -> void:
+	_spawn.rpc(kind, from, dir, by, dmg, speed)
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn(kind: String, from: Vector3, dir: Vector3, by: int, dmg: float, speed: float) -> void:
+	var d: Dictionary = KINDS[kind]
+	var s := Shot.new()
+	s.kind = kind
+	s.vel = dir * float(d.speed) * speed
+	s.by = by
+	s.dmg = dmg
+	s.position = from
+	Grey.box(s, d.size, Vector3.ZERO, Grey.flat(d.color, d.get("glow", 0.0)))
+	add_child(s)
+	_aim(s)
+	var snd: Array = SOUNDS[kind]
+	Sfx.at(snd[0], from, snd[1], snd[2])
+
+
+func _aim(s: Shot) -> void:
+	if s.vel.length() > 0.1 and absf(s.vel.normalized().y) < 0.99:
+		s.look_at(s.global_position + s.vel)
+
+
+func _physics_process(delta: float) -> void:
+	for c in get_children():
+		var s := c as Shot
+		var d: Dictionary = KINDS[s.kind]
+		s.vel.y -= float(d.grav) * delta
+		var next := s.position + s.vel * delta
+		var mask := Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES
+		mask |= Tuning.L_PLAYER if d.has("hostile") else Tuning.L_ENEMY
+		var q := PhysicsRayQueryParameters3D.create(s.position, next, mask)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		s.life -= delta
+		if hit:
+			if multiplayer.is_server():
+				_resolve(s, d, hit)
+			Game.inst.fx.burst(hit.position, d.color, 5)
+			s.queue_free()
+		elif s.life <= 0.0:
+			s.queue_free()
+		else:
+			s.position = next
+			_aim(s)
+
+
+func _resolve(s: Shot, d: Dictionary, hit: Dictionary) -> void:
+	var g := Game.inst
+	if d.has("aoe"):
+		g.fx.play.rpc("ring", hit.position, {"r": d.aoe, "c": d.color, "s": "explosion"})
+		for e: Enemy in g.raid.within(hit.position, d.aoe):
+			e.burn(d.burn, 3.0, s.by)
+			e.take(s.dmg, s.by, (e.global_position - hit.position).normalized() * 3.0)
+	elif hit.collider is Enemy:
+		hit.collider.take(s.dmg, s.by, s.vel.normalized() * 1.5)
+	elif d.has("hostile"):
+		if hit.collider is Player:
+			hit.collider.hurt(s.dmg, s.position - s.vel)
+		elif hit.collider is Structure:
+			g.structures.damage(hit.collider, s.dmg)

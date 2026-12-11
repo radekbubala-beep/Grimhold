@@ -1,0 +1,70 @@
+# Grimhold: greybox prototype
+
+Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
+night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD, Shift, Space | move, sprint, jump |
+| 1 / 2 / 3 / 4 / 5 | weapon / axe / pickaxe / hammer / drink a health potion |
+| LMB, RMB | attack (or use the tool), class secondary: block / aim / fireball |
+| Q, R, F | abilities chosen in the lobby (R rotates while placing a piece) |
+| E | interact, pick up; hold to revive a team mate |
+| Tab | inventory and crafting |
+| Hammer: LMB / RMB | place / build menu. R or wheel turns by 90°, Alt places freely (wheel: 15°), X dismantles |
+| Esc | close a screen, pause (solo) |
+| F1 | host, debug builds: list of test shortcuts (F6 next phase, F7 resources, F8 boss) |
+
+## Test range (debug builds)
+
+"Poligon" in the main menu starts a solo run with developer tools; nothing is saved to the profile. The artifact already
+stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
+live balance values, debug views, a console. Balance edits last until you leave the range.
+
+| Key | Action |
+| --- | --- |
+| F2 / F4 | fly through walls (Space up, Ctrl down) / immortality |
+| F3 | statistics, plus details of the monster or piece under the crosshair |
+| F5 / F8 / F11 | spawn the selected monsters / boss at the crosshair / remove all monsters |
+| F6 / F7 | next phase / +30 of every material |
+| F9 / F10 | freeze the game / one physics step |
+| F12 | teleport to the crosshair |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `scripts/data` | all numbers: classes, abilities, items, recipes, build pieces, monsters, `tuning.gd` |
+| `scripts/core` | autoloads: `Net` (session, lobby), `Settings` (options, account profile), `Sfx` (sounds, music) |
+| `scripts/world` | `Game` (phase clock) and systems: world, structures, raid, enemies, projectiles, drops, effects |
+| `scripts/player` | movement and health, actions and abilities, inventory, hammer, first-person hands |
+| `scripts/dev` | `Devtools`: test range panel, shortcuts and debug drawing |
+| `scripts/ui` | menu, lobby, HUD, inventory, build menu; icons are drawn in code |
+
+The host is authoritative for the world, health, items and monsters. A client owns only its own movement, stamina,
+mana and cooldowns. Solo is a host without a network peer, so there is one code path. Requests are RPCs named `req_*`.
+System nodes have fixed names, because RPC paths must match on every peer.
+
+## Tests
+
+```
+godot --headless --path . --fixed-fps 60 res://tests/smoke.tscn        # solo loop, real input, UI clicks
+godot --headless --path . --fixed-fps 60 res://tests/sandbox.tscn      # test range and its tools
+godot --headless --path . res://tests/coop.tscn -- host                # run both at the same time
+godot --headless --path . res://tests/coop.tscn -- client
+godot --path . --resolution 1920x1080 res://tests/tour.tscn -- <dir>   # screenshots of every screen
+```
+
+They write to the game's user data folder; point `APPDATA` somewhere else to keep your profile clean.
+
+## Assumptions made where the GDD is open
+
+- The first day starts when the artifact is placed.
+- A run starts with empty hands. Branches and stones lying on the ground ([E]) give wood and stone for the first axe,
+  pickaxe, hammer and weapon, crafted by hand in [Tab]. Until then: fists, no abilities. Tools work while carried.
+- Dawn restores the artifact and all players to full health and lifts downed players.
+- Repair: a quarter of the piece's health per hammer swing, for one unit of its main material. Dismantling returns half.
+- Each player picks 3 of 4 class abilities. Permanent currency has the working name "popiół dusz".
+- A clear field pulls the next group of monsters forward, so a night can end early.

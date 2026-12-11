@@ -1,0 +1,151 @@
+class_name Icons
+## Vector icons drawn in code (no assets yet). Coordinates are 0..1 inside the target rect.
+
+
+static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
+	var s := minf(r.size.x, r.size.y)
+	var o := r.position + (r.size - Vector2(s, s)) * 0.5
+	var dark := c.darkened(0.45)
+	var w := maxf(1.5, s * 0.07)
+	var at := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
+	var pts := func(a: Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for i in range(0, a.size(), 2):
+			out.append(at.call(a[i], a[i + 1]))
+		return out
+	var poly := func(a: Array, col: Color = c) -> void: ci.draw_colored_polygon(pts.call(a), col)
+	var line := func(a: Array, col: Color = c, k := 1.0) -> void: ci.draw_polyline(pts.call(a), col, w * k, true)
+	var dot := func(x: float, y: float, rad: float, col: Color = c) -> void: ci.draw_circle(at.call(x, y), rad * s, col, true, -1.0, true)
+	var arc := func(x: float, y: float, rad: float, a0: float, a1: float, col: Color = c, k := 1.0) -> void:
+		ci.draw_arc(at.call(x, y), rad * s, deg_to_rad(a0), deg_to_rad(a1), 24, col, w * k, true)
+	match icon:
+		"log":
+			poly.call([0.15, 0.62, 0.65, 0.22, 0.85, 0.42, 0.35, 0.82], dark)
+			dot.call(0.25, 0.72, 0.14)
+			dot.call(0.25, 0.72, 0.06, dark)
+		"rock":
+			poly.call([0.12, 0.75, 0.22, 0.4, 0.5, 0.22, 0.78, 0.36, 0.88, 0.75])
+			poly.call([0.5, 0.22, 0.78, 0.36, 0.88, 0.75, 0.55, 0.75], dark)
+		"leaf":
+			poly.call([0.2, 0.8, 0.25, 0.45, 0.5, 0.22, 0.82, 0.18, 0.78, 0.5, 0.55, 0.75])
+			line.call([0.2, 0.8, 0.7, 0.3], dark)
+		"ingot":
+			poly.call([0.1, 0.72, 0.24, 0.42, 0.76, 0.42, 0.9, 0.72])
+			poly.call([0.24, 0.42, 0.34, 0.3, 0.66, 0.3, 0.76, 0.42], dark)
+		"crystal":
+			poly.call([0.5, 0.1, 0.72, 0.4, 0.5, 0.9, 0.28, 0.4])
+			poly.call([0.5, 0.1, 0.72, 0.4, 0.5, 0.9], dark)
+		"flask":
+			poly.call([0.42, 0.15, 0.58, 0.15, 0.58, 0.4, 0.8, 0.78, 0.7, 0.88, 0.3, 0.88, 0.2, 0.78, 0.42, 0.4], dark)
+			poly.call([0.33, 0.58, 0.67, 0.58, 0.78, 0.78, 0.7, 0.86, 0.3, 0.86, 0.22, 0.78])
+			line.call([0.36, 0.15, 0.64, 0.15])
+		"sword":
+			poly.call([0.86, 0.14, 0.84, 0.3, 0.42, 0.68, 0.32, 0.58, 0.7, 0.16])
+			line.call([0.22, 0.52, 0.48, 0.78], dark, 1.3)
+			line.call([0.34, 0.66, 0.16, 0.84], dark, 1.3)
+		"bow":
+			arc.call(0.3, 0.5, 0.42, -72, 72)
+			line.call([0.43, 0.1, 0.43, 0.9], dark, 0.6)
+			line.call([0.2, 0.5, 0.88, 0.5], c, 0.7)
+			poly.call([0.94, 0.5, 0.8, 0.42, 0.8, 0.58])
+		"staff":
+			line.call([0.2, 0.9, 0.62, 0.36], dark, 1.3)
+			dot.call(0.68, 0.28, 0.17)
+			dot.call(0.68, 0.28, 0.07, Color.WHITE)
+		"armor", "shield":
+			poly.call([0.18, 0.18, 0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9, 0.2, 0.55])
+			poly.call([0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9], dark)
+		"axe":
+			line.call([0.25, 0.88, 0.62, 0.2], dark, 1.4)
+			poly.call([0.5, 0.2, 0.68, 0.12, 0.9, 0.34, 0.82, 0.56, 0.56, 0.4])
+		"pick":
+			line.call([0.28, 0.9, 0.6, 0.28], dark, 1.4)
+			line.call([0.2, 0.3, 0.45, 0.17, 0.7, 0.24, 0.9, 0.5], c, 1.4)
+		"hammer":
+			line.call([0.3, 0.9, 0.55, 0.4], dark, 1.4)
+			poly.call([0.3, 0.3, 0.42, 0.14, 0.86, 0.36, 0.74, 0.52])
+		"charge":
+			for i in 3:
+				line.call([0.2 + i * 0.22, 0.25, 0.42 + i * 0.22, 0.5, 0.2 + i * 0.22, 0.75], c if i == 2 else dark)
+		"whirl":
+			arc.call(0.5, 0.5, 0.36, 0, 150)
+			arc.call(0.5, 0.5, 0.36, 180, 330)
+			arc.call(0.5, 0.5, 0.18, 60, 300, dark)
+		"shout":
+			poly.call([0.14, 0.4, 0.36, 0.4, 0.5, 0.24, 0.5, 0.76, 0.36, 0.6, 0.14, 0.6])
+			arc.call(0.5, 0.5, 0.2, -45, 45)
+			arc.call(0.5, 0.5, 0.36, -45, 45, dark)
+		"slam":
+			line.call([0.5, 0.1, 0.5, 0.55], c, 1.4)
+			line.call([0.34, 0.4, 0.5, 0.58, 0.66, 0.4])
+			line.call([0.1, 0.85, 0.3, 0.68, 0.45, 0.82, 0.6, 0.68, 0.75, 0.82, 0.9, 0.7], dark)
+		"multishot":
+			for a: float in [-0.35, 0.0, 0.35]:
+				line.call([0.5, 0.9, 0.5 + a, 0.16], c if a == 0.0 else dark)
+				dot.call(0.5 + a, 0.16, 0.07)
+		"flame":
+			poly.call([0.5, 0.08, 0.72, 0.36, 0.78, 0.64, 0.64, 0.88, 0.36, 0.88, 0.22, 0.64, 0.34, 0.42, 0.44, 0.5])
+			poly.call([0.5, 0.52, 0.62, 0.7, 0.56, 0.86, 0.44, 0.86, 0.38, 0.7], dark)
+		"dash":
+			line.call([0.46, 0.22, 0.2, 0.5, 0.46, 0.78])
+			line.call([0.76, 0.22, 0.5, 0.5, 0.76, 0.78], dark)
+		"trap":
+			arc.call(0.5, 0.62, 0.34, 180, 360)
+			for i in 4:
+				var x := 0.26 + i * 0.16
+				poly.call([x - 0.06, 0.66, x + 0.06, 0.66, x, 0.42])
+			line.call([0.12, 0.7, 0.88, 0.7], dark)
+		"frost":
+			for i in 3:
+				var d := Vector2.from_angle(i * PI / 3.0) * 0.38
+				line.call([0.5 - d.x, 0.5 - d.y, 0.5 + d.x, 0.5 + d.y])
+			dot.call(0.5, 0.5, 0.1, dark)
+		"bolt":
+			poly.call([0.6, 0.08, 0.24, 0.56, 0.46, 0.56, 0.36, 0.92, 0.78, 0.4, 0.54, 0.4])
+		"heal":
+			poly.call([0.4, 0.15, 0.6, 0.15, 0.6, 0.85, 0.4, 0.85])
+			poly.call([0.15, 0.4, 0.85, 0.4, 0.85, 0.6, 0.15, 0.6])
+		"meteor":
+			dot.call(0.36, 0.64, 0.22)
+			line.call([0.5, 0.42, 0.86, 0.1], dark)
+			line.call([0.6, 0.56, 0.9, 0.3], dark)
+			line.call([0.4, 0.34, 0.62, 0.12], dark)
+		"floor":
+			poly.call([0.5, 0.3, 0.92, 0.54, 0.5, 0.78, 0.08, 0.54])
+		"wall":
+			poly.call([0.16, 0.2, 0.84, 0.2, 0.84, 0.84, 0.16, 0.84], dark)
+			for i in 3:
+				line.call([0.16, 0.31 + i * 0.21, 0.84, 0.31 + i * 0.21], c, 1.6)
+		"gate":
+			poly.call([0.14, 0.16, 0.86, 0.16, 0.86, 0.88, 0.14, 0.88], dark)
+			poly.call([0.28, 0.3, 0.72, 0.3, 0.72, 0.88, 0.28, 0.88])
+			dot.call(0.63, 0.6, 0.05, dark)
+		"stairs":
+			poly.call([0.1, 0.86, 0.1, 0.68, 0.36, 0.68, 0.36, 0.48, 0.62, 0.48, 0.62, 0.28, 0.9, 0.28, 0.9, 0.86])
+		"spikes":
+			for i in 3:
+				var x := 0.2 + i * 0.3
+				poly.call([x - 0.1, 0.8, x + 0.1, 0.8, x + 0.04, 0.18])
+			line.call([0.08, 0.72, 0.92, 0.72], dark)
+		"torch":
+			line.call([0.5, 0.9, 0.5, 0.45], dark, 1.5)
+			poly.call([0.5, 0.08, 0.66, 0.34, 0.5, 0.5, 0.34, 0.34])
+		"chest":
+			poly.call([0.12, 0.42, 0.88, 0.42, 0.88, 0.82, 0.12, 0.82])
+			poly.call([0.18, 0.2, 0.82, 0.2, 0.88, 0.4, 0.12, 0.4], dark)
+			dot.call(0.5, 0.5, 0.06, dark)
+		"workbench":
+			poly.call([0.08, 0.36, 0.92, 0.36, 0.92, 0.5, 0.08, 0.5])
+			line.call([0.2, 0.5, 0.2, 0.86], dark, 1.3)
+			line.call([0.8, 0.5, 0.8, 0.86], dark, 1.3)
+		"forge":
+			poly.call([0.12, 0.34, 0.9, 0.34, 0.66, 0.5, 0.6, 0.66, 0.72, 0.84, 0.3, 0.84, 0.42, 0.66, 0.36, 0.5])
+		"turret":
+			poly.call([0.36, 0.5, 0.64, 0.5, 0.74, 0.9, 0.26, 0.9], dark)
+			poly.call([0.5, 0.06, 0.66, 0.26, 0.5, 0.46, 0.34, 0.26])
+		"heart":
+			poly.call([0.5, 0.06, 0.74, 0.38, 0.5, 0.7, 0.26, 0.38])
+			poly.call([0.5, 0.06, 0.74, 0.38, 0.5, 0.7], dark)
+			line.call([0.22, 0.86, 0.78, 0.86], dark, 1.4)
+		_:
+			dot.call(0.5, 0.5, 0.3)

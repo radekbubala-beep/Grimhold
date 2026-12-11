@@ -1,0 +1,413 @@
+class_name Player
+extends CharacterBody3D
+## One player. Movement is owned by the player's peer; health, buffs and items by the host.
+
+const GRAVITY := 16.0
+const EYE := 1.62
+const F_BLOCK := 1
+const STEP := 0.4
+
+var pid := 1
+var nick := ""
+var cls := "warrior"
+var abil: Array = []
+var local := false
+
+# Replicated by the host
+var hp := 100.0
+var max_hp := 100.0
+var downed := false
+var offline := false
+
+# Owner only
+var stamina := 100.0
+var mana := 0.0
+var max_mana := 0.0
+var yaw := 0.0
+var pitch := 0.0
+var blocking := false
+var slow_walk := false
+var hurt_flash := 0.0
+var _sta_wait := 0.0
+var _dash := Vector3.ZERO
+var _dash_t := 0.0
+var _send_t := 0.0
+var _stride := 0.0
+var _step_from := Vector3.ZERO
+var _was_floor := true
+
+# Host only
+var guard_t := 0.0
+
+var head := Node3D.new()
+var cam: Camera3D
+var view: ViewModel
+var inv := PlayerInventory.new()
+var act := PlayerActions.new()
+var builder: Builder
+
+var _net_pos := Vector3.ZERO
+var _net_pitch := 0.0
+var _body := Node3D.new()
+var _arm := Node3D.new()
+var _gear: Array[Node3D] = []  ## Weapon seen by the other players.
+var _shape: CollisionShape3D
+
+
+func info() -> Dictionary:
+	return Classes.DB[cls]
+
+
+func setup(id: int, data: Dictionary) -> void:
+	pid = id
+	nick = data.name
+	cls = data.cls
+	abil = data.abil
+	max_hp = info().hp
+	hp = max_hp
+	max_mana = info().mana
+	mana = max_mana
+	collision_layer = Tuning.L_PLAYER
+	collision_mask = Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES | Tuning.L_ENEMY
+	floor_max_angle = deg_to_rad(52.0)
+	floor_snap_length = 0.35
+	_shape = Grey.col_capsule(self, 0.35, 1.8, Vector3(0, 0.9, 0))
+
+
+func _ready() -> void:
+	local = pid == multiplayer.get_unique_id()
+	_net_pos = position
+	head.position.y = EYE
+	add_child(head)
+	inv.name = "Inv"
+	inv.player = self
+	add_child(inv)
+	act.name = "Act"
+	act.player = self
+	add_child(act)
+	if local:
+		cam = Camera3D.new()
+		cam.near = 0.05
+		cam.far = 300.0
+		cam.fov = Settings.fov
+		head.add_child(cam)
+		cam.make_current()
+		# Faint personal light so that the night is dark but still playable.
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color("ffd9a8")
+		lamp.light_energy = 0.5
+		lamp.omni_range = 9.0
+		cam.add_child(lamp)
+		view = ViewModel.new()
+		view.player = self
+		cam.add_child(view)
+		builder = Builder.new()
+		builder.player = self
+		add_child(builder)
+		Settings.changed.connect(func() -> void: cam.fov = Settings.fov)
+		# Face the middle of the starting circle.
+		yaw = atan2(position.x, position.z)
+	else:
+		_build_body()
+
+
+func _build_body() -> void:
+	add_child(_body)
+	var c: Color = info().color
+	Grey.capsule(_body, 0.34, 1.5, Vector3(0, 0.75, 0), Grey.flat(c.darkened(0.25)))
+	Grey.ball(_body, 0.24, Vector3(0, 1.62, 0), Grey.flat(Color("c9a98a")))
+	Grey.box(_body, Vector3(0.5, 0.75, 0.06), Vector3(0, 0.95, -0.33), Grey.flat(c))
+	_arm.position = Vector3(0.42, 1.2, -0.1)
+	_body.add_child(_arm)
+	match cls:
+		"warrior":
+			_gear.append(Grey.box(_arm, Vector3(0.07, 0.9, 0.04), Vector3(0, 0.35, -0.25), Grey.flat(Color("aab0b6"))))
+			_gear.append(Grey.box(_body, Vector3(0.08, 0.7, 0.55), Vector3(-0.45, 1.0, -0.2), Grey.flat(c.darkened(0.4))))
+		"archer":
+			_gear.append(Grey.box(_arm, Vector3(0.05, 1.3, 0.05), Vector3(0, 0.0, -0.3), Grey.flat(Color("6e5a42"))))
+		"mage":
+			_gear.append(Grey.cyl(_arm, 0.04, 0.04, 1.7, Vector3(0, 0.1, -0.25), Grey.flat(Color("6e5a42"))))
+			_gear.append(Grey.ball(_arm, 0.13, Vector3(0, 1.0, -0.25), Grey.flat(c, 2.0)))
+			Grey.cyl(_body, 0.0, 0.42, 0.6, Vector3(0, 2.0, 0), Grey.flat(c.darkened(0.3)))
+	var tag := Label3D.new()
+	tag.text = nick
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.position.y = 2.35
+	tag.pixel_size = 0.004
+	tag.font_size = 44
+	tag.outline_size = 10
+	tag.modulate = c.lightened(0.35)
+	_body.add_child(tag)
+	show_armed(false)
+
+
+func show_armed(on: bool) -> void:
+	for n in _gear:
+		n.visible = on
+
+
+# --- Movement -------------------------------------------------------------------
+
+func can_act() -> bool:
+	return not downed and Game.inst.phase != Game.Phase.OVER and not Game.inst.hud.busy()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if local and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		look(e.relative)
+
+
+func look(rel: Vector2) -> void:
+	var zoom := cam.fov / Settings.fov
+	yaw -= rel.x * 0.0044 * Settings.sensitivity * zoom
+	pitch = clampf(pitch - rel.y * 0.0044 * Settings.sensitivity * zoom, -1.5, 1.5)
+
+
+func _physics_process(delta: float) -> void:
+	if multiplayer.is_server():
+		guard_t = maxf(0.0, guard_t - delta)
+	_footsteps()
+	if not local:
+		var k := 1.0 - exp(-14.0 * delta)
+		global_position = global_position.lerp(_net_pos, k)
+		rotation.y = lerp_angle(rotation.y, yaw, k)
+		head.rotation.x = lerpf(head.rotation.x, _net_pitch, k)
+		return
+	rotation.y = yaw
+	head.rotation.x = pitch
+	head.position.y = lerpf(head.position.y, 0.5 if downed else EYE, 1.0 - exp(-8.0 * delta))
+	hurt_flash = maxf(0.0, hurt_flash - delta * 2.0)
+	_regen(delta)
+	_local_move(delta)
+	_send_t -= delta
+	if _send_t <= 0.0 and Game.inst.started:
+		_send_t = 0.05
+		_net_move.rpc(global_position, yaw, pitch, F_BLOCK if blocking else 0)
+
+
+## Runs on every peer: the local player hears itself, the others are placed in the world.
+func _footsteps() -> void:
+	var moved := (global_position - _step_from) * Vector3(1, 0, 1)
+	_step_from = global_position
+	if local:
+		var floored := is_on_floor()
+		if floored and not _was_floor:
+			Sfx.play("step", 5.0, 0.75)
+		_was_floor = floored
+		if not floored or downed or Devtools.on("fly"):
+			return
+	_stride += moved.length()
+	if _stride > 2.1:
+		_stride = 0.0
+		if local:
+			Sfx.play("step")
+		elif not downed:
+			Sfx.at("step", global_position, 4.0, 1.0, 25.0)
+
+
+func _regen(delta: float) -> void:
+	_sta_wait -= delta
+	if _sta_wait <= 0.0:
+		stamina = minf(100.0, stamina + 16.0 * delta)
+	mana = minf(max_mana, mana + 4.5 * delta)
+
+
+## Spends stamina if there is any left; like in Valheim the last bit may overdraw to zero.
+func spend(amount: float) -> bool:
+	if stamina < minf(amount, 5.0):
+		return false
+	stamina = maxf(0.0, stamina - amount)
+	_sta_wait = 0.8
+	return true
+
+
+func dash(dir: Vector3, seconds: float, hop := 0.0) -> void:
+	_dash = dir
+	_dash_t = seconds
+	if hop > 0.0:
+		velocity.y = hop
+
+
+func _local_move(delta: float) -> void:
+	if Devtools.on("fly"):
+		_fly(delta)
+		return
+	var wish := Vector3.ZERO
+	var speed: float = info().speed * Devtools.num("speed", 1.0)
+	if can_act():
+		var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		wish = global_basis * Vector3(v.x, 0, v.y)
+		if slow_walk or blocking:
+			speed *= 0.55
+		elif Input.is_action_pressed("sprint") and v.y < -0.1 and stamina > 1.0:
+			speed *= 1.5
+			stamina = maxf(0.0, stamina - 10.0 * delta)
+			_sta_wait = 0.6
+		if Input.is_action_just_pressed("jump") and is_on_floor() and spend(8.0):
+			velocity.y = 5.6
+			Sfx.play("step", 0.0, 1.2)
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	flat = flat.move_toward(wish * speed, (45.0 if is_on_floor() else 14.0) * delta)
+	_dash_t -= delta
+	if _dash_t > 0.0:
+		flat = _dash
+	velocity.x = flat.x
+	velocity.z = flat.z
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	_step_up(flat * delta)
+	move_and_slide()
+	if global_position.y < -5.0:
+		global_position = Vector3(0, 1, 0)
+
+
+## Test range: free flight through walls. Space up, Ctrl down, Shift faster.
+func _fly(delta: float) -> void:
+	velocity = Vector3.ZERO
+	if not can_act():
+		return
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var dir := Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3(v.x, 0, v.y)
+	dir.y += float(Input.is_action_pressed("jump")) - float(Input.is_physical_key_pressed(KEY_CTRL))
+	global_position += dir * (30.0 if Input.is_action_pressed("sprint") else 11.0) * Devtools.num("speed", 1.0) * delta
+	global_position.y = maxf(global_position.y, 0.0)
+
+
+## Walks over low edges (floors, rubble) without jumping.
+func _step_up(motion: Vector3) -> void:
+	if not is_on_floor() or motion.length() < 0.001:
+		return
+	var ahead := motion.normalized() * maxf(motion.length(), 0.08)
+	if not test_move(global_transform, ahead):
+		return
+	if test_move(global_transform, Vector3.UP * STEP):
+		return
+	var raised := global_transform.translated(Vector3.UP * STEP)
+	if test_move(raised, ahead):
+		return
+	var c := KinematicCollision3D.new()
+	if test_move(raised.translated(ahead), Vector3.DOWN * STEP, c) and c.get_normal().y > 0.7:
+		global_position.y += STEP - c.get_travel().length() + 0.01
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _net_move(pos: Vector3, new_yaw: float, new_pitch: float, flags: int) -> void:
+	if multiplayer.get_remote_sender_id() != pid:
+		return
+	_net_pos = pos
+	yaw = new_yaw
+	_net_pitch = new_pitch
+	blocking = flags & F_BLOCK != 0
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func swing_fx() -> void:
+	if multiplayer.get_remote_sender_id() != pid or local:
+		return
+	Sfx.at("swing", global_position, 0.0, 1.0, 25.0)
+	var t := create_tween()
+	t.tween_property(_arm, "rotation:x", -1.6, 0.12)
+	t.tween_property(_arm, "rotation:x", 0.0, 0.25)
+
+
+# --- Health (host) ----------------------------------------------------------------
+
+func hurt(amount: float, from: Vector3) -> void:
+	if not multiplayer.is_server() or downed or offline or Game.inst.phase == Game.Phase.OVER:
+		return
+	if Devtools.on("god"):
+		_hurt_fx.rpc_id(pid, false)
+		return
+	amount *= 1.0 - Items.ARMOR_POWER[Items.rarity_of(inv.armor)]
+	if guard_t > 0.0:
+		amount *= 0.6
+	var blocked := false
+	if blocking:
+		var to := (from - global_position) * Vector3(1, 0, 1)
+		var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+		if to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
+			amount *= 0.2
+			blocked = true
+	hp = maxf(0.0, hp - amount)
+	_vitals.rpc(hp, hp <= 0.0)
+	_hurt_fx.rpc_id(pid, blocked)
+	if downed:
+		Game.inst.toast_all("%s pada na ziemię!" % nick)
+		Game.inst.check_wipe()
+
+
+func heal(amount: float) -> void:
+	if not downed and hp < max_hp:
+		_vitals.rpc(minf(max_hp, hp + amount), false)
+
+
+## Also lifts a downed player.
+func restore(to_hp: float) -> void:
+	_vitals.rpc(to_hp, false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _vitals(new_hp: float, is_down: bool) -> void:
+	hp = new_hp
+	if is_down != downed:
+		downed = is_down
+		if downed and local:
+			Sfx.play("down")
+		elif downed:
+			Sfx.at("down", global_position)
+		else:
+			Sfx.at("heal", global_position)
+		blocking = false
+		_body.rotation.x = -1.4 if downed else 0.0
+		_body.position.y = 0.3 if downed else 0.0
+		if view:
+			view.visible = not downed
+
+
+@rpc("authority", "call_local", "reliable")
+func _hurt_fx(blocked: bool) -> void:
+	if blocked:
+		Sfx.play("block")
+		stamina = maxf(0.0, stamina - 14.0)
+		_sta_wait = 0.8
+		if stamina <= 0.0:
+			blocking = false
+	else:
+		hurt_flash = 1.0
+		Sfx.play("hurt")
+
+
+# --- Reviving ---------------------------------------------------------------------
+
+func prompt(_p: Player) -> String:
+	return "[E]  Przytrzymaj, aby podnieść: " + nick if downed and not offline else ""
+
+
+func interact(_p: Player) -> void:
+	pass  # Held interaction, see PlayerActions.
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_revive() -> void:
+	if not multiplayer.is_server() or not downed:
+		return
+	var p := Game.inst.sender_player()
+	if p and p != self and not p.downed and p.global_position.distance_to(global_position) < 4.5:
+		restore(max_hp * 0.4)
+		Game.inst.toast_all("%s podnosi: %s" % [p.nick, nick])
+
+
+# --- Aim helpers --------------------------------------------------------------------
+
+func eye() -> Vector3:
+	return global_position + Vector3(0, EYE, 0)
+
+
+func aim_dir() -> Vector3:
+	return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
+
+
+## Local raycast from the camera.
+func aim_ray(dist: float, mask: int) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(eye(), eye() + aim_dir() * dist, mask, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q)

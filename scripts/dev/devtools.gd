@@ -1,0 +1,861 @@
+class_name Devtools
+extends CanvasLayer
+## Test range tools: panel (F1), shortcuts, statistics and debug drawing. Exists only while Net.sandbox is on, so every
+## switch reads as "off" in a normal run. Game code asks Devtools.on("god") or Devtools.num("speed", 1.0).
+
+const FORT_PATH := "user://sandbox_fort.json"
+const FLAG_NAMES := {
+	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "cds": "Umiejętności bez odnowienia",
+	"fly": "Latanie przez ściany  [F2]", "freeze": "Zamroź potwory", "clock": "Zatrzymaj zegar dnia i nocy",
+	"build": "Darmowe budowanie (zawsze, bez podparcia)", "solid": "Niezniszczalny artefakt i budowle",
+	"stats": "Statystyki i inspektor celownika  [F3]", "paths": "Ścieżki i cele potworów", "nav": "Siatka nawigacji (20 m)",
+	"shapes": "Kształty kolizji", "nohud": "Ukryj interfejs i dłonie",
+}
+
+static var inst: Devtools
+
+var flags := {"god": true, "clock": true, "stats": true}
+var nums := {}
+var open := false
+
+var _checks := {}  ## flag -> CheckBox
+var _root := Control.new()
+var _panel := PanelContainer.new()
+var _tabs := TabContainer.new()
+var _info: Label
+var _kind := "ghoul"
+var _count := 1
+var _dummy := false
+var _night: SpinBox
+var _event: OptionButton
+var _abil_flow: HFlowContainer
+var _bal_table: OptionButton
+var _bal_entry: OptionButton
+var _bal_grid: GridContainer
+var _tables := {"Potwory": Bestiary.DB, "Klasy": Classes.DB, "Umiejętności": Classes.ABIL, "Budowle": Parts.DB}
+var _originals := {}
+var _hits: Array = []  ## [[time in ms, amount]]
+var _draw := MeshInstance3D.new()
+var _shape_t := 0.0
+var _line_mat := StandardMaterial3D.new()
+var _busy := false  ## A layout is being placed piece by piece.
+var _history: Array[String] = []
+var _history_i := 0
+
+
+static func on(flag: String) -> bool:
+	return inst != null and inst.flags.get(flag, false)
+
+
+static func num(key: String, fallback: float) -> float:
+	return inst.nums.get(key, fallback) if inst else fallback
+
+
+static func note_damage(amount: float) -> void:
+	if inst:
+		inst._hits.append([Time.get_ticks_msec(), amount])
+
+
+func _enter_tree() -> void:
+	inst = self
+
+
+func _exit_tree() -> void:
+	if inst == self:
+		inst = null
+	Engine.time_scale = 1.0
+	get_viewport().debug_draw = Viewport.DEBUG_DRAW_DISABLED
+	for t: String in _tables:
+		_restore(t)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 5
+	for t: String in _tables:
+		_originals[t] = _tables[t].duplicate(true)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.no_depth_test = true
+	mat.disable_fog = true
+	_draw.material_override = mat
+	_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_line_mat.albedo_color = Color("3fd0ff")
+	_line_mat.disable_fog = true
+	_draw.mesh = ImmediateMesh.new()
+	_draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_draw)
+	_build_ui()
+
+
+## The run has just started.
+func begin() -> void:
+	Game.inst.structures.place("heart", Vector3(0, 0, -6), 0.0)
+	_me().inv.full_kit()
+
+
+func _game() -> Game:
+	return Game.inst
+
+
+func _me() -> Player:
+	return Game.inst.me()
+
+
+# --- Input ------------------------------------------------------------------------
+
+func _input(e: InputEvent) -> void:
+	if open and e.is_action_pressed("pause"):
+		show_panel(false)
+		get_viewport().set_input_as_handled()
+		return
+	if not (e is InputEventKey and e.pressed and not e.echo) or not _game().started:
+		return
+	var handled := true
+	match (e as InputEventKey).keycode:
+		KEY_F1: show_panel(not open)
+		KEY_F2: set_flag("fly", not on("fly"))
+		KEY_F3: set_flag("stats", not on("stats"))
+		KEY_F4: set_flag("god", not on("god"))
+		KEY_F5: spawn()
+		KEY_F6: next_phase()
+		KEY_F7: give_materials(30)
+		KEY_F8: spawn("boss", 1)
+		KEY_F9: get_tree().paused = not get_tree().paused
+		KEY_F10: step()
+		KEY_F11: clear_enemies()
+		KEY_F12: teleport(aim_point())
+		_: handled = false
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+func show_panel(v: bool) -> void:
+	if v and (_game().hud.modal() or _game().phase == Game.Phase.OVER):
+		return
+	open = v
+	_panel.visible = v
+	if not v:
+		get_viewport().gui_release_focus()
+
+
+func set_flag(flag: String, v: bool) -> void:
+	flags[flag] = v
+	if _checks.has(flag):
+		_checks[flag].set_pressed_no_signal(v)
+	match flag:
+		"shapes":
+			_shape_t = 0.0
+			if not v:
+				get_tree().call_group("dev_shapes", "queue_free")
+		"nohud":
+			_me().view.scale = Vector3.ONE * (0.0001 if v else 1.0)
+			_game().hud.visible = not v
+
+
+## Lets a paused game run for a single physics step.
+func step() -> void:
+	get_tree().paused = false
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if inst == self and is_inside_tree():
+		get_tree().paused = true
+
+
+# --- Player -----------------------------------------------------------------------
+
+func aim_point() -> Vector3:
+	var p := _me()
+	var hit := p.aim_ray(90.0, Tuning.L_WORLD | Tuning.L_BUILD)
+	if hit:
+		return hit.position
+	return p.global_position + (p.aim_dir() * Vector3(1, 0, 1)).normalized() * 15.0
+
+
+func teleport(to: Vector3) -> void:
+	var edge := Tuning.MAP_HALF - 2.0
+	_me().global_position = Vector3(clampf(to.x, -edge, edge), maxf(to.y, 0.0) + 0.1, clampf(to.z, -edge, edge))
+	_me().velocity = Vector3.ZERO
+
+
+func set_class(cls: String, abil: Array = []) -> void:
+	var g := _game()
+	var p := _me()
+	var rarity := Items.rarity_of(p.inv.weapon)
+	p.cls = cls
+	p.abil = Classes.valid_abilities(cls, abil)
+	p.max_hp = p.info().hp
+	p.max_mana = p.info().mana
+	p.mana = p.max_mana
+	p.blocking = false
+	p.slow_walk = false
+	p.act.cds.clear()
+	p.act.charge = 0.0
+	p.inv.weapon = "%s_%d" % [Items.weapon_line(cls), rarity]
+	p.inv.push()
+	p.restore(p.max_hp)
+	p.view.show_tool(p.act.tool_name())
+	Net.sandbox_cls = cls
+	# The HUD is laid out for one class, so it is made again.
+	var old := g.hud
+	g.remove_child(old)
+	old.queue_free()
+	g.hud = g._add(Hud.new(), "Hud")
+	g.hud.visible = not on("nohud")
+	g.move_child(self, -1)  # Input reaches the last sibling first.
+	_fill_abilities()
+
+
+func give_materials(n: int) -> void:
+	for id: String in Items.DB:
+		if Items.DB[id].kind == "mat":
+			_me().inv.give(id, n)
+
+
+func give(id: String) -> void:
+	var p := _me()
+	var d: Dictionary = Items.DB[id]
+	match str(d.kind):
+		"weapon":
+			if d.cls == p.cls:
+				p.inv.weapon = id
+				p.inv.push()
+				return
+		"armor":
+			p.inv.armor = id
+			p.inv.push()
+			return
+	p.inv.give(id, d.stack)
+
+
+func clear_inventory() -> void:
+	_me().inv.box.slots.fill(null)
+	_me().inv.push()
+
+
+# --- Monsters and time --------------------------------------------------------------
+
+func spawn(kind := "", count := 0) -> void:
+	if _game().phase == Game.Phase.OVER:
+		return
+	if kind == "":
+		kind = _kind
+	if count <= 0:
+		count = _count
+	var c := aim_point()
+	for i in count:
+		var a := i * 2.4  # Golden angle: an even disc for any number.
+		var r := 1.1 * sqrt(i)
+		var e := _game().raid.spawn_at(kind, Vector3(c.x + cos(a) * r, c.y, c.z + sin(a) * r))
+		if _dummy:
+			e.dummy = true
+			e.max_hp = 1000.0
+			e.hp = 1000.0
+
+
+func spawn_edge() -> void:
+	if _game().phase != Game.Phase.OVER:
+		for i in _count:
+			_game().raid.spawn(_kind)
+
+
+func clear_enemies() -> void:
+	var raid := _game().raid
+	raid._queue.clear()
+	for id: int in raid.all.keys():
+		raid._die.rpc(id)
+
+
+func next_phase() -> void:
+	match _game().phase:
+		Game.Phase.DAY:
+			_game().start_night()
+		Game.Phase.NIGHT:
+			go_day(true)
+
+
+## Dawn with rewards and healing, or just a change of the sky.
+func go_day(dawn := false) -> void:
+	var g := _game()
+	if g.phase == Game.Phase.OVER:
+		return
+	clear_enemies()
+	g.raid.stop()
+	if dawn:
+		show_panel(false)
+		g.end_night()
+	else:
+		g.raid.prepare(g.night + 1)
+		g._set_phase.rpc(Game.Phase.DAY, g.tempo().day, g.night, "")
+
+
+## An empty night has no raid and lasts until it is changed by hand.
+func go_night(n: int, event: String, wave: bool) -> void:
+	var g := _game()
+	if g.phase == Game.Phase.OVER:
+		return
+	clear_enemies()
+	g.raid.stop()
+	g.phase = Game.Phase.DAY
+	g.night = n - 1
+	g.raid.prepare(n)
+	g.start_night(event)
+	if not wave:
+		g.raid.stop()
+
+
+# --- Building -----------------------------------------------------------------------
+
+func clear_structures() -> void:
+	var st := _game().structures
+	for sid: int in st.all.keys():
+		if st.all[sid].part != "heart":
+			st._drop_piece(sid)
+
+
+func set_structures_hp(frac: float) -> void:
+	for s: Structure in _game().structures.all.values():
+		_game().structures._set_hp.rpc(s.sid, float(s.def().hp) * frac)
+
+
+func save_fort() -> void:
+	var out := []
+	for s: Structure in _game().structures.all.values():
+		if s.part != "heart":
+			out.append([s.part, s.position.x, s.position.y, s.position.z, s.rotation.y, s.support])
+	var f := FileAccess.open(FORT_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(out))
+	_game().hud.toast("Zapisano układ: %d elementów" % out.size() if f else "Nie udało się zapisać układu")
+
+
+func load_fort() -> void:
+	var f := FileAccess.open(FORT_PATH, FileAccess.READ)
+	var data: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	if not data is Array:
+		_game().hud.toast("Nie ma zapisanego układu")
+		return
+	await place_all(data)
+
+
+## A sample fort around the artifact.
+func sample_fort() -> void:
+	var heart := _game().structures.heart()
+	if heart == null:
+		return
+	var c := heart.position
+	var out := []
+	for side in 4:
+		var rot := Basis(Vector3.UP, side * PI / 2.0)
+		for i in 5:
+			var part := "gate" if i == 2 and side % 2 == 0 else ("wall_stone" if side % 2 == 1 else "wall")
+			for y: float in [0.0, 2.0]:
+				var v := c + rot * Vector3(-4 + i * 2, y, 5)
+				out.append(["wall" if y > 0.0 else part, v.x, v.y, v.z, side * PI / 2.0, 1.0 if y < 1.0 else 0.85])
+		for i: float in [-3.0, 3.0]:
+			var v := c + rot * Vector3(i, 0, 7)
+			out.append(["spikes", v.x, v.y, v.z, side * PI / 2.0, 1.0])
+	for d: Array in [["turret", -3, -3], ["turret", 3, 3], ["torch", 3, -3.5], ["torch", -3, 3.5], ["workbench", -3.5, 0.5],
+			["forge", 3.5, 0.5], ["alchemy", 3, -1.8], ["chest", -3.2, 2]]:
+		out.append([d[0], c.x + d[1], 0.0, c.z + d[2], 0.0, 1.0])
+	await place_all(out)
+
+
+## Replaces everything but the artifact. One piece per physics step, so that neighbours find each other.
+func place_all(list: Array) -> void:
+	if _busy:
+		return
+	_busy = true
+	clear_structures()
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
+	for d: Array in list:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+		if d.size() == 6 and Parts.DB.has(d[0]):
+			_game().structures.place(d[0], Vector3(d[1], d[2], d[3]), d[4], d[5])
+	_busy = false
+
+
+# --- Panel --------------------------------------------------------------------------
+
+func _build_ui() -> void:
+	_root.theme = UI.theme()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_info = UI.hud_label("", 15, UI.BONE)
+	_info.position = Vector2(24, 150)
+	_root.add_child(_info)
+	_panel.anchor_left = 1.0
+	_panel.anchor_right = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = -760
+	_panel.offset_right = -20
+	_panel.offset_top = 80
+	_panel.offset_bottom = -140
+	_panel.visible = false
+	_root.add_child(_panel)
+	var v := UI.vbox(_panel, 8)
+	v.add_child(UI.label("Poligon", 26, UI.BONE, true))
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tabs.add_theme_font_size_override("font_size", 15)
+	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	v.add_child(_tabs)
+	_tab_player()
+	_tab_enemies()
+	_tab_time()
+	_tab_items()
+	_tab_build()
+	_tab_balance()
+	_tab_view()
+	_tab_console()
+
+
+func _tab(title: String) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.name = title
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.add_child(sc)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 10)
+	sc.add_child(m)
+	return UI.vbox(m, 8)
+
+
+func _head(v: Control, text: String) -> void:
+	v.add_child(UI.label(text, 16, UI.EMBER))
+
+
+func _flow(v: Control) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	v.add_child(f)
+	return f
+
+
+func _btn(to: Control, text: String, action: Callable) -> Button:
+	var b := UI.button(text, action)
+	b.custom_minimum_size.y = 34
+	b.add_theme_font_size_override("font_size", 16)
+	b.focus_mode = Control.FOCUS_NONE
+	to.add_child(b)
+	return b
+
+
+func _check(v: Control, flag: String) -> void:
+	var c := CheckBox.new()
+	c.text = FLAG_NAMES[flag]
+	c.button_pressed = flags.get(flag, false)
+	c.focus_mode = Control.FOCUS_NONE
+	c.toggled.connect(func(x: bool) -> void: set_flag(flag, x))
+	v.add_child(c)
+	_checks[flag] = c
+
+
+## Row of buttons of which one is chosen.
+func _choice(v: Control, values: Array, names: Array, now: Variant, action: Callable) -> void:
+	var f := _flow(v)
+	var group := ButtonGroup.new()
+	for i in values.size():
+		var b := _btn(f, names[i], func() -> void: action.call(values[i]))
+		b.toggle_mode = true
+		b.button_group = group
+		b.set_pressed_no_signal(values[i] == now)
+
+
+func _spin(lo: float, hi: float, step_by: float, now: float) -> SpinBox:
+	var s := SpinBox.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step_by
+	s.value = now
+	s.custom_minimum_size.x = 130
+	return s
+
+
+func _tab_player() -> void:
+	var v := _tab("Gracz")
+	for f: String in ["god", "energy", "cds", "fly"]:
+		_check(v, f)
+	_head(v, "Obrażenia gracza")
+	_choice(v, [0.0, 0.5, 1.0, 5.0, 1000.0], ["0", "×0,5", "×1", "×5", "Zabija od razu"], 1.0, func(x: float) -> void: nums.damage = x)
+	_head(v, "Szybkość ruchu")
+	_choice(v, [0.5, 1.0, 2.0, 4.0], ["×0,5", "×1", "×2", "×4"], 1.0, func(x: float) -> void: nums.speed = x)
+	_head(v, "Klasa")
+	_choice(v, Classes.ORDER, Classes.ORDER.map(func(c: String) -> String: return Classes.DB[c].name), _me().cls,
+		func(c: String) -> void: set_class(c))
+	_head(v, "Umiejętności Q / R / F (kliknij, aby przesunąć na Q)")
+	_abil_flow = _flow(v)
+	_fill_abilities()
+	_head(v, "Życie i położenie")
+	var f := _flow(v)
+	_btn(f, "Ulecz / wskrześ", func() -> void: _me().restore(_me().max_hp))
+	_btn(f, "Rana −25", func() -> void: _me().hurt(25.0, _me().global_position))
+	_btn(f, "Do celownika  [F12]", func() -> void: teleport(aim_point()))
+	_btn(f, "Do artefaktu", func() -> void: teleport(_game().structures.heart().position + Vector3(0, 0, 2.5)))
+
+
+func _fill_abilities() -> void:
+	for c in _abil_flow.get_children():
+		c.queue_free()
+	var p := _me()
+	for id: String in Classes.DB[p.cls].pool:
+		var slot := p.abil.find(id)
+		var key: String = "[%s]  " % ["Q", "R", "F"][slot] if slot >= 0 else ""
+		_btn(_abil_flow, key + Classes.ABIL[id].name, func() -> void:
+			var rest := p.abil.filter(func(a: String) -> bool: return a != id)
+			set_class(p.cls, [id] + rest))
+
+
+func _tab_enemies() -> void:
+	var v := _tab("Wrogowie")
+	_check(v, "freeze")
+	var dummy := CheckBox.new()
+	dummy.text = "Przywołuj jako manekiny (stoją i nie giną)"
+	dummy.focus_mode = Control.FOCUS_NONE
+	dummy.toggled.connect(func(x: bool) -> void: _dummy = x)
+	v.add_child(dummy)
+	_head(v, "Rodzaj")
+	var kinds := Bestiary.DB.keys()
+	_choice(v, kinds, kinds.map(func(k: String) -> String: return Bestiary.DB[k].name), _kind, func(k: String) -> void: _kind = k)
+	_head(v, "Ile")
+	_choice(v, [1, 3, 5, 10, 25], ["1", "3", "5", "10", "25"], _count, func(n: int) -> void: _count = n)
+	var f := _flow(v)
+	_btn(f, "Przy celowniku  [F5]", func() -> void: spawn())
+	_btn(f, "Na skraju mapy", spawn_edge)
+	_head(v, "Wszystkie")
+	f = _flow(v)
+	_btn(f, "Usuń  [F11]", clear_enemies)
+	_btn(f, "Zabij (z łupem)", func() -> void: _game().raid.kill_all())
+	_btn(f, "Ogłusz na 5 s", func() -> void: _each(func(e: Enemy) -> void: e.stun(5.0)))
+	_btn(f, "Podpal", func() -> void: _each(func(e: Enemy) -> void: e.burn(8.0, 4.0, 0)))
+	_btn(f, "Spowolnij", func() -> void: _each(func(e: Enemy) -> void: e.slow(0.45, 5.0)))
+	_btn(f, "Ściągnij na mnie", func() -> void: _each(func(e: Enemy) -> void: e.taunt(_me(), 10.0)))
+	v.add_child(UI.wrap(UI.label("Siła potworów zależy od numeru nocy (zakładka Czas).", 15, UI.DIM), 400))
+
+
+func _each(action: Callable) -> void:
+	for e: Enemy in _game().raid.all.values():
+		action.call(e)
+
+
+func _tab_time() -> void:
+	var v := _tab("Czas")
+	_check(v, "clock")
+	_head(v, "Tempo gry")
+	_choice(v, [0.1, 0.25, 0.5, 1.0, 2.0, 4.0], ["×0,1", "×0,25", "×0,5", "×1", "×2", "×4"], 1.0, func(x: float) -> void: Engine.time_scale = x)
+	var f := _flow(v)
+	_btn(f, "Zamroź / wznów grę  [F9]", func() -> void: get_tree().paused = not get_tree().paused)
+	_btn(f, "Jeden krok  [F10]", step)
+	_head(v, "Noc")
+	var row := UI.hbox(v, 10)
+	_night = _spin(1, 50, 1, 1)
+	_night.prefix = "Noc"
+	row.add_child(_night)
+	_event = OptionButton.new()
+	for ev: String in Game.EVENT_NAMES:
+		_event.add_item(Game.EVENT_NAMES[ev] if ev != "" else "Bez wydarzenia")
+		_event.set_item_metadata(-1, ev)
+	_event.select(0)
+	row.add_child(_event)
+	f = _flow(v)
+	_btn(f, "Zacznij z najazdem", func() -> void: go_night(int(_night.value), _event.get_selected_metadata(), true))
+	_btn(f, "Zacznij pustą", func() -> void: go_night(int(_night.value), _event.get_selected_metadata(), false))
+	_head(v, "Dzień")
+	f = _flow(v)
+	_btn(f, "Dzień", func() -> void: go_day())
+	_btn(f, "Świt z nagrodą", func() -> void: go_day(true))
+	for d: Array in [["Południe", 0.5], ["Zmierzch", 0.1]]:
+		_btn(f, d[0], func() -> void:
+			if _game().phase == Game.Phase.NIGHT:
+				go_day()
+			_game().clock = _game().tempo().day * d[1])
+	_head(v, "Poligon")
+	f = _flow(v)
+	_btn(f, "Od nowa, ta sama mapa", func() -> void: Net.start_sandbox(Net.match_seed))
+	_btn(f, "Nowa mapa", func() -> void: Net.start_sandbox())
+
+
+func _tab_items() -> void:
+	var v := _tab("Przedmioty")
+	var f := _flow(v)
+	_btn(f, "+30 wszystkich surowców  [F7]", func() -> void: give_materials(30))
+	_btn(f, "Opróżnij plecak", clear_inventory)
+	for group: Array in [["Surowce (stos)", "mat"], ["Mikstury (stos)", "use"], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz (od razu zakładasz)", "armor"]]:
+		_head(v, group[0])
+		f = _flow(v)
+		for id: String in Items.DB:
+			var d: Dictionary = Items.DB[id]
+			if d.kind == group[1]:
+				_btn(f, d.name, func() -> void: give(id)).add_theme_color_override("font_color", d.color)
+
+
+func _tab_build() -> void:
+	var v := _tab("Budowa")
+	_check(v, "build")
+	_check(v, "solid")
+	_head(v, "Twierdza (zastępuje wszystko poza artefaktem)")
+	var f := _flow(v)
+	_btn(f, "Postaw przykładową", sample_fort)
+	_btn(f, "Zapisz układ", save_fort)
+	_btn(f, "Wczytaj układ", load_fort)
+	_btn(f, "Usuń budowle", clear_structures)
+	_head(v, "Wytrzymałość wszystkiego")
+	f = _flow(v)
+	for d: Array in [["100%", 1.0], ["50%", 0.5], ["5%", 0.05]]:
+		_btn(f, d[0], func() -> void: set_structures_hp(d[1]))
+
+
+func _tab_balance() -> void:
+	var v := _tab("Balans")
+	v.add_child(UI.wrap(UI.label("Zmiany działają od razu i znikają po wyjściu z poligonu. Życie i rozmiar dotyczą nowych potworów i budowli.", 15, UI.DIM), 400))
+	var row := UI.hbox(v)
+	_bal_table = OptionButton.new()
+	for t: String in _tables:
+		_bal_table.add_item(t)
+	row.add_child(_bal_table)
+	_bal_entry = OptionButton.new()
+	row.add_child(_bal_entry)
+	_bal_grid = GridContainer.new()
+	_bal_grid.columns = 4
+	_bal_grid.add_theme_constant_override("h_separation", 24)
+	v.add_child(_bal_grid)
+	_bal_table.item_selected.connect(func(_i: int) -> void: _fill_entries())
+	_bal_entry.item_selected.connect(func(_i: int) -> void: _fill_values())
+	var f := _flow(v)
+	_btn(f, "Przywróć tę tabelę", func() -> void:
+		_restore(_bal_table.get_item_text(_bal_table.selected))
+		_fill_values())
+	_btn(f, "Kopiuj zmiany do schowka", func() -> void:
+		DisplayServer.clipboard_set(changes())
+		_game().hud.toast("Skopiowano zmiany"))
+	_fill_entries()
+
+
+func _fill_entries() -> void:
+	_bal_entry.clear()
+	var table: Dictionary = _tables[_bal_table.get_item_text(_bal_table.selected)]
+	for k: String in table:
+		_bal_entry.add_item(table[k].name)
+		_bal_entry.set_item_metadata(-1, k)
+	_bal_entry.select(0)
+	_fill_values()
+
+
+func _fill_values() -> void:
+	for c in _bal_grid.get_children():
+		_bal_grid.remove_child(c)
+		c.queue_free()
+	var d: Dictionary = _tables[_bal_table.get_item_text(_bal_table.selected)][_bal_entry.get_selected_metadata()]
+	for k: String in d:
+		# "cat" is a menu index, not balance.
+		if k == "cat" or not (d[k] is float or d[k] is int):
+			continue
+		_bal_grid.add_child(UI.label(k, 16))
+		var whole := d[k] is int
+		var s := _spin(0, 100000, 1.0 if whole else 0.05, d[k])
+		s.value_changed.connect(func(x: float) -> void:
+			if whole:
+				d[k] = int(x)
+			else:
+				d[k] = x)
+		_bal_grid.add_child(s)
+
+
+func _restore(t: String) -> void:
+	for k: String in _originals[t]:
+		for f: String in _originals[t][k]:
+			var old: Variant = _originals[t][k][f]
+			if old is float or old is int:
+				_tables[t][k][f] = old
+
+
+## Edited values as text, ready to be carried over to the data scripts.
+func changes() -> String:
+	var out := ""
+	for t: String in _tables:
+		for k: String in _tables[t]:
+			for f: String in _tables[t][k]:
+				var old: Variant = _originals[t][k].get(f)
+				if (old is float or old is int) and old != _tables[t][k][f]:
+					out += "%s / %s / %s: %s -> %s\n" % [t, k, f, old, _tables[t][k][f]]
+	return out
+
+
+func _tab_view() -> void:
+	var v := _tab("Podgląd")
+	for f: String in ["stats", "paths", "nav", "shapes", "nohud"]:
+		_check(v, f)
+	_head(v, "Renderowanie")
+	_choice(v, [Viewport.DEBUG_DRAW_DISABLED, Viewport.DEBUG_DRAW_UNSHADED, Viewport.DEBUG_DRAW_LIGHTING, Viewport.DEBUG_DRAW_OVERDRAW],
+		["Normalne", "Bez światła", "Samo światło", "Overdraw"], Viewport.DEBUG_DRAW_DISABLED,
+		func(x: int) -> void: get_viewport().debug_draw = x as Viewport.DebugDraw)
+
+
+func _tab_console() -> void:
+	var v := _tab("Konsola")
+	v.add_child(UI.wrap(UI.label("Wyrażenie GDScript. Dostępne: g (Game), p (gracz), raid, build (budowle), tools.\nNp.  p.inv.give(\"iron\", 5)     raid.spawn(\"brute\")     build.all.size()", 15, UI.DIM), 400))
+	var line := LineEdit.new()
+	v.add_child(line)
+	var out := UI.wrap(UI.label("", 15), 400)
+	v.add_child(out)
+	line.text_submitted.connect(func(text: String) -> void:
+		_history.append(text)
+		_history_i = _history.size()
+		out.text = ("> %s\n%s\n\n%s" % [text, run(text), out.text]).left(3000)
+		line.clear()
+		line.edit.call_deferred())
+	line.gui_input.connect(func(e: InputEvent) -> void:
+		var by := int(e.is_action_pressed("ui_down")) - int(e.is_action_pressed("ui_up"))
+		if by != 0 and not _history.is_empty():
+			_history_i = clampi(_history_i + by, 0, _history.size() - 1)
+			line.text = _history[_history_i]
+			line.caret_column = line.text.length()
+			line.accept_event())
+
+
+func run(text: String) -> String:
+	var ex := Expression.new()
+	if ex.parse(text, ["g", "p", "raid", "build", "tools"]) != OK:
+		return "Błąd: " + ex.get_error_text()
+	var g := _game()
+	var result: Variant = ex.execute([g, _me(), g.raid, g.structures, self], g, false)
+	return "Błąd: " + ex.get_error_text() if ex.has_execute_failed() else str(result)
+
+
+# --- Every frame ----------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	var p := _me()
+	if p == null:
+		return
+	if _game().phase == Game.Phase.OVER and open:
+		show_panel(false)
+	if on("energy"):
+		p.stamina = 100.0
+		p.mana = p.max_mana
+	if on("cds"):
+		p.act.cds.clear()
+	_info.visible = not on("nohud")
+	_info.text = _info_text(p)
+	_draw_debug(p)
+	_shape_t -= delta
+	if on("shapes") and _shape_t <= 0.0:
+		_shape_t = 0.5
+		_show_shapes()
+
+
+func _info_text(p: Player) -> String:
+	var g := _game()
+	var out := "POLIGON   F1 narzędzia"
+	if get_tree().paused:
+		out += "   ·   ZAMROŻONE (F9 wznów, F10 krok)"
+	if Engine.time_scale != 1.0:
+		out += "   ·   tempo ×%s" % Engine.time_scale
+	var names := {"god": "nieśmiertelność", "fly": "lot", "freeze": "potwory zamrożone", "clock": "zegar stoi", "build": "darmowa budowa", "solid": "niezniszczalne"}
+	var active := PackedStringArray()
+	for f: String in names:
+		if on(f):
+			active.append(names[f])
+	out += "\n" + ", ".join(active)
+	if not on("stats"):
+		return out
+	var now := Time.get_ticks_msec()
+	_hits = _hits.filter(func(h: Array) -> bool: return now - h[0] < 5000)
+	var sum := 0.0
+	for h: Array in _hits:
+		sum += h[1]
+	out += "\n\n%d FPS   ·   CPU %.1f ms   ·   fizyka %.1f ms" % [Engine.get_frames_per_second(),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]
+	out += "\nrysowania %d   ·   trójkąty %d   ·   węzły %d   ·   RAM %d MB" % [
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]
+	out += "\npozycja %.1f  %.1f  %.1f   ·   prędkość %.1f m/s" % [p.position.x, p.position.y, p.position.z, p.velocity.length()]
+	out += "\npotwory %d (w kolejce %d)   ·   budowle %d   ·   mapa %d" % [g.raid.all.size(), g.raid._queue.size(), g.structures.all.size(), Net.match_seed]
+	out += "\nDPS z 5 s: %.1f   (suma %.0f, trafień %d)" % [sum / 5.0, sum, _hits.size()]
+	var hit := p.aim_ray(60.0, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_ENEMY | Tuning.L_RES)
+	if hit and hit.collider is Enemy:
+		var e: Enemy = hit.collider
+		out += "\n\n%s #%d   ·   życie %.0f / %.0f   ·   siła ×%.2f" % [e.def().name, e.eid, e.hp, e.max_hp, e.power]
+		out += "\ncel: %s   ·   przeszkoda: %s   ·   ścieżka: %d" % [_label_of(e._target), _label_of(e._blocker), e._path.size()]
+		out += "\natak za %.1f s   ·   ogłuszenie %.1f   ·   spowolnienie %.1f   ·   ogień %.1f" % [maxf(0, e._cd), maxf(0, e._stun_t), maxf(0, e._slow_t), maxf(0, e._burn_t)]
+	elif hit and hit.collider is Structure:
+		var s: Structure = hit.collider
+		out += "\n\n%s #%d   ·   %.0f / %d   ·   podparcie %d%%   ·   sąsiedzi %d" % [s.def().name, s.sid, s.hp, s.def().hp, roundi(s.support * 100), s.links.size()]
+	elif hit and hit.collider is ResNode:
+		var n: ResNode = hit.collider
+		out += "\n\n%s #%d   ·   uderzeń do końca: %d" % [ResNode.KINDS[n.kind].name, n.rid, n.hp]
+	return out
+
+
+func _label_of(n: Variant) -> String:
+	if not is_instance_valid(n):
+		return "brak"
+	if n is Structure:
+		return n.def().name
+	return n.nick if n is Player else str(n.name)
+
+
+func _draw_debug(p: Player) -> void:
+	var im: ImmediateMesh = _draw.mesh
+	im.clear_surfaces()
+	var pts := []  # Plain arrays: packed ones are copied into lambdas.
+	var cols := []
+	var seg := func(a: Vector3, b: Vector3, c: Color) -> void:
+		pts.append(a)
+		pts.append(b)
+		cols.append(c)
+		cols.append(c)
+	if on("paths"):
+		for e: Enemy in _game().raid.all.values():
+			var from := e.global_position + Vector3(0, 0.3, 0)
+			for q in e._path:
+				seg.call(from, q + Vector3(0, 0.3, 0), Color.YELLOW)
+				from = q + Vector3(0, 0.3, 0)
+			var goal: Variant = e._blocker if is_instance_valid(e._blocker) else e._target
+			if is_instance_valid(goal):
+				seg.call(e.center(), goal.global_position + Vector3(0, 1, 0), Color.RED)
+	if on("nav"):
+		var nav := _game().world.nav
+		var c := _game().world.cell(p.global_position)
+		for x in range(c.x - 20, c.x + 21):
+			for z in range(c.y - 20, c.y + 21):
+				var q := Vector2i(x, z)
+				if not nav.is_in_boundsv(q):
+					continue
+				var solid := nav.is_point_solid(q)
+				if solid or nav.get_point_weight_scale(q) > 1.0:
+					var col := Color.RED if solid else Color.ORANGE
+					seg.call(Vector3(x + 0.1, 0.1, z + 0.1), Vector3(x + 0.9, 0.1, z + 0.9), col)
+					seg.call(Vector3(x + 0.9, 0.1, z + 0.1), Vector3(x + 0.1, 0.1, z + 0.9), col)
+	if pts.is_empty():
+		return
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in pts.size():
+		im.surface_set_color(cols[i])
+		im.surface_add_vertex(pts[i])
+	im.surface_end()
+
+
+## Outlines every collision shape that has none yet.
+func _show_shapes() -> void:
+	for c: CollisionShape3D in _game().find_children("*", "CollisionShape3D", true, false):
+		if c.shape and not c.has_node("DevShape") and not c.get_parent() is Player:
+			var mi := MeshInstance3D.new()
+			mi.name = "DevShape"
+			# The debug mesh also has filled faces; only its lines are wanted.
+			var full := c.shape.get_debug_mesh()
+			var lines := ArrayMesh.new()
+			for i in full.get_surface_count():
+				if full.surface_get_primitive_type(i) == Mesh.PRIMITIVE_LINES:
+					lines.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, full.surface_get_arrays(i))
+			mi.mesh = lines
+			mi.material_override = _line_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.add_to_group("dev_shapes")
+			c.add_child(mi)

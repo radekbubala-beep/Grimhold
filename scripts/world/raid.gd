@@ -1,0 +1,275 @@
+class_name Raid
+extends Node3D
+## Night director: schedules a trickle of monsters plus three waves from a few random directions.
+
+const SNAP := 1.0 / 12.0
+const DIR_NAMES: Array[String] = ["wschodu", "południowego wschodu", "południa", "południowego zachodu",
+	"zachodu", "północnego zachodu", "północy", "północnego wschodu"]
+const HINTS: Array[String] = [
+	"Od strony %s dobiega przeciągłe wycie…",
+	"Ptaki zrywają się i uciekają od %s…",
+	"Artefakt drży. Coś budzi się od strony %s…",
+]
+
+var all := {}  ## eid -> Enemy
+var client_left := 0
+var active := false
+var _queue: Array = []  ## [{t, kind, dir, wave}] sorted by t
+var _dirs: Array[float] = []
+var _time := 0.0
+var _next := 1
+var _snap_t := 0.0
+var _traps: Array = []
+var _zones: Array = []
+
+
+# --- Planning (host) ----------------------------------------------------------------
+
+## Picks tomorrow's directions early so that the dusk hint can be truthful.
+func prepare(n: int) -> void:
+	_dirs.clear()
+	var first := randf() * TAU
+	for i in mini(2 + n / 3, 4):
+		_dirs.append(first + i * randf_range(1.1, 2.2))
+
+
+## Vague on purpose: names only one of the directions.
+func hint() -> String:
+	var i := wrapi(roundi(_dirs[0] / (TAU / 8.0)), 0, 8)
+	return HINTS.pick_random() % DIR_NAMES[i]
+
+
+func begin(n: int, length: float, event: String) -> void:
+	_queue.clear()
+	_time = 0.0
+	active = true
+	var total := roundi((10 + 5 * n) * pow(length / 120.0, 0.6) * (1.35 if event == "blood" else 1.0))
+	var trickle := roundi(total * 0.4)
+	for i in trickle:
+		_queue.append({"t": length * (0.02 + 0.9 * i / trickle), "kind": _roll(n), "dir": _dirs.pick_random(), "wave": false})
+	var shares := [0.25, 0.3, 0.45]
+	var moments := [0.15, 0.45, 0.8]
+	for w in 3:
+		var count := maxi(2, roundi((total - trickle) * shares[w]))
+		var dir: float = _dirs.pick_random()
+		for i in count:
+			_queue.append({"t": length * moments[w] + i * 0.35, "kind": _roll(n), "dir": dir, "wave": i == 0})
+	# The last wave of the first night still brings one wall-breaker.
+	_queue.append({"t": length * 0.8 + 1.0, "kind": "brute", "dir": _dirs.pick_random(), "wave": false})
+	if n >= 2 and randf() < 0.25:
+		_queue.append({"t": length * 0.6, "kind": "boss", "dir": _dirs.pick_random(), "wave": false})
+	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
+
+
+func _roll(n: int) -> String:
+	var weights := {"ghoul": 60.0, "stalker": 30.0, "spitter": 10.0 + 6.0 * n, "brute": -6.0 + 6.0 * n}
+	var sum := 0.0
+	for k: String in weights:
+		sum += maxf(0.0, weights[k])
+	var r := randf() * sum
+	for k: String in weights:
+		r -= maxf(0.0, weights[k])
+		if r <= 0.0:
+			return k
+	return "ghoul"
+
+
+func finished() -> bool:
+	return active and _queue.is_empty() and all.values().all(func(e: Enemy) -> bool: return e.dummy)
+
+
+## Enemies still to come or alive.
+func left() -> int:
+	return _queue.size() + all.size() if multiplayer.is_server() else client_left
+
+
+func stop() -> void:
+	active = false
+	_queue.clear()
+
+
+func kill_all() -> void:
+	_queue.clear()
+	for e: Enemy in all.values():
+		e.take(99999.0, 0)
+
+
+func nearest(p: Vector3, r: float, skip: Array = []) -> Enemy:
+	var best: Enemy = null
+	for e: Enemy in all.values():
+		var d := e.center().distance_to(p)
+		if d < r and not e.dead and e not in skip:
+			best = e
+			r = d
+	return best
+
+
+func within(p: Vector3, r: float) -> Array:
+	return all.values().filter(func(e: Enemy) -> bool:
+		return not e.dead and e.global_position.distance_to(p) < r + float(e.def().radius))
+
+
+# --- Host tick ----------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	if active and Game.inst.phase == Game.Phase.NIGHT:
+		_time += delta
+		# Field already clear: do not make the team wait for the next group.
+		if all.is_empty() and not _queue.is_empty() and float(_queue[0].t) - _time > 6.0:
+			_time = float(_queue[0].t) - 6.0
+		while not _queue.is_empty() and float(_queue[0].t) <= _time and all.size() < Tuning.MAX_ALIVE_ENEMIES:
+			var e: Dictionary = _queue.pop_front()
+			if e.wave:
+				Game.inst.toast_all("Nadciąga fala!", true)
+			spawn(e.kind, e.dir)
+	_tick_traps(delta)
+	_tick_zones(delta)
+	_snap_t -= delta
+	if _snap_t <= 0.0 and not all.is_empty():
+		_snap_t = SNAP
+		var ids := PackedInt32Array()
+		var pos := PackedVector3Array()
+		var yaw := PackedFloat32Array()
+		var fl := PackedByteArray()
+		for e: Enemy in all.values():
+			ids.append(e.eid)
+			pos.append(e.global_position)
+			yaw.append(e.rotation.y)
+			fl.append(e.flags)
+		_snapshot.rpc(ids, pos, yaw, fl)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _snapshot(ids: PackedInt32Array, pos: PackedVector3Array, yaw: PackedFloat32Array, fl: PackedByteArray) -> void:
+	for i in ids.size():
+		if all.has(ids[i]):
+			var e: Enemy = all[ids[i]]
+			e.net_pos = pos[i]
+			e.net_yaw = yaw[i]
+			e.flags = fl[i]
+
+
+func spawn(kind: String, dir := -1.0) -> void:
+	var g := Game.inst
+	var heart := g.structures.heart()
+	var c: Vector3 = heart.position if heart else Vector3.ZERO
+	if dir < 0.0:
+		dir = randf() * TAU
+	var a := dir + randf_range(-0.25, 0.25)
+	var edge := Tuning.MAP_HALF - 5.0
+	var p := c + Vector3(cos(a), 0, sin(a)) * randf_range(44.0, 52.0)
+	var cell := g.world.open_cell(Vector3(clampf(p.x, -edge, edge), 0, clampf(p.z, -edge, edge)))
+	spawn_at(kind, Vector3(cell.x + 0.5, 0, cell.y + 0.5))
+	if kind == "boss":
+		g.toast_all("%s wychodzi z mroku!" % Bestiary.DB.boss.name, true)
+
+
+func spawn_at(kind: String, pos: Vector3) -> Enemy:
+	var n := maxi(1, Game.inst.night)
+	var eid := _next
+	_next += 1
+	_spawn.rpc(eid, kind, pos, float(Bestiary.hp_for(kind, n)), Bestiary.dmg_mult(n))
+	return all[eid]
+
+
+@rpc("authority", "call_local", "reliable")
+func _spawn(eid: int, kind: String, pos: Vector3, hp: float, power: float) -> void:
+	var e := Enemy.new()
+	e.name = "E%d" % eid
+	e.setup(eid, kind, hp, power)
+	e.position = pos
+	e.net_pos = pos
+	add_child(e)
+	all[eid] = e
+	if kind == "boss":
+		Sfx.play("boss")
+
+
+@rpc("authority", "call_local", "reliable")
+func hurt(eid: int, hp: float, amount: int) -> void:
+	if all.has(eid):
+		all[eid].show_hp(hp)
+		Sfx.at("hit", all[eid].center())
+		Game.inst.fx.number(all[eid].center(), amount)
+
+
+@rpc("authority", "call_local", "unreliable")
+func telegraph(eid: int) -> void:
+	if all.has(eid):
+		all[eid].telegraph()
+		Sfx.at(all[eid].kind, all[eid].center())
+
+
+func kill(e: Enemy) -> void:
+	var g := Game.inst
+	g.stats.kills += 1
+	var pos := e.global_position
+	if e.kind == "boss":
+		g.drops.spawn("crystal", 6, pos)
+		var p: Player = g.players.values().pick_random()
+		g.drops.spawn("%s_3" % Items.weapon_line(p.cls), 1, pos + Vector3(0.8, 0, 0))
+	elif randf() < 0.3:
+		var loot: String = ["fiber", "herb", "fiber", "iron", "crystal"].pick_random()
+		g.drops.spawn(loot, randi_range(1, 2), pos)
+	_die.rpc(e.eid)
+
+
+@rpc("authority", "call_local", "reliable")
+func _die(eid: int) -> void:
+	if not all.has(eid):
+		return
+	var e: Enemy = all[eid]
+	all.erase(eid)
+	if e.kind == "boss":
+		Sfx.at("boss", e.center(), 4.0, 0.75, 120.0)
+	else:
+		Sfx.at("die", e.center(), 0.0, 0.75 if e.kind == "brute" else 1.0)
+	Game.inst.fx.burst(e.center(), e.def().color)
+	e.dead = true
+	e.collision_layer = 0
+	e.set_physics_process(false)
+	e._bar.hide()
+	var t := e.create_tween()
+	t.tween_property(e._vis, "rotation:x", 1.4, 0.25)
+	t.parallel().tween_property(e._vis, "scale", Vector3(1, 0.15, 1), 0.35)
+	t.tween_callback(e.queue_free)
+
+
+# --- Traps and healing circles (host logic, visuals through Fx) ------------------------
+
+func add_trap(p: Vector3, by: int, dmg: float) -> void:
+	var id := randi()
+	_traps.append({"pos": p, "by": by, "dmg": dmg, "id": id, "t": 60.0})
+	Game.inst.fx.play.rpc("trap", p, {"id": id})
+
+
+func _tick_traps(dt: float) -> void:
+	for t: Dictionary in _traps.duplicate():
+		t.t -= dt
+		var hits := within(t.pos, 0.9)
+		if not hits.is_empty():
+			hits[0].root(4.0)
+			hits[0].take(t.dmg, t.by)
+		if not hits.is_empty() or t.t <= 0.0:
+			Game.inst.fx.play.rpc("untrap", t.pos, {"id": t.id})
+			_traps.erase(t)
+
+
+func add_heal_zone(p: Vector3, r: float, seconds: float, per_tick: float) -> void:
+	_zones.append({"pos": p, "r": r, "t": seconds, "tick": 0.0, "heal": per_tick})
+	Game.inst.fx.play.rpc("zone", p, {"r": r, "t": seconds, "c": Color("7fd08a")})
+
+
+func _tick_zones(dt: float) -> void:
+	for z: Dictionary in _zones.duplicate():
+		z.t -= dt
+		z.tick -= dt
+		if z.tick <= 0.0:
+			z.tick = 0.5
+			for p: Player in Game.inst.players.values():
+				if not p.downed and p.global_position.distance_to(z.pos) < z.r:
+					p.heal(z.heal)
+		if z.t <= 0.0:
+			_zones.erase(z)

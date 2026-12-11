@@ -1,0 +1,190 @@
+extends "res://tests/smoke.gd"
+## Test range and developer tools. Run:
+##   godot --headless --path . --fixed-fps 60 res://tests/sandbox.tscn
+## With a window and "-- <folder>" it also saves screenshots of every panel tab.
+
+var _out := ""
+
+
+func _ready() -> void:
+	if get_parent() != get_tree().root or name != "SandboxDriver":
+		var me: Node = get_script().new()
+		me.name = "SandboxDriver"
+		get_tree().root.add_child.call_deferred(me)
+		return
+	if not OS.get_cmdline_user_args().is_empty():
+		_out = OS.get_cmdline_user_args()[0] + "/"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Hud.grab_mouse = false
+	_sandbox()
+
+
+func hotkey(k: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+	await frames(6)
+
+
+func shot(n: String) -> void:
+	if _out != "":
+		await frames(4)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_out + n + ".png")
+
+
+func _sandbox() -> void:
+	var saved: Dictionary = Settings.profile.duplicate(true)
+	Net.start_sandbox(7)
+	await frames(15)
+	var g := Game.inst
+	var t := g.tools
+	var p := g.me()
+	ok(t != null and g.phase == Game.Phase.DAY and g.structures.heart() != null, "poligon startuje z artefaktem")
+	var clock := g.clock
+	await secs(0.5)
+	ok(g.clock == clock, "zegar stoi")
+	p.hurt(9999.0, Vector3.ZERO)
+	ok(p.hp == p.max_hp, "niesmiertelnosc")
+
+	await hotkey(KEY_F1)
+	ok(t.open and g.hud.modal(), "F1 otwiera panel")
+	for i in t._tabs.get_tab_count():
+		t._tabs.current_tab = i
+		await frames(2)
+		await shot("panel_%d" % i)
+	await hotkey(KEY_ESCAPE)
+	ok(not t.open and g.hud._pause == null, "Esc zamyka panel bez pauzy")
+
+	p.yaw = 0.0
+	p.pitch = -0.3
+	await hotkey(KEY_F5)
+	ok(g.raid.all.size() == 1, "F5 przywoluje potwora")
+	var e: Enemy = g.raid.all.values()[0]
+	await secs(1.0)
+	ok(e._target != null, "potwor dziala w dzien")
+	t.set_flag("freeze", true)
+	await frames(2)
+	var at := e.global_position
+	await secs(0.5)
+	ok(e.global_position.distance_to(at) < 0.01, "zamrozone potwory stoja")
+	t.set_flag("freeze", false)
+	await hotkey(KEY_F11)
+	ok(g.raid.all.is_empty(), "F11 usuwa potwory")
+	t._hits.clear()
+	t._dummy = true
+	t.spawn("ghoul", 3)
+	t._dummy = false
+	e = g.raid.all.values()[0]
+	t.nums.damage = 1000.0
+	e.take(50.0, 1)
+	t.nums.erase("damage")
+	ok(g.raid.all.size() == 3 and not e.dead and e.hp == e.max_hp, "manekin nie ginie")
+	ok(t._hits.size() == 1, "licznik DPS zbiera trafienia")
+	t.set_flag("paths", true)
+	t.set_flag("nav", true)
+	t.set_flag("shapes", true)
+	await t.sample_fort()
+	await frames(5)
+	ok(g.structures.all.size() == 57, "przykladowa twierdza (%d)" % g.structures.all.size())
+	var up: Structure = null
+	for s: Structure in g.structures.all.values():
+		if s.position.y > 1.5:
+			up = s
+	ok(up != null and not up.links.is_empty(), "elementy sa polaczone")
+	p.global_position = Vector3(0, 0.1, 10)
+	t.spawn("ghoul", 2)
+	await secs(0.8)
+	await shot("overlay")
+	for f: String in ["paths", "nav", "shapes"]:
+		t.set_flag(f, false)
+	t.clear_enemies()
+	var count := g.structures.all.size()
+	t.save_fort()
+	t.clear_structures()
+	ok(g.structures.all.size() == 1, "usuwanie budowli zostawia artefakt")
+	await t.load_fort()
+	ok(g.structures.all.size() == count, "zapis i odczyt ukladu")
+	t.clear_structures()
+	await frames(3)
+
+	t.set_flag("build", true)
+	t.clear_inventory()
+	p.global_position = Vector3(5, 0.1, 5)
+	await frames(3)
+	g.structures.req_place.rpc_id(1, "floor", p.global_position + Vector3(3, 3, 0), 0.0)
+	await frames(3)
+	ok(g.structures.all.size() == 2, "darmowe budowanie w powietrzu")
+	t.set_flag("build", false)
+
+	var y := p.global_position.y
+	await hotkey(KEY_F2)
+	Input.action_press("jump")
+	await secs(0.4)
+	Input.action_release("jump")
+	ok(p.global_position.y > y + 2.0, "latanie")
+	await hotkey(KEY_F2)
+	var was := t.aim_point()
+	await hotkey(KEY_F12)
+	ok(p.global_position.distance_to(was) < 4.0, "teleport do celownika")
+
+	for cls: String in ["mage", "archer", "warrior"]:
+		t.set_class(cls)
+		await frames(6)
+		ok(p.cls == cls and p.hp == Classes.DB[cls].hp and g.hud.is_inside_tree() and p.inv.weapon.begins_with(Items.weapon_line(cls)), "zmiana klasy: " + cls)
+		t.set_class(cls, [Classes.DB[cls].pool[3]])
+		p.stamina = 100.0
+		await frames(6)
+		ok(p.abil[0] == Classes.DB[cls].pool[3] and p.act.use_ability(0), "  inna umiejetnosc na Q")
+	await hotkey(KEY_F1)
+	ok(t.open, "F1 dziala po zmianie klasy")
+	await hotkey(KEY_ESCAPE)
+	ok(not t.open and g.hud._pause == null, "Esc po zmianie klasy")
+
+	for id: String in Items.DB:
+		t.clear_inventory()
+		t.give(id)
+	ok(p.inv.weapon == "sword_4" and p.inv.armor == "armor_4", "rozdawanie przedmiotow")
+	t.clear_inventory()
+
+	t.go_night(7, "blood", true)
+	ok(g.phase == Game.Phase.NIGHT and g.night == 7 and g.event == "blood" and g.raid.left() > 20, "noc 7 z najazdem")
+	t.go_night(3, "", false)
+	await secs(0.3)
+	ok(g.phase == Game.Phase.NIGHT and g.night == 3 and g.raid.left() == 0, "pusta noc 3 trwa")
+	t.go_day()
+	ok(g.phase == Game.Phase.DAY, "powrot do dnia")
+
+	var ghoul_hp: int = Bestiary.DB.ghoul.hp
+	Bestiary.DB.ghoul.hp = 999
+	ok("hp: %d -> 999" % ghoul_hp in t.changes(), "lista zmian balansu")
+	t.run("p.inv.give(\"iron\", 5)")
+	ok(p.inv.box.count("iron") == 5, "konsola")
+	ok(t.run("foo(").begins_with("Błąd") and t.run("nope()").begins_with("Błąd"), "konsola zglasza bledy")
+
+	await hotkey(KEY_F9)
+	ok(get_tree().paused, "F9 zamraza gre")
+	await hotkey(KEY_F10)
+	ok(get_tree().paused, "F10 robi krok")
+	await hotkey(KEY_F9)
+	ok(not get_tree().paused, "F9 wznawia gre")
+	Engine.time_scale = 2.0
+
+	t.set_flag("god", false)
+	p.hurt(9999.0, Vector3.ZERO)
+	await frames(3)
+	ok(g.phase == Game.Phase.OVER and Settings.profile == saved, "przegrana nie zapisuje sie w profilu")
+	Net.return_to_lobby()
+	await frames(15)
+	ok(Game.inst != null and Game.inst.tools != null and Game.inst.phase == Game.Phase.DAY, "nowe podejscie wraca na poligon")
+	ok(Bestiary.DB.ghoul.hp == ghoul_hp and Engine.time_scale == 1.0, "balans i tempo przywrocone")
+	Net.leave_to_menu()
+	await frames(5)
+	ok(Devtools.inst == null and not Net.sandbox, "poza poligonem narzedzia sa wylaczone")
+	var normal := await start("warrior", Classes.default_abilities("warrior"))
+	ok(normal.tools == null and not Devtools.on("god"), "zwykla gra bez narzedzi")
+	print("RESULT %d checks, %d failed" % [_checks, _fails])
+	get_tree().quit(1 if _fails > 0 else 0)

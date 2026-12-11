@@ -1,0 +1,411 @@
+class_name PlayerActions
+extends Node
+## Local input for tools, attacks, abilities and interaction + the host side that resolves them.
+
+const TOOLS: Array[String] = ["weapon", "axe", "pick", "hammer"]
+
+var player: Player
+
+# Owner
+var tool := 0
+var cds := {}  ## ability id -> seconds left
+var charge := 0.0  ## Bow draw 0..1
+var prompt_text := ""
+var hold := 0.0  ## Revive progress 0..1
+var _cd := 0.0
+var _alt_cd := 0.0
+var _focus: Node
+
+# Host
+var _charge_t := 0.0
+var _charge_hit: Array = []
+
+
+func _ready() -> void:
+	set_process(player.local)
+	if player.local:
+		player.inv.updated.connect(_on_inventory)
+
+
+func tool_name() -> String:
+	return TOOLS[tool]
+
+
+## Bare hands instead of a class weapon.
+func unarmed() -> bool:
+	return player.inv.weapon == ""
+
+
+func has_slot(i: int) -> bool:
+	return i == 0 or player.inv.has_tool(TOOLS[i])
+
+
+## A tool put away or a weapon just made changes what the hands hold.
+func _on_inventory() -> void:
+	if not has_slot(tool):
+		select(0)
+	elif tool == 0 and unarmed() != (player.view.held() == "fists"):
+		charge = 0.0
+		player.view.show_tool("weapon")
+
+
+func select(i: int) -> void:
+	if i == tool:
+		return
+	if not has_slot(i):
+		Game.inst.hud.warn("Nie masz: %s. Wytwórz w [Tab]" % Items.get_name_of(TOOLS[i]))
+		return
+	tool = i
+	charge = 0.0
+	_cd = maxf(_cd, 0.25)
+	player.view.show_tool(tool_name())
+
+
+# --- Local input --------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_cd -= delta
+	_alt_cd -= delta
+	for a: String in cds:
+		cds[a] = maxf(0.0, cds[a] - delta)
+	var active := player.can_act() and Game.inst.started
+	_update_focus(active, delta)
+	_update_zoom(active, delta)
+	if not active:
+		charge = 0.0
+		player.blocking = false
+		player.slow_walk = false
+		return
+	for i in TOOLS.size():
+		if Input.is_action_just_pressed("hotbar_%d" % (i + 1)):
+			select(i)
+	if Input.is_action_just_pressed("hotbar_5"):
+		player.inv.req_quick.rpc_id(1, "potion_hp")
+	# While a ghost is up R and the wheel rotate it and the left button places it (see Builder).
+	var placing := player.builder.current() != ""
+	if tool_name() != "hammer" and not placing:
+		if Input.is_action_just_pressed("tool_next"):
+			_cycle(1)
+		elif Input.is_action_just_pressed("tool_prev"):
+			_cycle(-1)
+	# R belongs to the hammer for as long as there is something to rotate.
+	var turning := placing and Input.is_action_just_pressed("build_rotate")
+	for i in Classes.ABILITY_SLOTS:
+		if not turning and Input.is_action_just_pressed("ability_%d" % (i + 1)):
+			use_ability(i)
+	if placing or tool_name() != "weapon":
+		charge = 0.0
+		player.blocking = false
+		player.slow_walk = false
+	if placing:
+		return
+	match tool_name():
+		"weapon":
+			_weapon_input(delta)
+		"axe", "pick":
+			if Input.is_action_pressed("attack") and _cd <= 0.0:
+				swing_tool()
+
+
+## Mouse wheel: skips the tools the player does not have.
+func _cycle(step: int) -> void:
+	var i := wrapi(tool + step, 0, TOOLS.size())
+	while not has_slot(i):
+		i = wrapi(i + step, 0, TOOLS.size())
+	select(i)
+
+
+func _weapon_input(delta: float) -> void:
+	if unarmed():
+		charge = 0.0
+		player.blocking = false
+		player.slow_walk = false
+		if Input.is_action_pressed("attack") and _cd <= 0.0:
+			melee()
+		return
+	match player.cls:
+		"warrior":
+			player.blocking = Input.is_action_pressed("alt_attack") and player.stamina > 0.0
+			if Input.is_action_pressed("attack") and _cd <= 0.0 and not player.blocking:
+				melee()
+		"archer":
+			player.slow_walk = charge > 0.0
+			if Input.is_action_pressed("attack") and _cd <= 0.0:
+				if charge <= 0.0:
+					Sfx.play("bow_draw")
+				charge = minf(1.0, charge + delta / 0.9)
+			elif charge > 0.0:
+				release_arrow()
+		"mage":
+			if Input.is_action_pressed("attack") and _cd <= 0.0 and _mana(4.0):
+				_cd = 0.5
+				_swing()
+				req_shot.rpc_id(1, "bolt", player.eye(), player.aim_dir(), 1.0)
+			if Input.is_action_just_pressed("alt_attack") and _alt_cd <= 0.0 and _mana(22.0):
+				_alt_cd = 1.4
+				_swing()
+				req_shot.rpc_id(1, "fireball", player.eye(), player.aim_dir(), 1.0)
+
+
+func _update_zoom(active: bool, delta: float) -> void:
+	var aiming := active and player.cls == "archer" and tool == 0 and not unarmed() and Input.is_action_pressed("alt_attack")
+	player.cam.fov = lerpf(player.cam.fov, Settings.fov * (0.62 if aiming else 1.0), 1.0 - exp(-12.0 * delta))
+
+
+func _mana(amount: float) -> bool:
+	if player.mana < amount:
+		Game.inst.hud.warn("Za mało many")
+		return false
+	player.mana -= amount
+	return true
+
+
+func _swing() -> void:
+	player.view.swing()
+	if tool != 0 or player.cls == "warrior" or unarmed():
+		Sfx.play("swing", -6.0 if tool != 0 else 0.0)
+	player.swing_fx.rpc()
+
+
+func melee() -> void:
+	if not player.spend(12.0):
+		Game.inst.hud.warn("Za mało kondycji")
+		_cd = 0.3
+		return
+	_cd = 0.7
+	_swing()
+	await get_tree().create_timer(0.2, false).timeout
+	if not player.downed:
+		req_melee.rpc_id(1, player.aim_dir())
+
+
+func release_arrow() -> void:
+	var c := charge
+	charge = 0.0
+	_cd = 0.25
+	if c < 0.2:
+		return
+	if not player.spend(6.0 + 6.0 * c):
+		Game.inst.hud.warn("Za mało kondycji")
+		return
+	_swing()
+	req_shot.rpc_id(1, "arrow", player.eye(), player.aim_dir(), c)
+
+
+func swing_tool() -> void:
+	_cd = 0.65
+	if not player.spend(5.0):
+		Game.inst.hud.warn("Za mało kondycji")
+		return
+	_swing()
+	var id := tool_name()
+	await get_tree().create_timer(0.22, false).timeout
+	if Game.inst == null:
+		return
+	var hit := player.aim_ray(Tuning.REACH, Tuning.L_RES | Tuning.L_BUILD | Tuning.L_WORLD)
+	if hit and hit.collider is ResNode:
+		var n: ResNode = hit.collider
+		if ResNode.KINDS[n.kind].tool != id:
+			Game.inst.hud.warn("Potrzebna siekiera" if ResNode.KINDS[n.kind].tool == "axe" else "Potrzebny kilof")
+			return
+		Game.inst.fx.burst(hit.position, Color("a9794a") if id == "axe" else Color("9a9c9e"), 5)
+		Game.inst.world.req_hit.rpc_id(1, n.rid, id)
+
+
+## Tries to use the ability in the given slot. Returns true when it fired.
+func use_ability(slot: int) -> bool:
+	var id: String = player.abil[slot]
+	var a: Dictionary = Classes.ABIL[id]
+	if cds.get(id, 0.0) > 0.0:
+		return false
+	if unarmed():
+		Game.inst.hud.warn("Najpierw wytwórz broń w [Tab]")
+		return false
+	if a.has("mana"):
+		if not _mana(a.mana):
+			return false
+	elif player.stamina < float(a.sta):
+		Game.inst.hud.warn("Za mało kondycji")
+		return false
+	else:
+		player.spend(a.sta)
+	if tool != 0:
+		select(0)
+	cds[id] = float(a.cd)
+	_swing()
+	var dir := player.aim_dir()
+	var flat := (dir * Vector3(1, 0, 1)).normalized()
+	match id:
+		"charge":
+			Sfx.play("dash")
+			player.dash(flat * 15.0, 0.45)
+		"backstep":
+			Sfx.play("dash", -3.0, 1.2)
+			player.dash(-flat * 12.0, 0.35, 4.0)
+	var reach := 30.0 if id == "meteor" else 10.0
+	var hit := player.aim_ray(reach, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_ENEMY)
+	var point: Vector3 = hit.position if hit else player.eye() + dir * reach
+	point.y = 0.0 if not hit or hit.collider is Enemy else point.y
+	req_ability.rpc_id(1, id, player.eye(), dir, point)
+	return true
+
+
+# --- Interaction ----------------------------------------------------------------------
+
+func _update_focus(active: bool, delta: float) -> void:
+	prompt_text = ""
+	_focus = null
+	if not active:
+		hold = 0.0
+		return
+	var hit := player.aim_ray(Tuning.REACH, Tuning.L_RES | Tuning.L_BUILD | Tuning.L_ITEM | Tuning.L_PLAYER | Tuning.L_WORLD)
+	if hit and hit.collider.has_method("prompt"):
+		prompt_text = hit.collider.prompt(player)
+		if prompt_text != "":
+			_focus = hit.collider
+	if _focus is Player:
+		if Input.is_action_pressed("interact"):
+			hold += delta / Tuning.REVIVE_TIME
+			if hold >= 1.0:
+				hold = 0.0
+				(_focus as Player).req_revive.rpc_id(1)
+		else:
+			hold = 0.0
+		return
+	hold = 0.0
+	if _focus and Input.is_action_just_pressed("interact"):
+		_focus.interact(player)
+
+
+# --- Host ------------------------------------------------------------------------------
+
+func _allowed() -> bool:
+	if not multiplayer.is_server() or player.downed or Game.inst.phase == Game.Phase.OVER:
+		return false
+	var id := multiplayer.get_remote_sender_id()
+	return id == player.pid or id == 0
+
+
+func _power() -> float:
+	return Items.WEAPON_POWER[Items.rarity_of(player.inv.weapon)]
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_melee(dir: Vector3) -> void:
+	var fists := unarmed()
+	if not _allowed() or (player.cls != "warrior" and not fists):
+		return
+	var flat := (dir * Vector3(1, 0, 1)).normalized()
+	for e: Enemy in Game.inst.raid.within(player.global_position, 2.5):
+		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
+		if to.length() < 0.9 or flat.dot(to.normalized()) > 0.5:
+			e.take(8.0 if fists else 24.0 * _power(), player.pid, flat * 4.0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_shot(kind: String, from: Vector3, dir: Vector3, power: float) -> void:
+	if not _allowed() or unarmed() or from.distance_to(player.eye()) > 3.0:
+		return
+	dir = dir.normalized()
+	power = clampf(power, 0.0, 1.0)
+	match [player.cls, kind]:
+		["archer", "arrow"]:
+			Game.inst.shots.fire("arrow", from, dir, player.pid, lerpf(8.0, 36.0, power) * _power(), lerpf(0.45, 1.0, power))
+		["mage", "bolt"]:
+			Game.inst.shots.fire("bolt", from, dir, player.pid, 17.0 * _power())
+		["mage", "fireball"]:
+			Game.inst.shots.fire("fireball", from, dir, player.pid, 30.0 * _power())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_ability(id: String, from: Vector3, dir: Vector3, point: Vector3) -> void:
+	if not _allowed() or unarmed() or id not in player.abil or from.distance_to(player.eye()) > 3.0:
+		return
+	var g := Game.inst
+	var at := player.global_position
+	var pw := _power()
+	var flat := (dir * Vector3(1, 0, 1)).normalized()
+	var tint: Color = player.info().color.lightened(0.2)
+	match id:
+		"charge":
+			_charge_t = 0.5
+			_charge_hit.clear()
+		"whirl":
+			g.fx.play.rpc("ring", at, {"r": 3.6, "c": tint, "s": "dash"})
+			_area(at, 3.4, 36.0 * pw, 6.0)
+		"warcry":
+			player.guard_t = 6.0
+			g.fx.play.rpc("ring", at, {"r": 12.0, "c": tint, "s": "warcry"})
+			for e: Enemy in g.raid.within(at, 14.0):
+				e.taunt(player, 6.0)
+		"slam":
+			var c := at + flat * 1.5
+			g.fx.play.rpc("ring", c, {"r": 5.0, "c": tint, "s": "slam"})
+			for e: Enemy in g.raid.within(c, 5.0):
+				e.stun(2.0)
+			_area(c, 5.0, 25.0 * pw, 3.0)
+		"multishot":
+			for i in 5:
+				g.shots.fire("arrow", from, dir.rotated(Vector3.UP, (i - 2) * 0.07), player.pid, 22.0 * pw)
+		"firearrow":
+			g.shots.fire("firearrow", from, dir, player.pid, 34.0 * pw)
+		"snare":
+			g.raid.add_trap(point, player.pid, 25.0 * pw)
+		"nova":
+			g.fx.play.rpc("ring", at, {"r": 6.5, "c": Color("8fd0ff"), "s": "nova"})
+			for e: Enemy in g.raid.within(at, 6.5):
+				e.slow(0.45, 4.0)
+			_area(at, 6.5, 18.0 * pw, 2.0)
+		"chain":
+			_chain(from, dir, 36.0 * pw)
+		"healring":
+			g.raid.add_heal_zone(at, 5.0, 5.0, 5.0)
+		"meteor":
+			if point.distance_to(at) > 34.0:
+				return
+			g.fx.play.rpc("meteor", point, {"r": 5.0, "t": 1.1})
+			await get_tree().create_timer(1.1, false).timeout
+			if is_inside_tree():
+				_area(point, 5.0, 95.0 * pw, 8.0)
+
+
+func _area(c: Vector3, r: float, dmg: float, push: float) -> void:
+	for e: Enemy in Game.inst.raid.within(c, r):
+		e.take(dmg, player.pid, ((e.global_position - c) * Vector3(1, 0, 1)).normalized() * push)
+
+
+func _chain(from: Vector3, dir: Vector3, dmg: float) -> void:
+	var raid := Game.inst.raid
+	# First link: the monster closest to the crosshair.
+	var first: Enemy = null
+	var best := 0.9
+	for e: Enemy in raid.within(player.global_position, 25.0):
+		var dot := dir.dot((e.center() - from).normalized())
+		if dot > best:
+			best = dot
+			first = e
+	if first == null:
+		first = raid.nearest(player.global_position, 12.0)
+	if first == null:
+		return
+	var points := PackedVector3Array([from + dir * 0.6 + Vector3(0, -0.3, 0)])
+	var hit: Array = []
+	var e := first
+	while e and hit.size() < 5:
+		hit.append(e)
+		points.append(e.center())
+		e = raid.nearest(e.center(), 8.0, hit)
+	Game.inst.fx.play.rpc("beam", from, {"points": points, "c": Color("a9c8ff")})
+	for i in hit.size():
+		hit[i].take(dmg * pow(0.85, i), player.pid)
+
+
+func _physics_process(delta: float) -> void:
+	if _charge_t <= 0.0:
+		return
+	_charge_t -= delta
+	for e: Enemy in Game.inst.raid.within(player.global_position, 1.6):
+		if e not in _charge_hit:
+			_charge_hit.append(e)
+			e.stun(0.6)
+			e.take(30.0 * _power(), player.pid, (Basis(Vector3.UP, player.yaw) * Vector3.FORWARD) * 10.0)
