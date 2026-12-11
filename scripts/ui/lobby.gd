@@ -6,7 +6,7 @@ const KEYS: Array[String] = ["Q", "R", "F"]
 
 var _cls := "warrior"
 var _picks := {}  ## class -> chosen abilities (kept while browsing)
-var _ways := {}  ## class -> subclass shown
+var _ways := {}  ## class -> subclass whose nodes are shown (also before one is chosen)
 var _held := ""  ## Ability waiting to change places with the next one clicked.
 var _ready_flag := false
 var _grid: ClassGrid
@@ -14,6 +14,8 @@ var _party: VBoxContainer
 var _class_icon: IconRect
 var _class_name: Label
 var _class_note: Label
+var _stats: GridContainer
+var _path_hint: Label
 var _paths: HBoxContainer
 var _nodes: HBoxContainer
 var _points: Label
@@ -37,14 +39,12 @@ func _ready() -> void:
 	for side: String in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 56 if side in ["left", "right"] else 40)
 	add_child(m)
-	var page := UI.vbox(m, 24)
-	var cols := UI.hbox(page, 56)
-	cols.size_flags_vertical = SIZE_EXPAND_FILL
+	var cols := UI.hbox(m, 40)
 	_build_left(UI.vbox(cols, 16))
 	var main := UI.vbox(cols, 16)
 	main.size_flags_horizontal = SIZE_EXPAND_FILL
 	_build_main(main)
-	_build_bottom(UI.hbox(page, 16))
+	_build_side(UI.vbox(cols, 14))
 
 	for c in Classes.ORDER:
 		_picks[c] = Classes.default_abilities(c, Settings.perks(c))
@@ -61,9 +61,6 @@ func _build_left(v: VBoxContainer) -> void:
 	_grid = ClassGrid.make(3, Vector2(140, 140))
 	_grid.picked.connect(_select)
 	v.add_child(_grid)
-	v.add_child(_gap(8))
-	v.add_child(UI.label("Drużyna", 24, UI.BONE, true))
-	_party = UI.vbox(v, 8)
 
 
 func _build_main(v: VBoxContainer) -> void:
@@ -76,24 +73,30 @@ func _build_main(v: VBoxContainer) -> void:
 	names.add_child(_class_name)
 	_class_note = UI.label("", 18, UI.DIM)
 	names.add_child(_class_note)
+	_stats = GridContainer.new()
+	_stats.columns = 4
+	_stats.add_theme_constant_override("h_separation", 12)
+	_stats.add_theme_constant_override("v_separation", 6)
+	head.add_child(_stats)
 
 	v.add_child(_gap(4))
-	v.add_child(UI.label("Podklasa", 24, UI.BONE, true))
-	_paths = UI.hbox(v, 16)
-	var strip := UI.hbox(v, 16)
-	_nodes = UI.hbox(strip, 12)
-	_nodes.size_flags_horizontal = SIZE_EXPAND_FILL
-	var refund := UI.vbox(strip, 8)
-	refund.custom_minimum_size.x = 210
-	refund.alignment = BoxContainer.ALIGNMENT_CENTER
-	_points = UI.label("", 18)
-	_points.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	refund.add_child(_points)
+	var title := UI.hbox(v, 16)
+	title.add_child(UI.label("Podklasa", 24, UI.BONE, true))
+	_path_hint = UI.label("", 16, UI.DIM)
+	_path_hint.size_flags_horizontal = SIZE_EXPAND_FILL
+	_path_hint.size_flags_vertical = SIZE_SHRINK_CENTER
+	title.add_child(_path_hint)
+	_points = UI.label("", 16)
+	_points.size_flags_vertical = SIZE_SHRINK_CENTER
+	title.add_child(_points)
 	_reset = UI.button("Rozdaj od nowa", func() -> void:
 		Settings.reset_perks(_cls)
-		_perks_changed())
+		_perks_changed(), 200)
+	_reset.custom_minimum_size.y = 40
 	_hint(_reset, "Rozdaj od nowa", "Za darmo zwraca punkty tej klasy, żeby wydać je inaczej.")
-	refund.add_child(_reset)
+	title.add_child(_reset)
+	_paths = UI.hbox(v, 16)
+	_nodes = UI.hbox(v, 12)
 
 	v.add_child(_gap(4))
 	v.add_child(UI.label("Umiejętności", 24, UI.BONE, true))
@@ -109,27 +112,28 @@ func _build_main(v: VBoxContainer) -> void:
 	about.add_child(_info_text)
 
 
-func _build_bottom(h: HBoxContainer) -> void:
-	var back := UI.button("Wróć do menu", Net.leave_to_menu, 200)
-	back.size_flags_vertical = SIZE_SHRINK_CENTER
-	h.add_child(back)
+## Party on top (up to four players), the session settings and the start below.
+func _build_side(v: VBoxContainer) -> void:
+	v.custom_minimum_size.x = 340
+	v.add_child(UI.label("Drużyna", 28, UI.BONE, true))
+	_party = UI.vbox(v, 10)
 	var spacer := Control.new()
-	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(spacer)
-	h.add_child(UI.label("Długość doby", 17, UI.DIM))
+	spacer.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(spacer)
+	v.add_child(UI.label("Długość doby", 17, UI.DIM))
 	_tempo = OptionButton.new()
 	for t: Dictionary in Tuning.TEMPOS:
 		_tempo.add_item(t.name)
-	_tempo.custom_minimum_size = Vector2(320, 48)
-	_tempo.size_flags_vertical = SIZE_SHRINK_CENTER
+	_tempo.custom_minimum_size.y = 48
 	_tempo.item_selected.connect(func(i: int) -> void: Net.set_tempo(i))
-	h.add_child(_tempo)
-	_start = UI.button("", _on_start, 360)
+	v.add_child(_tempo)
+	_start = UI.button("", _on_start)
 	_start.custom_minimum_size.y = 72
 	_start.add_theme_font_size_override("font_size", 26)
 	for st: Array in [["normal", 0.55], ["hover", 0.4], ["pressed", 0.3]]:
 		_start.add_theme_stylebox_override(st[0], UI.box(UI.EMBER.darkened(st[1]), UI.EMBER, 2))
-	h.add_child(_start)
+	v.add_child(_start)
+	v.add_child(UI.button("Wróć do menu", Net.leave_to_menu))
 
 
 func _gap(y: float) -> Control:
@@ -198,6 +202,7 @@ func _show_class() -> void:
 	_class_icon.tint = Color(d.color).lightened(0.25)
 	_class_name.text = d.name
 	_class_note.text = "%s   ·   %s" % [Progress.mastery_text(Settings.mastery(_cls)), d.level]
+	_fill_stats(d)
 	_fill_paths()
 	_fill_nodes()
 	_fill_slots()
@@ -212,25 +217,64 @@ func _perks_changed() -> void:
 	_push()
 
 
+## Four meters for comparing classes; speed comes from the movement numbers, so a new class only needs its data.
+func _fill_stats(d: Dictionary) -> void:
+	_clear(_stats)
+	var bars: Dictionary = d.bars
+	var speed: float = d.speed
+	var rows := [
+		["heart", "Życie", bars["Życie"], "%d" % d.hp],
+		["sword", "Obrażenia", bars["Obrażenia"], _grade(bars["Obrażenia"], ["niskie", "średnie", "wysokie", "bardzo wysokie"])],
+		["target", "Zasięg", bars["Zasięg"], _grade(bars["Zasięg"], ["bliski", "średni", "daleki", "bardzo daleki"])],
+		["dash", "Szybkość", clampf((speed - 4.0) / 1.2, 0.1, 1.0), ("%.1f m/s" % speed).replace(".", ",")],
+	]
+	var color: Color = d.color
+	for r: Array in rows:
+		_stats.add_child(IconRect.make(r[0], 22, color.lightened(0.3)))
+		var name_l := UI.label(r[1], 16, UI.DIM)
+		name_l.custom_minimum_size.x = 92
+		_stats.add_child(name_l)
+		var meter := Meter.new()
+		meter.value = r[2]
+		meter.color = color
+		_stats.add_child(meter)
+		var val := UI.label(r[3], 16)
+		val.custom_minimum_size.x = 120
+		_stats.add_child(val)
+
+
+func _grade(x: float, words: Array) -> String:
+	return words[(0 if x < 0.35 else 1 if x < 0.65 else 2 if x < 0.9 else 3)]
+
+
 # --- Subclass ------------------------------------------------------------------------
 
 func _fill_paths() -> void:
 	_clear(_paths)
+	var chosen := Mastery.chosen(_cls, Settings.perks(_cls))
+	var level := Settings.mastery_level(_cls)
+	_path_hint.text = ""
+	if level < 2:
+		_path_hint.text = "Podklasę wybierzesz na maestrii 2"
+	elif chosen < 0:
+		_path_hint.text = "Kliknij podklasę, żeby nią pójść"
 	for i: int in Mastery.PATHS[_cls].size():
 		var p: Dictionary = Mastery.PATHS[_cls][i]
 		var color: Color = p.color
-		var on: bool = i == _ways[_cls]
+		var on := i == chosen
+		var look: bool = chosen < 0 and i == _ways[_cls]  # Only shown, not chosen.
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 16)
 		h.add_child(IconRect.make(p.icon, 60, color.lightened(0.25) if on else UI.DIM))
 		var t := UI.vbox(h, 0)
 		t.mouse_filter = MOUSE_FILTER_IGNORE
 		t.alignment = BoxContainer.ALIGNMENT_CENTER
-		t.add_child(UI.label(p.name, 26, UI.BONE if on else UI.DIM, true))
+		t.add_child(UI.label(p.name, 26, UI.BONE if on or look else UI.DIM, true))
 		t.add_child(UI.label(p.role, 17, color.lightened(0.3) if on else UI.DIM))
 		var b := _tile(_paths, "Path_" + p.id, 124, h, _pick_path.bind(i))
-		UI.paint(b, color.darkened(0.72) if on else UI.RAISED, color if on else UI.LINE, 2 if on else 1)
-		_hint(b, "%s   ·   %s" % [p.name, p.role], p.desc + "\nZmiana podklasy przed podejściem jest darmowa.")
+		UI.paint(b, color.darkened(0.72) if on else UI.RAISED, color if on else (UI.DIM if look else UI.LINE), 2 if on else 1)
+		var how := "Zmiana podklasy przed podejściem jest darmowa." if level >= 2 else "Pierwszy punkt maestrii dostaniesz na poziomie 2. Do tego czasu możesz tylko obejrzeć obie drogi."
+		_hint(b, "%s   ·   %s" % [p.name, p.role], p.desc + "\n" + how)
 
 
 func _pick_path(i: int) -> void:
@@ -269,6 +313,8 @@ func _fill_nodes() -> void:
 		elif not mine and left > 0:
 			var req := Mastery.requires(_cls, id).map(func(r: String) -> String: return Mastery.info(r).name)
 			state = "\nNajpierw wybierz: " + " albo ".join(req)
+		elif not mine:
+			state = "\nPunkt dostaniesz za następny poziom maestrii."
 		_hint(b, "%s   ·   %s" % [d.name, kind], _describe(id) + state)
 	var level := Settings.mastery_level(_cls)
 	if left > 0:
@@ -276,7 +322,6 @@ func _fill_nodes() -> void:
 	else:
 		_points.text = "Wszystkie punkty wydane" if level >= Progress.MASTERY.size() else "Punkt za maestrię %d" % (level + 1)
 	_points.add_theme_color_override("font_color", UI.EMBER if left > 0 else UI.DIM)
-	_points.add_theme_font_size_override("font_size", 16)
 	_reset.disabled = owned.is_empty()
 
 
@@ -380,3 +425,21 @@ func _refresh() -> void:
 		_start.disabled = not Net.everyone_ready()
 	else:
 		_start.text = "Nie jestem gotowy" if _ready_flag else "Jestem gotowy"
+
+
+## Ten segments in the class colour.
+class Meter:
+	extends Control
+	var value := 0.0
+	var color := UI.BONE
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(170, 12)
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := (size.x - 9.0 * 3.0) / 10.0
+		var lit := roundi(value * 10.0)
+		for i in 10:
+			draw_rect(Rect2(i * (w + 3.0), 0, w, size.y), color if i < lit else UI.LINE.darkened(0.3))

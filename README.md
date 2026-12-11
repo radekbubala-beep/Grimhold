@@ -15,7 +15,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   Między podejściami możesz za darmo zacząć od nowa.
 - **Ekran startu.** Czyta się go od góry do dołu: klasa, podklasa, umiejętności, start. Podklasę zmieniasz jednym kliknięciem
   i za darmo, a każda pamięta swój układ punktów. Umiejętności zamieniasz miejscami, klikając dwie po kolei. Opis pokazuje się
-  po najechaniu. Drzewko progresji i pełne maestrie są w menu głównym.
+  po najechaniu. Bez punktów maestrii żadna podklasa nie jest wybrana, obie można tylko obejrzeć. Cztery paski
+  (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie są w menu głównym.
 - **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
   więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
 

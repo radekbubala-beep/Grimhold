@@ -1117,6 +1117,21 @@ func _lobby_run() -> void:
 	ok(Net.me().perks == Mastery.path_nodes("mage", 1) and "blizzard" in Net.me().abil, "jedno klikniecie zmienia podklase")
 	await press(find_button("Niszczyciel"))
 	ok(Net.me().perks == ["chain", "combust", "meteor"], "podklasa pamieta swoj uklad")
+	var lvl := int(Settings.profile.mastery.mage)
+	Settings.profile.mastery.mage = 0
+	Settings.reset_perks("mage")
+	await press(find_button("Wojownik"))
+	await press(find_button("Mag"))
+	var shown := get_tree().current_scene._paths.get_child(0) as Button
+	ok(Net.me().perks.is_empty() and shown.get_theme_stylebox("normal").border_width_left == 1, "bez punktow zadna podklasa nie jest wybrana")
+	await press(find_button("Kriomanta"))
+	ok(Net.me().perks.is_empty() and at_node("Perk_blizzard") != null, "mozna tylko obejrzec druga droge")
+	Settings.profile.mastery.mage = lvl
+	Settings.switch_path("mage", 0)
+	await press(find_button("Wojownik"))
+	await press(find_button("Mag"))
+	ok(Net.me().perks == Mastery.path_nodes("mage", 0).slice(0, Mastery.points(Settings.mastery_level("mage"))), "z punktami podklasa wraca, wezly po kolei")
+	ok(get_tree().current_scene._stats.get_child_count() == 16, "cztery paski statystyk klasy")
 	ok(find_button("Maestrie") == null and find_button("Drzewko progresji") == null, "bez zbednych przyciskow")
 	# A sniper knows one ability too many.
 	await press(find_button("Łucznik"))
