@@ -36,7 +36,7 @@ var _count := 1
 var _dummy := false
 var _night: SpinBox
 var _event: OptionButton
-var _abil_flow: HFlowContainer
+var _abil_box: VBoxContainer
 var _mastery_btns: Array[Button] = []
 var _perk_box: VBoxContainer
 var _ash: Label
@@ -528,7 +528,7 @@ func _tab_player() -> void:
 	_choice(v, Classes.ORDER, Classes.ORDER.map(func(c: String) -> String: return Classes.DB[c].name), _me().cls,
 		func(c: String) -> void: set_class(c))
 	_head(v, "Umiejętności Q / R / F (kliknij, aby przesunąć na Q)")
-	_abil_flow = _flow(v)
+	_abil_box = UI.vbox(v, 6)
 	_fill_abilities()
 	_head(v, "Życie i położenie")
 	var f := _flow(v)
@@ -547,13 +547,27 @@ func _known(cls: String) -> Array:
 
 
 func _fill_abilities() -> void:
-	for c in _abil_flow.get_children():
+	for c in _abil_box.get_children():
+		_abil_box.remove_child(c)
 		c.queue_free()
 	var p := _me()
-	for id: String in Classes.unlocked(p.cls, _known(p.cls)):
+	var known := Classes.unlocked(p.cls, _known(p.cls))
+	# In the order of the mastery tree: the starting one, then each subclass from its first node to its last.
+	_abil_row("Na start", Classes.DB[p.cls].pool.slice(0, 1))
+	for i in 2:
+		_abil_row(Mastery.PATHS[p.cls][i].name, Mastery.path_nodes(p.cls, i).filter(func(id: String) -> bool: return id in known))
+
+
+func _abil_row(title: String, ids: Array) -> void:
+	if ids.is_empty():
+		return
+	var p := _me()
+	_abil_box.add_child(UI.label(title, 15, UI.DIM))
+	var f := _flow(_abil_box)
+	for id: String in ids:
 		var slot := p.abil.find(id)
 		var key: String = "[%s]  " % ["Q", "R", "F"][slot] if slot >= 0 else ""
-		_btn(_abil_flow, key + Classes.ABIL[id].name, func() -> void:
+		_btn(f, key + Classes.ABIL[id].name, func() -> void:
 			var rest := p.abil.filter(func(a: String) -> bool: return a != id)
 			set_class(p.cls, [id] + rest))
 

@@ -139,6 +139,11 @@ func _sandbox() -> void:
 		p.stamina = 100.0
 		await frames(6)
 		ok(p.abil[0] == Classes.DB[cls].pool[3] and p.act.use_ability(0), "  inna umiejetnosc na Q")
+	t.set_class("archer")
+	var order := t._abil_box.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text.get_slice("]  ", 1) if "]" in b.text else b.text)
+	ok(order == ["Wielostrzał", "Strzał przebijający", "Odskok", "Znamię", "Sidła", "Ognista strzała"], "umiejetnosci od startowej do najlepszej: %s" % [order])
+	t.set_class("warrior")
+	await frames(6)
 	await hotkey(KEY_F1)
 	ok(t.open, "F1 dziala po zmianie klasy")
 	await hotkey(KEY_ESCAPE)

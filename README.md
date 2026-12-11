@@ -47,7 +47,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 "Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
-live balance values, debug views, class mastery (level, subclass, any mix of single nodes) and
+live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes) and
 progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
