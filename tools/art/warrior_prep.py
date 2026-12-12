@@ -494,6 +494,115 @@ for _ in range(12):
 		trial.free()
 	if not closed:
 		break
+
+
+def lining(bm, seed_xz=(0.0, 0.45), z_top=0.62, y_min=0.04, half_width=0.25):
+	"""The lining hanging behind the back tabard, seen through the arched tear at its bottom: it hangs down to the
+	ground between the legs as a flat, smeared panel when the warrior crouches. Found from the face a ray from behind
+	hits in the middle of the tear, grown over the faces behind the legs and under the top of the tear."""
+	bvh = BVHTree.FromBMesh(bm)
+	bm.faces.ensure_lookup_table()
+	hit = bvh.ray_cast(Vector((seed_xz[0], 1, seed_xz[1])), Vector((0, -1, 0)))
+	if hit[0] is None:
+		return set()
+
+	def inside(f):
+		c = f.calc_center_median()
+		return c.y > y_min and c.z < z_top and abs(c.x) < half_width
+
+	region = {bm.faces[hit[2]]}
+	front = list(region)
+	while front:
+		front = [g for f in front for e in f.edges for g in e.link_faces if g not in region and inside(g)]
+		region.update(front)
+	return region
+
+
+def depth_holes(bm, z0=0.3, z1=0.9, step=0.005, ring=4, jump=0.03):
+	"""Small holes straight through the cloth (eyelets, round tears): seen from the front or the back, a spot that
+	reaches much deeper than everything in a ring around it (the ray went through the hole to the legs behind).
+	Returns (x, z, y of the cloth, radius) for each."""
+	bvh = BVHTree.FromBMesh(bm)
+	xs = np.arange(-0.4, 0.4, step)
+	zs = np.arange(z0, z1, step)
+	out = []
+	for side in (1, -1):
+		d = Vector((0, -side, 0))
+		depth = np.full((len(zs), len(xs)), np.nan)
+		ys = np.full((len(zs), len(xs)), np.nan)
+		for i, z in enumerate(zs):
+			for j, x in enumerate(xs):
+				h = bvh.ray_cast(Vector((x, side, z)), d)
+				if h[0] is not None:
+					depth[i, j] = h[3]
+					ys[i, j] = h[0].y
+		hole = np.zeros(depth.shape, bool)
+		for i in range(ring, len(zs) - ring):
+			for j in range(ring, len(xs) - ring):
+				around = np.concatenate([depth[i - ring, j - ring:j + ring + 1], depth[i + ring, j - ring:j + ring + 1],
+					depth[i - ring:i + ring + 1, j - ring], depth[i - ring:i + ring + 1, j + ring]])
+				if not np.isnan(depth[i, j]) and not np.isnan(around).any() and depth[i, j] - around.max() > jump:
+					hole[i, j] = True
+		seen = np.zeros(hole.shape, bool)
+		for i, j in zip(*np.nonzero(hole)):
+			if seen[i, j]:
+				continue
+			stack, cells = [(i, j)], []
+			seen[i, j] = True
+			while stack:
+				a, b = stack.pop()
+				cells.append((a, b))
+				for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+					q = (a + da, b + db)
+					if 0 <= q[0] < len(zs) and 0 <= q[1] < len(xs) and hole[q] and not seen[q]:
+						seen[q] = True
+						stack.append(q)
+			ci = np.array(cells)
+			x, z = float(xs[ci[:, 1]].mean()), float(zs[ci[:, 0]].mean())
+			a, b = int(round(ci[:, 0].mean())), int(round(ci[:, 1].mean()))
+			cloth = float(np.nanmedian(np.concatenate([ys[a - ring, b - ring:b + ring + 1], ys[a + ring, b - ring:b + ring + 1]])))
+			radius = step * (max(np.ptp(ci[:, 0]), np.ptp(ci[:, 1])) / 2 + 1)
+			if not any(abs(x - o[0]) < 0.02 and abs(z - o[1]) < 0.02 for o in out):
+				out.append((x, z, cloth, radius))
+	return out
+
+
+def trial_cut(bm, pick):
+	"""Deletes the faces pick(bm) chooses in a copy and closes the cut with a smooth patch; returns the copy if it closes
+	again, else None."""
+	trial = bm.copy()
+	faces = pick(trial)
+	if not faces:
+		trial.free()
+		return None
+	bmesh.ops.delete(trial, geom=list(faces), context="FACES")
+	bmesh.ops.delete(trial, geom=[v for v in trial.verts if not v.link_faces], context="VERTS")
+	trim_spikes(trial)
+	close_smooth(trial, TEX)
+	if any(e.is_boundary for e in trial.edges):
+		trial.free()
+		return None
+	return trial
+
+
+new_bm = trial_cut(bm, lining)
+if new_bm:
+	bm.free()
+	bm = new_bm
+print("BODY lining in the back tear removed:", new_bm is not None)
+for x, z, cloth, radius in depth_holes(bm):
+	for r in (radius + 0.01, radius + 0.02, radius + 0.035):
+		def plug(b, x=x, z=z, cloth=cloth, r=r):
+			return {f for f in b.faces if any((v.co.x - x) ** 2 + (v.co.z - z) ** 2 < r * r and abs(v.co.y - cloth) < 0.04 for v in f.verts)}
+		new_bm = trial_cut(bm, plug)
+		if new_bm:
+			hit = BVHTree.FromBMesh(new_bm).ray_cast(Vector((x, 1 if cloth > 0 else -1, z)), Vector((0, -1 if cloth > 0 else 1, 0)))
+			if hit[0] is not None and abs(hit[0].y - cloth) < 0.04:
+				bm.free()
+				bm = new_bm
+				print("BODY hole through the cloth closed at x %.3f z %.3f (r %.3f)" % (x, z, r))
+				break
+			new_bm.free()
 bm.to_mesh(body.data)
 bm.free()
 

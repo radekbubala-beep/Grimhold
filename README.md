@@ -42,10 +42,12 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   - **Symetryczna zbroja wojownika (12.12.2026)**: Tripo kształtuje każdą stronę osobno, więc model miał płytę na jednej
     łydce, różne buty i różne połówki napierśnika. Teraz prawa połowa ciała jest lustrzanym odbiciem lewej: nagolenniki,
     buty, naramienniki, taszki i pierś są takie same po obu stronach. Tekstura też jest odbita, więc na środku piersi
-    widać lustrzany wzór. Dwa ciemne kółka z tyłu tabardu to oczka (element projektu), a nie dziury.
+    widać lustrzany wzór.
     Poły tabardu, które trzymały obie nogi naraz, rozciągały się między nogami jak pajęczyna. Teraz wiszą z bioder.
     Na pasku i nad płytą uda zostawały płaskie łaty w kształcie gwiazdy, z kolcami, po pasku, pod którym przechodził
     miecz. Teraz pasek jest skórzany na całej długości, a łata jest gładka.
+    Przy szerokim rozkroku w wycięciu tylnej poły wisiała podszewka: płaska, rozmazana płachta od krocza do ziemi.
+    Podszewka jest wycięta, tylna poła jest cała, a dziury na wylot (oczka z tyłu tabardu i dwie mniejsze) są zamknięte.
   - **Jak powstaje model** (do powtórzenia dla następnych klas):
     1. Tripo: model z opisu, potem `segment_model`. Broń do ręki robimy osobnym modelem Tripo (`art/warrior_src/sword_src.glb`):
        miecz wycięty z segmentów był rozsypanym zbiorem trójkątów.
@@ -60,6 +62,11 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
          dotykały miecza (z jelca zostawał krzyżyk na pasku), i obcinamy kolce z brzegu. Łata dostaje punkty w środku,
          wygładzone między brzegami, więc idzie łukiem za paskiem. Każdy jej trójkąt bierze teksturę z najbliższej ściany
          obok i przedłuża jej mapowanie, więc przy pasku widać skórę, a przy płycie stal (`close_smooth`);
+       - podszewka w wycięciu tylnej poły: szukana od ściany, w którą trafia promień z tyłu w środku wycięcia, i rozrastana
+         po ścianach za nogami, poniżej góry wycięcia (`lining`). Usuwana, a dziura zamykana gładką łatą;
+       - dziury na wylot w materiale (`depth_holes`): punkt, w którym promień z przodu albo z tyłu sięga o 3 cm głębiej niż
+         wszystko w pierścieniu wokół, bo przeleciał przez dziurę do nóg. Wycinamy wąski walec wokół i łatamy obie strony.
+         Oba kroki są próbne: zostają tylko wtedy, gdy siatka zamyka się z powrotem, a promień trafia w materiał;
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
          promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
