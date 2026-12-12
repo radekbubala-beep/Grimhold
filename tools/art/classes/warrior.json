@@ -1,0 +1,23 @@
+{
+	"name": "warrior",
+	"work": "art/warrior_src",
+	"segments": "seg.glb",
+	"height": 1.8,
+	"props": {"shield": "2"},
+	"weapons": {"sword": {"src": "sword_src.glb", "kind": "blade", "length": 0.95}},
+	"cut": [
+		{"what": "sword at the right hip", "tip": [-0.395, 0.399, 0.348], "top": [-0.196, -0.191, 1.051],
+			"blade_radius": 0.035, "hilt_radius": 0.077, "guard": [-0.27, -0.08], "guard_radius": 0.13}
+	],
+	"mirror": "-X",
+	"lining": {"seed_xz": [0.0, 0.45], "z_top": 0.62},
+	"budget": {"body": 20000, "shield": 2500, "sword": 1500},
+	"model": "models/warrior/warrior.glb",
+	"clips": ["idle", "walk", "run", "attack", "block", "down", "show"],
+	"loops": ["idle", "walk", "run", "block"],
+	"clip_source": {"walk": "walk_plain"},
+	"hold": [
+		{"prop": "sword", "kind": "blade", "side": "R", "tilt": 40, "roll": 8},
+		{"prop": "shield", "kind": "arm_shield", "side": "L"}
+	]
+}

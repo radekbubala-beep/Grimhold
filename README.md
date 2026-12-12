@@ -48,11 +48,24 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     miecz. Teraz pasek jest skórzany na całej długości, a łata jest gładka.
     Przy szerokim rozkroku w wycięciu tylnej poły wisiała podszewka: płaska, rozmazana płachta od krocza do ziemi.
     Podszewka jest wycięta, tylna poła jest cała, a dziury na wylot (oczka z tyłu tabardu i dwie mniejsze) są zamknięte.
-  - **Jak powstaje model** (do powtórzenia dla następnych klas):
+  - **Jak powstaje model** (wspólne skrypty dla wszystkich klas):
+    Każda klasa ma plik ustawień `tools/art/classes/<klasa>.json` (wzór: `warrior.json`). Są w nim:
+    - folder roboczy i plik segmentów z Tripo;
+    - wysokość postaci i wysokość pasa (dziury powyżej pasa są zamierzone, jak szczeliny przyłbicy);
+    - które segmenty są osobnymi rzeczami (tarcza);
+    - broń robiona osobnym modelem i jej długość;
+    - co wyciąć z ciała (miecz u pasa: oś i promienie);
+    - którą połowę odbić;
+    - jaką podszewkę usunąć;
+    - budżety trójkątów;
+    - klipy animacji;
+    - co postać trzyma w rękach i jak (`blade`: ostrze w pięści, z kątami chwytu; `arm_shield`: tarcza na przedramieniu).
+    Nowa klasa to nowy plik ustawień. Kod piszemy tylko wtedy, gdy klasa trzyma coś nowego (łuk, kostur), jako nowy
+    rodzaj chwytu w `model_assemble.py`.
     1. Tripo: model z opisu, potem `segment_model`. Broń do ręki robimy osobnym modelem Tripo (`art/warrior_src/sword_src.glb`):
        miecz wycięty z segmentów był rozsypanym zbiorem trójkątów.
-    2. `tools/art/warrior_prep.py -- <segmenty.glb> <miecz.glb> <folder>` (Blender):
-       - skala 1,8 m i zespawanie części w jedną zamkniętą siatkę (części Tripo stykają się co do setnej milimetra, a osobna
+    2. `tools/art/model_prep.py -- tools/art/classes/<klasa>.json` (Blender), zapisuje `<folder>/prep/`:
+       - skala do wysokości klasy i zespawanie części w jedną zamkniętą siatkę (części Tripo stykają się co do setnej milimetra, a osobna
          decymacja otwierała szwy, stąd dziury z tyłu);
        - wycięcie miecza wiszącego u pasa wzdłuż jego osi, razem z jelcem, ale tylko po zewnętrznej stronie, żeby nie ruszyć zbroi;
        - odbicie lewej połowy na prawą (`bmesh.ops.symmetrize`). Płaszczyznę symetrii dopasowujemy do górnej części ciała
@@ -66,7 +79,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
          po ścianach za nogami, poniżej góry wycięcia (`lining`). Usuwana, a dziura zamykana gładką łatą;
        - dziury na wylot w materiale (`depth_holes`): punkt, w którym promień z przodu albo z tyłu sięga o 3 cm głębiej niż
          wszystko w pierścieniu wokół, bo przeleciał przez dziurę do nóg. Wycinamy wąski walec wokół i łatamy obie strony.
-         Oba kroki są próbne: zostają tylko wtedy, gdy siatka zamyka się z powrotem, a promień trafia w materiał;
+         Oba kroki są próbne: zostają tylko wtedy, gdy siatka zamyka się z powrotem, a promień trafia w materiał.
+         Szukanie dziur powtarzamy po decymacji, bo ta potrafi otworzyć nową. Szczeliny między zachodzącymi na siebie
+         paskami materiału (po bokach ud wojownika) nie są dziurami: promienie wokół trafiają tam na bardzo różnej
+         głębokości, a łatanie tylko by je poszerzyło, więc kontrola końcowa je odrzuca;
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
          promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
@@ -75,12 +91,12 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
          a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi.
     3. Tripo: import ciała, `rig_model` (biped) i `retarget_model` z animacjami. Rig robimy raz; po poprawkach ciała nie
        trzeba go powtarzać.
-    4. `tools/art/warrior_assemble.py -- art/warrior_src <wyjście.glb>` (Blender): wagi kości przeniesione z ciała z rigu
+    4. `tools/art/model_assemble.py -- tools/art/classes/<klasa>.json` (Blender), zapisuje model z pola `model`: wagi kości przeniesione z ciała z rigu
        Tripo na nowe ciało (najbliższy punkt, do 4 kości na wierzchołek), klipy w miejscu, broń przypięta do kości, eksport GLB.
        Wagi bierze tylko oryginalna połowa ciała. Odbita połowa dostaje lustrzane wagi (kości L_ i R_ zamienione), więc obie
        strony zginają się tak samo. Część wagi, którą obie nogi ciągną jednakowo (poły między nogami), przechodzi na miednicę.
        Chwyt miecza: oś ostrza biegnie przez pięść (od małego palca do wskazującego), pochylona o 40° ku kłykciom i o 8° ku
-       grzbietowi dłoni (`GRIP_TILT`, `GRIP_ROLL`). Te kąty wybraliśmy, mierząc kolizje ostrza z ciałem we wszystkich
+       grzbietowi dłoni (`tilt` i `roll` w pliku klasy). Te kąty wybraliśmy, mierząc kolizje ostrza z ciałem we wszystkich
        klatkach wszystkich animacji: 11 próbek na ok. 1600, a przy chwycie prostym w poprzek dłoni 129.
 
     Źródła (rig, klipy, części) leżą w `art/warrior_src`.

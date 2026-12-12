@@ -1,23 +1,25 @@
-"""Step 2 of the warrior model: the rigged body from Tripo, its animations and the props in its hands, as one GLB for Godot.
+"""Step 2 of a class model: the rigged body from Tripo, its animations and the props in its hands, as one GLB for Godot.
 
-blender -b --factory-startup -P tools/art/warrior_assemble.py -- <work_dir> <out.glb> [preview_dir]
-work_dir holds rigged.glb (Tripo rig), clips/<name>.glb (Tripo retargets, skeleton only) and prep/body.glb, prep/sword.glb,
-prep/shield.glb (from warrior_prep.py). The skin weights of Tripo's rigged body move over to the clean prep body, so a
-fixed body needs no new rig. The model is scaled to 1.8 m, faces -Y in Blender (+Z in Godot) and stands on z = 0.
-Animations keep the clip file names: idle, walk, run, attack, block, down, show.
+blender -b --factory-startup -P tools/art/model_assemble.py -- tools/art/classes/<class>.json [preview_dir]
+The work folder (from the class file) holds rigged.glb (Tripo rig), clips/<name>.glb (Tripo retargets, skeleton only)
+and prep/body.glb plus one GLB per prop (from model_prep.py). The skin weights of Tripo's rigged body move over to the
+clean prep body, so a fixed body needs no new rig. The model is scaled to the class height, faces -Y in Blender (+Z in
+Godot) and stands on z = 0. Animations keep the clip names of the class file; the props go where its "hold" list says.
 With preview_dir it also renders a few frames of every animation there, to check the grip.
 """
-import bpy, bmesh, sys, os, math
+import bpy, bmesh, sys, os, math, json
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
 
 a = sys.argv[sys.argv.index("--") + 1:]
-WORK, OUT = a[0], a[1]
-PREVIEW = a[2] if len(a) > 2 else ""
-LOOPS = ("idle", "walk", "run", "block")  # Cycles: stay in place, so the game moves the body.
-CLIPS = ("idle", "walk", "run", "attack", "block", "down", "show")
-SOURCE = {"walk": "walk_plain"}  # The generated "walk with sword and shield" drifts upwards; Tripo's preset walk does not.
+CFG = json.load(open(a[0], encoding="utf-8"))
+WORK, OUT = CFG["work"], CFG["model"]
+PREVIEW = a[1] if len(a) > 1 else ""
+HEIGHT = CFG.get("height", 1.8)
+CLIPS = CFG.get("clips", ["idle", "walk", "run", "attack", "block", "down", "show"])
+LOOPS = CFG.get("loops", ["idle", "walk", "run", "block"])  # Cycles: stay in place, so the game moves the body.
+SOURCE = CFG.get("clip_source", {})  # Clip name -> file in clips/ when they differ.
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -30,7 +32,7 @@ def imported(path):
 
 # --- Body ----------------------------------------------------------------------------
 # Tripo's rig gives the skeleton and the skin weights. The mesh it was rigged on is replaced with the closed body from
-# warrior_prep.py (prep/body.glb), which takes the weights of the nearest point of Tripo's mesh, so it needs no new rig.
+# model_prep.py (prep/body.glb), which takes the weights of the nearest point of Tripo's mesh, so it needs no new rig.
 objs = imported(os.path.join(WORK, "rigged.glb"))
 arm = next(o for o in objs if o.type == "ARMATURE")
 for o in objs:
@@ -40,7 +42,7 @@ rigged = [o for o in arm.children if o.type == "MESH"]
 root = arm.parent
 bpy.context.view_layer.update()
 zs = [(o.matrix_world @ v.co).z for o in rigged for v in o.data.vertices]
-k = 1.8 / (max(zs) - min(zs))
+k = HEIGHT / (max(zs) - min(zs))
 root.scale = (k, k, k)
 root.location.z -= min(zs) * k
 bpy.context.view_layer.update()
@@ -78,18 +80,26 @@ bm.to_mesh(src.data)
 bm.free()
 
 body = next(o for o in imported(os.path.join(WORK, "prep", "body.glb")) if o.type == "MESH")
-body.name = "warrior"
+body.name = CFG["name"]
 body.matrix_world = Matrix.Identity(4)
 # Line the body up with Tripo's mesh: the median offset to its nearest points (Tripo may move the model a little).
 tree = KDTree(len(src.data.vertices))
 for i, v in enumerate(src.data.vertices):
 	tree.insert(v.co, i)
 tree.balance()
-# The prep body is mirrored (warrior_prep.py): its -X half is Tripo's own geometry, the +X half a copy. Only the kept
-# half lines up with Tripo's mesh and takes weights from it.
+# The prep body may be mirrored (model_prep.py): then one half is Tripo's own geometry and the other a copy. Only the
+# kept half lines up with Tripo's mesh and takes weights from it.
+MIRROR = CFG.get("mirror")
 xs = [v.co.x for v in body.data.vertices]
 mid_x = (min(xs) + max(xs)) / 2
-kept = [v for v in body.data.vertices if v.co.x <= mid_x]
+SIDE = -1 if MIRROR == "-X" else 1  # Sign of x on the kept side.
+
+
+def is_kept(x):
+	return not MIRROR or (x - mid_x) * SIDE >= 0
+
+
+kept = [v for v in body.data.vertices if is_kept(v.co.x)]
 for _ in range(3):
 	offs = np.array([tree.find(body.matrix_world @ v.co)[0] - body.matrix_world @ v.co for v in kept[::7]])
 	body.matrix_world.translation += Vector(np.median(offs, axis=0))
@@ -124,13 +134,13 @@ index = {g.name: g.index for g in body.vertex_groups}
 # Plain copies first: editing vertex groups invalidates references to the mesh's vertices.
 pos = [v.co.copy() for v in body.data.vertices]
 weights = [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in body.data.vertices]
-kept = [i for i, p in enumerate(pos) if p.x <= mid_x]
+kept = [i for i, p in enumerate(pos) if is_kept(p.x)]
 twins = KDTree(len(kept))
 for n, i in enumerate(kept):
 	twins.insert(pos[i], n)
 twins.balance()
 for i, p in enumerate(pos):
-	if p.x > mid_x + 1e-5:
+	if MIRROR and (p.x - mid_x) * SIDE < -1e-5:
 		_, n, _ = twins.find(Vector((2 * mid_x - p.x, p.y, p.z)))
 		weights[i] = {swap_side(k): w for k, w in weights[kept[n]].items()}
 # Cloth held by both legs at once (the tails of the tabard between them) stretches into a web when the legs part: the
@@ -147,7 +157,7 @@ for ws in weights:
 				ws[bone] *= 1 - shared / (left if bone.startswith("L_") else right)
 		ws["Pelvis"] = ws.get("Pelvis", 0) + 2 * shared
 		moved += 1
-copied = [i for i, p in enumerate(pos) if p.x > mid_x + 1e-5]
+copied = [i for i, p in enumerate(pos) if MIRROR and (p.x - mid_x) * SIDE < -1e-5]
 all_ids = list(range(len(pos)))
 for g in body.vertex_groups:
 	g.remove(all_ids)
@@ -257,66 +267,77 @@ def frame(x, y, z, origin):
 	return m
 
 
-sword = next(o for o in imported(os.path.join(WORK, "prep", "sword.glb")) if o.type == "MESH")
-shield = next(o for o in imported(os.path.join(WORK, "prep", "shield.glb")) if o.type == "MESH")
-sword.name, shield.name = "sword", "shield"
+def hold_blade(obj, side, tilt, roll):
+	"""A bladed weapon from model_prep.py (along +X, pommel at x = 0, crossguard along Y) in the fist: the hand closes
+	just under the guard. In a fist the grip runs from the little finger to the index finger, slanting across the palm,
+	so the blade leaves on the index side, tilted towards the knuckles (tilt) and the back of the hand (roll); its edges
+	point where the knuckles point. For the warrior's sword 40/8 degrees were picked by measuring, over every frame of
+	every animation, how much of the blade comes within 3 cm of the body: 11 samples out of ~1600, a grip straight
+	across the fist 129."""
+	pts = np.array([v.co for v in obj.data.vertices])
+	xs = pts[:, 0]
+	bins = np.linspace(0, xs.max(), 61)
+	reach = [np.abs(pts[(xs >= bins[i]) & (xs <= bins[i + 1]), 1]).max(initial=0) for i in range(60)]
+	guard = float(bins[int(np.argmax(reach))])
+	grip = Vector((guard * 0.55, 0, 0))
+	print("BLADE", obj.name, "guard at", round(guard, 3), "grip at", round(grip.x, 3))
+	hand = bone_world(side + "_Hand")[0]
+	mid = bone_world(side + "_Mid1")[0]
+	across = (bone_world(side + "_Index1")[0] - bone_world(side + "_Pinky1")[0]).normalized()  # Little finger -> index.
+	knuckle = mid - hand
+	knuckle = (knuckle - across * knuckle.dot(across)).normalized()
+	palm_n = across.cross(knuckle)  # Out of the palm.
+	if palm_n.dot(bone_world(side + "_Thumb1")[0] - hand) < 0:
+		palm_n = -palm_n
+	t, r = math.radians(tilt), math.radians(roll)
+	blade_dir = (across * math.cos(t) + knuckle * math.sin(t)).normalized()
+	blade_dir = (blade_dir * math.cos(r) - palm_n * math.sin(r)).normalized()
+	edge = (knuckle - blade_dir * knuckle.dot(blade_dir)).normalized()
+	palm = hand.lerp(mid, 0.55) + palm_n * 0.015
+	src = frame(Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), grip)
+	dst = frame(blade_dir, edge, blade_dir.cross(edge), palm)
+	attach(obj, side + "_Hand", dst @ src.inverted() @ obj.matrix_world)
 
-# Sword (from warrior_prep.py): lying along +X, pommel at x = 0, the crossguard along Y. The hand closes just under the
-# guard. In a fist the grip runs from the little finger to the index finger, slanting across the palm, so the blade leaves
-# on the index side, tilted towards the knuckles; its edges point where the knuckles point.
-# GRIP_TILT (towards the knuckles) and GRIP_ROLL (towards the back of the hand) were picked by measuring, over every frame
-# of every animation, how much of the blade comes within 3 cm of the body: 40/8 degrees gave 11 samples out of ~1600,
-# a grip straight across the fist 129.
-GRIP_TILT, GRIP_ROLL = 40, 8
-pts = np.array([v.co for v in sword.data.vertices])
-xs = pts[:, 0]
-bins = np.linspace(0, xs.max(), 61)
-reach = [np.abs(pts[(xs >= bins[i]) & (xs <= bins[i + 1]), 1]).max(initial=0) for i in range(60)]
-guard = float(bins[int(np.argmax(reach))])
-grip = Vector((guard * 0.55, 0, 0))
-print("SWORD guard at", round(guard, 3), "grip at", round(grip.x, 3))
-hand = bone_world("R_Hand")[0]
-mid = bone_world("R_Mid1")[0]
-across = (bone_world("R_Index1")[0] - bone_world("R_Pinky1")[0]).normalized()  # Little finger -> index finger.
-knuckle = mid - hand
-knuckle = (knuckle - across * knuckle.dot(across)).normalized()
-palm_n = across.cross(knuckle)  # Out of the palm.
-if palm_n.dot(bone_world("R_Thumb1")[0] - hand) < 0:
-	palm_n = -palm_n
-t, r = math.radians(GRIP_TILT), math.radians(GRIP_ROLL)
-blade_dir = (across * math.cos(t) + knuckle * math.sin(t)).normalized()
-blade_dir = (blade_dir * math.cos(r) - palm_n * math.sin(r)).normalized()
-edge = (knuckle - blade_dir * knuckle.dot(blade_dir)).normalized()
-palm = hand.lerp(mid, 0.55) + palm_n * 0.015
-src = frame(Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), grip)
-dst = frame(blade_dir, edge, blade_dir.cross(edge), palm)
-attach(sword, "R_Hand", dst @ src.inverted() @ sword.matrix_world)
 
-# Shield: strapped to the outer side of the left forearm, the boss facing out.
-c, (s1, s2, normal), pts = axes(shield)
-depth = (pts - np.array(c)) @ np.array(normal)
-if abs(depth.max()) < abs(depth.min()):
-	normal = -normal  # Point to the boss side.
-fore, _ = bone_world("L_Forearm")
-wrist = bone_world("L_Hand")[0]
-along_arm = (wrist - fore).normalized()
-lmid = bone_world("L_Mid1")[0]
-lthumb = bone_world("L_Thumb1")[0]
-palm_n = (lmid - wrist).cross(lthumb - wrist).normalized()  # Out of the back of the hand.
-if palm_n.z < 0:
-	palm_n = -palm_n
-out = (palm_n - along_arm * palm_n.dot(along_arm)).normalized()
-centre = fore.lerp(wrist, 0.45)
-src = frame(s1, normal.cross(s1), normal, c)
-dst = frame(along_arm, out.cross(along_arm), out, centre + out * 0.05)
-attach(shield, "L_Forearm", dst @ src.inverted() @ shield.matrix_world)
+def hold_arm_shield(obj, side):
+	"""A shield strapped to the outer side of the forearm, the boss facing out."""
+	c, (s1, s2, normal), pts = axes(obj)
+	depth = (pts - np.array(c)) @ np.array(normal)
+	if abs(depth.max()) < abs(depth.min()):
+		normal = -normal  # Point to the boss side.
+	fore, _ = bone_world(side + "_Forearm")
+	wrist = bone_world(side + "_Hand")[0]
+	along_arm = (wrist - fore).normalized()
+	lmid = bone_world(side + "_Mid1")[0]
+	lthumb = bone_world(side + "_Thumb1")[0]
+	palm_n = (lmid - wrist).cross(lthumb - wrist).normalized()  # Out of the back of the hand.
+	if palm_n.z < 0:
+		palm_n = -palm_n
+	out = (palm_n - along_arm * palm_n.dot(along_arm)).normalized()
+	centre = fore.lerp(wrist, 0.45)
+	src = frame(s1, normal.cross(s1), normal, c)
+	dst = frame(along_arm, out.cross(along_arm), out, centre + out * 0.05)
+	attach(obj, side + "_Forearm", dst @ src.inverted() @ obj.matrix_world)
+
+
+props = []
+for h in CFG.get("hold", []):
+	obj = next(o for o in imported(os.path.join(WORK, "prep", h["prop"] + ".glb")) if o.type == "MESH")
+	obj.name = h["prop"]
+	if h["kind"] == "blade":
+		hold_blade(obj, h.get("side", "R"), h.get("tilt", 40), h.get("roll", 8))
+	elif h["kind"] == "arm_shield":
+		hold_arm_shield(obj, h.get("side", "L"))
+	else:
+		raise SystemExit("unknown hold kind " + h["kind"])
+	props.append(obj)
 
 arm.data.pose_position = "POSE"
 bpy.context.view_layer.update()
 
 # --- Export --------------------------------------------------------------------------
 bpy.ops.object.select_all(action="DESELECT")
-for o in [root, arm, sword, shield] + meshes:
+for o in [root, arm] + props + meshes:
 	o.select_set(True)
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_animations=True,

@@ -170,6 +170,8 @@ func _sandbox() -> void:
 	var grip: Dictionary = t.sword_grip(m)
 	ok(not grip.is_empty() and grip.length > 0.85 and grip.length < 1.05, "miecz wojownika jest caly (%.2f m)" % grip.get("length", 0.0))
 	ok(not grip.is_empty() and grip.near < 0.25 and grip.far > 0.6, "miecz trzymany za rekojesc, ostrzem od dloni (%.2f / %.2f m)" % [grip.get("near", 0.0), grip.get("far", 0.0)])
+	for cls: String in ClassBody.MODELS:
+		ok(FileAccess.file_exists("res://tools/art/classes/%s.json" % cls), "model klasy %s ma plik ustawien do odtworzenia (tools/art/classes)" % cls)
 	var sym := t.body_symmetry(m)
 	ok(sym > 0.97, "zbroja wojownika jest symetryczna lewo-prawo (%d%% punktow ma odbicie)" % roundi(sym * 100.0))
 	var facing := m.global_basis.z

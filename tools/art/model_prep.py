@@ -1,22 +1,26 @@
-"""Step 1 of the warrior model: a clean, closed body from Tripo's segmented model, plus the sword and the shield.
+"""Step 1 of a class model: a clean, closed body from Tripo's segmented model, plus the props for the hands.
 
-blender -b --factory-startup -P tools/art/warrior_prep.py -- <segmented.glb> <sword_src.glb> <out_dir>
-Writes body.glb, sword.glb and shield.glb, all facing -Y (Blender), feet at z = 0, 1.8 m tall.
+blender -b --factory-startup -P tools/art/model_prep.py -- tools/art/classes/<class>.json
+The class file (see warrior.json) names the work folder, the segments that are props (the shield), the weapons made as
+separate Tripo models, what to cut off the body (a sword at the hip), which half to mirror, the cloth to drop and the
+triangle budgets. Writes <work>/prep/body.glb and one GLB per prop, all facing -Y (Blender), feet at z = 0.
 
 Tripo's mesh is closed once the copies of vertices along its UV and part seams are welded, so everything here works on
-welded meshes: decimating parts with open seams separately is what tore holes into the first version of the model.
-The sword that hung at the right hip (blade, grip, pommel and crossguard) is cut out of the body and the cut is closed.
-Then the warrior's right half is replaced by its left half, mirrored: Tripo shapes the sides on its own (a plate on one
-calf only, different boots), and armour should match left to right.
-The sword in the hand is a separate Tripo model (sword_src.glb), lying along its longest axis.
+welded meshes: decimating parts with open seams separately is what tore holes into the first warrior.
+Tripo shapes the two sides of a model on its own (a plate on one calf only, different boots), so one half is replaced
+by the other, mirrored: armour should match left to right. Weapons worn on the body are cut off first, else the
+mirror doubles them.
 """
-import bpy, bmesh, sys, os, math
+import bpy, bmesh, sys, os, math, json
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-a = sys.argv[sys.argv.index("--") + 1:]
-SRC, SWORD_SRC, OUT = a[0], a[1], a[2]
+CFG = json.load(open(sys.argv[sys.argv.index("--") + 1], encoding="utf-8"))
+WORK = CFG["work"]
+OUT = os.path.join(WORK, "prep")
+HEIGHT = CFG.get("height", 1.8)
+BELT = CFG.get("belt", HEIGHT / 2)  # Holes above it are meant (visor slits, belt rings); below it, tears are closed.
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -37,12 +41,12 @@ def imported(path):
 	return meshes
 
 
-parts = {o.name.split("_")[-1]: o for o in imported(SRC)}
+parts = {o.name.split("_")[-1]: o for o in imported(os.path.join(WORK, CFG["segments"]))}
 
-# Turn the model from +X to -Y and scale it to 1.8 m, feet on the ground.
+# Turn the model from +X to -Y and scale it to its height, feet on the ground.
 height = max(v.co.z for o in parts.values() for v in o.data.vertices)
 low = min(v.co.z for o in parts.values() for v in o.data.vertices)
-place = Matrix.Scale(1.8 / (height - low), 4) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation((0, 0, -low))
+place = Matrix.Scale(HEIGHT / (height - low), 4) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation((0, 0, -low))
 for o in parts.values():
 	o.data.transform(place)
 
@@ -304,7 +308,7 @@ def components(mask):
 	return out
 
 
-def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6, deep=0.04):
+def see_through(bm, z0=0.15, z1=BELT, step=0.004, grow=6, deep=0.04):
 	"""Holes in a sheet found from outside, with parallel rays from 8 sides:
 	- daylight: rays that pass through the model in a patch closed in by it on every side;
 	- a hole in an outer layer (the tabard over the legs): a patch where the rays reach much deeper than all around it.
@@ -376,15 +380,16 @@ def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6, deep=0.04):
 	return found
 
 
-# --- Body: every part but the shield, welded into one closed mesh ----------------------
-body_parts = [parts[k] for k in ("0", "1", "3", "4", "5")]
+# --- Body: every part but the props, welded into one closed mesh -----------------------
+PROPS = CFG.get("props", {})  # Prop name -> segment (the shield is its own segment).
+body_parts = [o for k, o in parts.items() if k not in PROPS.values()]
 bpy.ops.object.select_all(action="DESELECT")
 for o in body_parts:
 	o.select_set(True)
 bpy.context.view_layer.objects.active = body_parts[0]
 bpy.ops.object.join()
 body = bpy.context.view_layer.objects.active
-body.name = "warrior"
+body.name = CFG["name"]
 
 TEX = textures(body)
 bm = bmesh.new()
@@ -392,66 +397,69 @@ bm.from_mesh(body.data)
 weld(bm)
 print("BODY welded: open edges", sum(e.is_boundary for e in bm.edges))
 
-# The hip sword lies along tip -> top (measured on this model). Its blade, grip and pommel are everything close to that
-# line; the crossguard is grown from there, but only on the outer side of the sword, so the hip armour behind it stays.
-tip, top = Vector((-0.395, 0.399, 0.348)), Vector((-0.196, -0.191, 1.051))
-axis = (top - tip).normalized()
-blade_len = (top - tip).length
 
 
-def along(p):
-	t = (p - tip).dot(axis)
-	q = tip + axis * max(-0.02, min(blade_len + 0.3, t))
-	return (q - p).length, t - blade_len
+def cut_worn_weapon(bm, spec):
+	"""Cuts off a weapon worn on the body (a sword at the hip), lying along tip -> top (measured on the model): its blade,
+	grip and pommel are everything close to that line; the crossguard is grown from there, but only on the outer side of
+	the weapon, so the armour behind it stays. Faces that only touch it are its scraps (a cross of the guard left on the
+	belt) and go too. The cut is closed at once with a smooth, textured patch, after the teeth of the cut are trimmed."""
+	tip, top = Vector(spec["tip"]), Vector(spec["top"])
+	axis = (top - tip).normalized()
+	blade_len = (top - tip).length
+	r_blade, r_hilt = spec.get("blade_radius", 0.035), spec.get("hilt_radius", 0.077)
+	g0, g1 = spec.get("guard", [-0.27, -0.08])  # Where the guard is, measured from the top (negative: towards the tip).
+	r_guard = spec.get("guard_radius", 0.13)
+
+	def along(p):
+		t = (p - tip).dot(axis)
+		q = tip + axis * max(-0.02, min(blade_len + 0.3, t))
+		return (q - p).length, t - blade_len
+
+	def on_weapon(v):
+		d, t = along(v.co)
+		return d < (r_blade if t < -0.02 else r_hilt)
+
+	cut = {f for f in bm.faces if all(on_weapon(v) for v in f.verts)}
+	near = [v.co for v in bm.verts if 0.04 < along(v.co)[0] < r_guard and g0 <= along(v.co)[1] <= g1]
+	inward = sum(near, Vector()) / len(near) - (tip + axis * (blade_len + (g0 + g1) / 2))
+	inward = (inward - axis * inward.dot(axis)).normalized()  # From the weapon towards the body.
+
+	def on_guard(v):
+		d, t = along(v.co)
+		q = tip + axis * (t + blade_len)
+		return g0 <= t <= g1 and d < r_guard and (v.co - q).dot(inward) < 0.02
+
+	front = list(cut)
+	while front:
+		grown = []
+		for f in front:
+			for e in f.edges:
+				for g in e.link_faces:
+					if g not in cut and any(on_guard(v) for v in g.verts):
+						cut.add(g)
+						grown.append(g)
+		front = grown
+	cut |= {g for f in cut for v in f.verts for g in v.link_faces if along(g.calc_center_median())[0] < r_guard + 0.03}
+	bmesh.ops.delete(bm, geom=list(cut), context="FACES")
+	bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+	print("CUT", spec.get("what", "weapon"), len(cut), "faces, teeth", trim_spikes(bm), "patches", close_smooth(bm, TEX),
+		"open edges", sum(e.is_boundary for e in bm.edges))
 
 
-def on_sword(v):
-	d, t = along(v.co)
-	return d < (0.035 if t < -0.02 else 0.077)
-
-
-cut = {f for f in bm.faces if all(on_sword(v) for v in f.verts)}
-near = [v.co for v in bm.verts if 0.04 < along(v.co)[0] < 0.13 and -0.27 <= along(v.co)[1] <= -0.08]
-inward = sum(near, Vector()) / len(near) - (tip + axis * (blade_len - 0.17))
-inward = (inward - axis * inward.dot(axis)).normalized()  # From the sword towards the hip.
-
-
-def on_guard(v):
-	d, t = along(v.co)
-	q = tip + axis * (t + blade_len)
-	return -0.27 <= t <= -0.08 and d < 0.13 and (v.co - q).dot(inward) < 0.02
-
-
-front = list(cut)
-while front:
-	grown = []
-	for f in front:
-		for e in f.edges:
-			for g in e.link_faces:
-				if g not in cut and any(on_guard(v) for v in g.verts):
-					cut.add(g)
-					grown.append(g)
-	front = grown
-# One more ring: faces that only touch the sword are its scraps (a cross of the guard left standing on the belt). The
-# smooth patch below closes the wider hole.
-cut |= {g for f in cut for v in f.verts for g in v.link_faces if along(g.calc_center_median())[0] < 0.16}
-print("HIP SWORD faces cut", len(cut))
-bmesh.ops.delete(bm, geom=list(cut), context="FACES")
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-# Close the cut here, before the mirror, so both hips get the same clean patch: the teeth of the cut go first (they
-# stuck out over the thigh plate), then a curved, textured cap fills the belt strap the sword passed under.
-print("HIP cut teeth", trim_spikes(bm), "patches", close_smooth(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
+for spec in CFG.get("cut", []):
+	cut_worn_weapon(bm, spec)
 # Tripo shapes the two sides on its own: a calf plate on one leg only, different boots, one side of the chest wider.
 # The model stands in a T-pose, so one half is mirrored onto the other about the plane that fits the body best. The
-# kept half (-X) has the plated thigh and the sword at the hip, which is cut out above, so the plates come out on both
-# sides and no sword. The mirrored faces keep their UVs, so the texture is mirrored with them.
-KEEP = "-X"  # bmesh.ops.symmetrize copies the -X half onto +X.
+# class file says which half to keep ("-X" or "X", the one that looks better); bmesh.ops.symmetrize copies it onto the
+# other. The mirrored faces keep their UVs, so the texture is mirrored with them.
+KEEP = CFG.get("mirror")
 
 
 def mirror_plane(bm):
 	"""x of the plane that best mirrors the upper body (above the belt, where Tripo's sides are closest)."""
 	bvh = BVHTree.FromBMesh(bm)
-	pts = [v.co.copy() for v in bm.verts if v.co.z > 1.0][::20]
+	pts = [v.co.copy() for v in bm.verts if v.co.z > HEIGHT * 0.55][::20]
 	best = None
 	for i in range(-15, 16):
 		c = i * 0.002
@@ -461,18 +469,19 @@ def mirror_plane(bm):
 	return best[0]
 
 
-plane = mirror_plane(bm)
-bmesh.ops.translate(bm, vec=(-plane, 0, 0), verts=bm.verts)
-bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction=KEEP, dist=1e-4)
-weld(bm, 1e-5)
-print("BODY mirrored about x =", plane, "open edges", sum(e.is_boundary for e in bm.edges))
+if KEEP:
+	plane = mirror_plane(bm)
+	bmesh.ops.translate(bm, vec=(-plane, 0, 0), verts=bm.verts)
+	bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction=KEEP, dist=1e-4)
+	weld(bm, 1e-5)
+	print("BODY mirrored about x =", plane, "open edges", sum(e.is_boundary for e in bm.edges))
 # Crumbs: anything that is not part of the body.
 crumbs = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
 bmesh.ops.delete(bm, geom=crumbs, context="FACES")
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 # Tears through the tabard and the coat tails show daylight through the model: close them. Holes above the belt are
 # meant (visor slits, belt rings) and stay.
-torn = [r for r in tunnels(bm) if sum((f.calc_center_median() for f in r), Vector()).z / len(r) < 0.9]
+torn = [r for r in tunnels(bm) if sum((f.calc_center_median() for f in r), Vector()).z / len(r) < BELT]
 bmesh.ops.delete(bm, geom=list({f for r in torn for f in r}), context="FACES")
 print("BODY crumbs removed", len(crumbs), "tears", len(torn), "caps", close_holes(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
 # Some tears slant through the cloth so their walls do not look at each other: look for daylight from outside too.
@@ -496,7 +505,7 @@ for _ in range(12):
 		break
 
 
-def lining(bm, seed_xz=(0.0, 0.45), z_top=0.62, y_min=0.04, half_width=0.25):
+def lining(bm, seed_xz, z_top, y_min=0.04, half_width=0.25):
 	"""The lining hanging behind the back tabard, seen through the arched tear at its bottom: it hangs down to the
 	ground between the legs as a flat, smeared panel when the warrior crouches. Found from the face a ray from behind
 	hits in the middle of the tear, grown over the faces behind the legs and under the top of the tear."""
@@ -518,7 +527,7 @@ def lining(bm, seed_xz=(0.0, 0.45), z_top=0.62, y_min=0.04, half_width=0.25):
 	return region
 
 
-def depth_holes(bm, z0=0.3, z1=0.9, step=0.005, ring=4, jump=0.03):
+def depth_holes(bm, z0=0.3, z1=BELT, step=0.005, ring=4, jump=0.03):
 	"""Small holes straight through the cloth (eyelets, round tears): seen from the front or the back, a spot that
 	reaches much deeper than everything in a ring around it (the ray went through the hole to the legs behind).
 	Returns (x, z, y of the cloth, radius) for each."""
@@ -585,72 +594,90 @@ def trial_cut(bm, pick):
 	return trial
 
 
-new_bm = trial_cut(bm, lining)
-if new_bm:
-	bm.free()
-	bm = new_bm
-print("BODY lining in the back tear removed:", new_bm is not None)
-for x, z, cloth, radius in depth_holes(bm):
-	for r in (radius + 0.01, radius + 0.02, radius + 0.035):
-		def plug(b, x=x, z=z, cloth=cloth, r=r):
-			return {f for f in b.faces if any((v.co.x - x) ** 2 + (v.co.z - z) ** 2 < r * r and abs(v.co.y - cloth) < 0.04 for v in f.verts)}
-		new_bm = trial_cut(bm, plug)
-		if new_bm:
-			hit = BVHTree.FromBMesh(new_bm).ray_cast(Vector((x, 1 if cloth > 0 else -1, z)), Vector((0, -1 if cloth > 0 else 1, 0)))
-			if hit[0] is not None and abs(hit[0].y - cloth) < 0.04:
-				bm.free()
-				bm = new_bm
-				print("BODY hole through the cloth closed at x %.3f z %.3f (r %.3f)" % (x, z, r))
-				break
-			new_bm.free()
+def plug_holes(bm):
+	"""Closes every hole depth_holes finds: a narrow cylinder around it is cut out and patched on both sides of the
+	cloth, a wider one if the narrow one does not close or the ray still passes. Returns the (new) bmesh."""
+	for x, z, cloth, radius in depth_holes(bm):
+		for r in (radius + 0.01, radius + 0.02, radius + 0.035):
+			def plug(b, x=x, z=z, cloth=cloth, r=r):
+				return {f for f in b.faces if any((v.co.x - x) ** 2 + (v.co.z - z) ** 2 < r * r and abs(v.co.y - cloth) < 0.04 for v in f.verts)}
+			new_bm = trial_cut(bm, plug)
+			if new_bm:
+				hit = BVHTree.FromBMesh(new_bm).ray_cast(Vector((x, 1 if cloth > 0 else -1, z)), Vector((0, -1 if cloth > 0 else 1, 0)))
+				if hit[0] is not None and abs(hit[0].y - cloth) < 0.04:
+					bm.free()
+					bm = new_bm
+					print("BODY hole through the cloth closed at x %.3f z %.3f (r %.3f)" % (x, z, r))
+					break
+				new_bm.free()
+	return bm
+
+
+if CFG.get("lining"):
+	new_bm = trial_cut(bm, lambda b: lining(b, **CFG["lining"]))
+	if new_bm:
+		bm.free()
+		bm = new_bm
+	print("BODY lining in the back tear removed:", new_bm is not None)
+bm = plug_holes(bm)
 bm.to_mesh(body.data)
 bm.free()
 
-# --- Sword and shield ----------------------------------------------------------------
-shield = parts["2"]
-shield.name = "shield"
-sword_parts = imported(SWORD_SRC)
-bpy.ops.object.select_all(action="DESELECT")
-for o in sword_parts:
-	o.select_set(True)
-bpy.context.view_layer.objects.active = sword_parts[0]
-if len(sword_parts) > 1:
-	bpy.ops.object.join()
-sword = bpy.context.view_layer.objects.active
-sword.name = "sword"
-for o in (shield, sword):
+# --- Props: segments of Tripo's model (the shield) and weapons made as their own Tripo model ---------------
+props = {}
+for name, seg in PROPS.items():
+	props[name] = parts[seg]
+	props[name].name = name
+
+
+def oriented_blade(o, length):
+	"""A bladed weapon laid along +X with the pommel at x = 0 and the crossguard along Y, scaled to length. The tip is
+	the end farther from the crossguard, which is the widest cross-section."""
+	pts = np.array([v.co for v in o.data.vertices])
+	c = pts.mean(axis=0)
+	_, _, vt = np.linalg.svd(pts - c, full_matrices=False)
+	ax = vt[0]
+	t = (pts - c) @ ax
+	bins = np.linspace(t.min(), t.max(), 41)
+	width = []
+	for i in range(40):
+		m = (t >= bins[i]) & (t <= bins[i + 1])
+		q = pts[m] - c - np.outer(t[m], ax)
+		width.append(np.linalg.norm(q, axis=1).max() if m.any() else 0)
+	guard_t = (bins[int(np.argmax(width))] + bins[int(np.argmax(width)) + 1]) / 2
+	if abs(guard_t - t.min()) > abs(guard_t - t.max()):
+		ax = -ax  # +ax from the pommel to the tip.
+	t = (pts - c) @ ax
+	wide = vt[1] if abs(np.dot(vt[1], ax)) < 0.5 else vt[2]  # Across the edge: the guard's long side.
+	x = Vector(ax)
+	y = Vector(wide - ax * np.dot(wide, ax)).normalized()
+	frame = Matrix((x, y, x.cross(y))).to_4x4()  # Rows: world -> weapon frame.
+	k = length / (t.max() - t.min())
+	o.data.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-float(t.min()), 0, 0)) @ frame @ Matrix.Translation(-Vector(c)))
+	xs = [v.co.x for v in o.data.vertices]
+	print("WEAPON", o.name, "length", round(max(xs) - min(xs), 3), "pommel at", round(min(xs), 3))
+
+
+for name, spec in CFG.get("weapons", {}).items():
+	pieces = imported(os.path.join(WORK, spec["src"]))
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in pieces:
+		o.select_set(True)
+	bpy.context.view_layer.objects.active = pieces[0]
+	if len(pieces) > 1:
+		bpy.ops.object.join()
+	o = bpy.context.view_layer.objects.active
+	o.name = name
+	if spec.get("kind", "blade") == "blade":
+		oriented_blade(o, spec["length"])
+	props[name] = o
+for o in props.values():
 	bm = bmesh.new()
 	bm.from_mesh(o.data)
 	weld(bm, 1e-5)
 	print(o.name, "holes closed", close_holes(bm, textures(o)))
 	bm.to_mesh(o.data)
 	bm.free()
-
-# Sword: 0.95 m long, lying along +X with the pommel at x = 0. The tip is the end farther from the crossguard, which is
-# the widest cross-section.
-pts = np.array([v.co for v in sword.data.vertices])
-c = pts.mean(axis=0)
-_, _, vt = np.linalg.svd(pts - c, full_matrices=False)
-ax = vt[0]
-t = (pts - c) @ ax
-bins = np.linspace(t.min(), t.max(), 41)
-width = []
-for i in range(40):
-	m = (t >= bins[i]) & (t <= bins[i + 1])
-	q = pts[m] - c - np.outer(t[m], ax)
-	width.append(np.linalg.norm(q, axis=1).max() if m.any() else 0)
-guard_t = (bins[int(np.argmax(width))] + bins[int(np.argmax(width)) + 1]) / 2
-if abs(guard_t - t.min()) > abs(guard_t - t.max()):
-	ax = -ax  # +ax from the pommel to the tip.
-t = (pts - c) @ ax
-wide = vt[1] if abs(np.dot(vt[1], ax)) < 0.5 else vt[2]  # Across the edge: the guard's long side.
-x = Vector(ax)
-y = Vector(wide - ax * np.dot(wide, ax)).normalized()
-frame = Matrix((x, y, x.cross(y))).to_4x4()  # Rows: world -> sword frame.
-k = 0.95 / (t.max() - t.min())
-sword.data.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-float(t.min()), 0, 0)) @ frame @ Matrix.Translation(-Vector(c)))
-xs = [v.co.x for v in sword.data.vertices]
-print("SWORD length", round(max(xs) - min(xs), 3), "pommel at", round(min(xs), 3))
 
 
 def stretched(o):
@@ -792,12 +819,20 @@ def decimate(o, faces):
 		len(gutter), "left", len(over_gutter(o, masks)))
 
 
-# Detail budget: about 20k triangles for the body, a few thousand for the props. Closed meshes keep closed.
-decimate(body, 20000)
-decimate(shield, 2500)
-decimate(sword, 1500)
+# Detail budget (triangles) per part from the class file. Closed meshes keep closed.
+BUDGET = CFG.get("budget", {})
+decimate(body, BUDGET.get("body", 20000))
+for name, o in props.items():
+	decimate(o, BUDGET.get(name, 2000))
+# Decimating can open a small hole through thin cloth again: look once more.
+bm = bmesh.new()
+bm.from_mesh(body.data)
+TEX = textures(body)
+bm = plug_holes(bm)
+bm.to_mesh(body.data)
+bm.free()
 for o in list(bpy.data.objects):
-	if o not in (body, sword, shield):
+	if o is not body and o not in props.values():
 		bpy.data.objects.remove(o)
 
 
@@ -808,9 +843,9 @@ def export(o, name):
 
 
 export(body, "body.glb")
-export(sword, "sword.glb")
-export(shield, "shield.glb")
-for o in (body, sword, shield):
+for name, o in props.items():
+	export(o, name + ".glb")
+for o in [body] + list(props.values()):
 	bm = bmesh.new()
 	bm.from_mesh(o.data)
 	weld(bm, 1e-5)

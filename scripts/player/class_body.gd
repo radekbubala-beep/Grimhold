@@ -3,7 +3,7 @@ extends Node3D
 ## A class seen from outside: by the other players in the world and on the start screen.
 ## A class listed in MODELS gets its animated model; the others keep a greybox until they have one, with the same calls.
 ## A model needs the animations idle, walk, run, attack, block, down and show (start screen), and its weapons under
-## bone attachments named after the bone (see tools/art/warrior_assemble.py). Models face +Z, the body turns them to -Z.
+## bone attachments named after the bone (see tools/art/model_assemble.py). Models face +Z, the body turns them to -Z.
 
 const MODELS := {
 	"warrior": "res://models/warrior/warrior.glb",
