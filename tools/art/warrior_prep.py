@@ -79,11 +79,11 @@ def textures(o):
 	return out
 
 
-def close_holes(bm, tex=None):
+def close_holes(bm, tex=None, out=None):
 	"""Caps every open loop. Where the texture runs on around the rim, the cap continues it; otherwise it takes one
 	colour (copying UVs vertex by vertex would stretch it across several UV islands and smear stripes over it): with tex
 	(textures() of the mesh) the colour that covers most of the rim around it, else the middle of the
-	biggest rim face. Returns the caps made."""
+	biggest rim face. Returns the caps made; out (a list) also gets their faces."""
 	edges = [e for e in bm.edges if e.is_boundary]
 	if not edges:
 		return 0
@@ -149,6 +149,88 @@ def close_holes(bm, tex=None):
 			f.material_index = src.material_index
 			for l in f.loops:
 				l[uv].uv = near.get(l.vert, mid) if (spread < 0.06 or even) else mid
+	if out is not None:
+		out.extend(caps)
+	return len(caps)
+
+
+def trim_spikes(bm, rounds=3):
+	"""Cuts the teeth off an open rim: faces with two or more open edges (left by a cut through a fine mesh)."""
+	gone = 0
+	for _ in range(rounds):
+		teeth = [f for f in bm.faces if sum(e.is_boundary for e in f.edges) >= 2]
+		if not teeth:
+			break
+		bmesh.ops.delete(bm, geom=teeth, context="FACES")
+		bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+		gone += len(teeth)
+	return gone
+
+
+def close_smooth(bm, tex):
+	"""Closes the open rims like close_holes, but the cap is a curved skin and not one flat fan: it gets inner points
+	that are relaxed between the fixed rim, so it follows the surface around it. It shows a piece of the texture around
+	the rim's main colour (leather grain where a belt was cut) at the rim's texel density, shrunk until that piece is
+	all of that colour; a flat colour stays only if no piece is clean."""
+	caps = []
+	close_holes(bm, tex, out=caps)
+	uv = bm.loops.layers.uv.active
+	for cap in caps:
+		cap = set(cap)
+		for _ in range(2):
+			inner = [e for e in {e for f in cap for e in f.edges} if all(g in cap for g in e.link_faces)]
+			if not inner:
+				break
+			before = set(bm.faces)
+			bmesh.ops.subdivide_edges(bm, edges=inner, cuts=1, use_grid_fill=True)
+			grown = [f for f in bm.faces if f not in before]
+			cap = {f for f in cap if f.is_valid} | set(grown)
+			bmesh.ops.triangulate(bm, faces=list(cap))
+			cap = {f for f in cap if f.is_valid} | {f for f in bm.faces if f not in before}
+		rim = {v for f in cap for v in f.verts if any(g not in cap for g in v.link_faces)}
+		free = [v for f in cap for v in f.verts if v not in rim]
+		free = list(dict.fromkeys(free))
+		for _ in range(30):
+			new = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges) for v in free}
+			for v, c in new.items():
+				v.co = c
+		bmesh.ops.recalc_face_normals(bm, faces=list(cap))
+		# Texture: each cap triangle takes the nearest face around it and runs that face's UV mapping on over itself,
+		# so the patch shows leather next to the strap and steel next to the plate.
+		rest = [g for g in bm.faces if g not in cap]
+		rest_verts = list({v for g in rest for v in g.verts})
+		vid = {v: i for i, v in enumerate(rest_verts)}
+		bvh = BVHTree.FromPolygons([v.co for v in rest_verts], [[vid[v] for v in g.verts] for g in rest])
+		for f in cap:
+			hit = bvh.find_nearest(f.calc_center_median())
+			if hit[2] is None:
+				continue
+			g = rest[hit[2]]
+			if len(g.verts) != 3:
+				continue
+			p0, p1, p2 = (l.vert.co for l in g.loops)
+			u0, u1, u2 = (l[uv].uv for l in g.loops)
+			e1, e2 = p1 - p0, p2 - p0
+			nn = e1.cross(e2)
+			if nn.length < 1e-12:
+				continue
+			f.material_index = g.material_index
+			for l in f.loops:
+				q = l.vert.co - nn * (l.vert.co - p0).dot(nn) / nn.length_squared - p0
+				d00, d01, d11 = e1.dot(e1), e1.dot(e2), e2.dot(e2)
+				d20, d21 = q.dot(e1), q.dot(e2)
+				den = d00 * d11 - d01 * d01
+				bb = (d11 * d20 - d01 * d21) / den
+				cc = (d00 * d21 - d01 * d20) / den
+				l[uv].uv = u0 + (u1 - u0) * bb + (u2 - u0) * cc
+			img = tex.get(g.material_index) if tex else None
+			if img is not None:
+				h, w = img.shape[:2]
+				dark = lambda q: float(np.max(img[min(h - 1, max(0, int(q.y * h))), min(w - 1, max(0, int(q.x * w)))][:3])) < 0.03
+				own = (u0 + u1 + u2) / 3
+				if not dark(own) and any(dark(l[uv].uv) for l in f.loops):  # Ran off its island onto the black atlas.
+					for l in f.loops:
+						l[uv].uv = own
 	return len(caps)
 
 
@@ -346,12 +428,19 @@ while front:
 	for f in front:
 		for e in f.edges:
 			for g in e.link_faces:
-				if g not in cut and all(on_guard(v) for v in g.verts):
+				if g not in cut and any(on_guard(v) for v in g.verts):
 					cut.add(g)
 					grown.append(g)
 	front = grown
+# One more ring: faces that only touch the sword are its scraps (a cross of the guard left standing on the belt). The
+# smooth patch below closes the wider hole.
+cut |= {g for f in cut for v in f.verts for g in v.link_faces if along(g.calc_center_median())[0] < 0.16}
 print("HIP SWORD faces cut", len(cut))
 bmesh.ops.delete(bm, geom=list(cut), context="FACES")
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+# Close the cut here, before the mirror, so both hips get the same clean patch: the teeth of the cut go first (they
+# stuck out over the thigh plate), then a curved, textured cap fills the belt strap the sword passed under.
+print("HIP cut teeth", trim_spikes(bm), "patches", close_smooth(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
 # Tripo shapes the two sides on its own: a calf plate on one leg only, different boots, one side of the chest wider.
 # The model stands in a T-pose, so one half is mirrored onto the other about the plane that fits the body best. The
 # kept half (-X) has the plated thigh and the sword at the hip, which is cut out above, so the plates come out on both

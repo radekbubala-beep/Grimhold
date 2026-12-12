@@ -44,6 +44,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     buty, naramienniki, taszki i pierś są takie same po obu stronach. Tekstura też jest odbita, więc na środku piersi
     widać lustrzany wzór. Dwa ciemne kółka z tyłu tabardu to oczka (element projektu), a nie dziury.
     Poły tabardu, które trzymały obie nogi naraz, rozciągały się między nogami jak pajęczyna. Teraz wiszą z bioder.
+    Na pasku i nad płytą uda zostawały płaskie łaty w kształcie gwiazdy, z kolcami, po pasku, pod którym przechodził
+    miecz. Teraz pasek jest skórzany na całej długości, a łata jest gładka.
   - **Jak powstaje model** (do powtórzenia dla następnych klas):
     1. Tripo: model z opisu, potem `segment_model`. Broń do ręki robimy osobnym modelem Tripo (`art/warrior_src/sword_src.glb`):
        miecz wycięty z segmentów był rozsypanym zbiorem trójkątów.
@@ -54,6 +56,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        - odbicie lewej połowy na prawą (`bmesh.ops.symmetrize`). Płaszczyznę symetrii dopasowujemy do górnej części ciała
          w pozie T, bo Tripo przesuwa model o ok. 1,5 cm w bok. Odbijamy stronę z mieczem u pasa, dlatego miecz wycinamy
          wcześniej (inaczej byłyby dwa). To przepis dla każdej klasy: odbijamy połowę, która wygląda lepiej;
+       - dziurę po mieczu zamykamy przed odbiciem, więc oba biodra mają tę samą łatę. Wycinamy też trójkąty, które tylko
+         dotykały miecza (z jelca zostawał krzyżyk na pasku), i obcinamy kolce z brzegu. Łata dostaje punkty w środku,
+         wygładzone między brzegami, więc idzie łukiem za paskiem. Każdy jej trójkąt bierze teksturę z najbliższej ściany
+         obok i przedłuża jej mapowanie, więc przy pasku widać skórę, a przy płycie stal (`close_smooth`);
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
          promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
