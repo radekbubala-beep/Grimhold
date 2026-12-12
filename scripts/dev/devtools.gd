@@ -943,6 +943,7 @@ func _tab_view() -> void:
 	_btn(f, "Schowaj / wyjmij broń", func() -> void:
 		if mannequin:
 			mannequin.set_armed(not mannequin._armed))
+	_btn(f, "Obróć o 90°", turn_mannequin.bind(90.0))
 	_btn(f, "Usuń manekina", clear_mannequin)
 	var anims := _flow(v)
 	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
@@ -990,6 +991,33 @@ func clear_mannequin() -> void:
 	if is_instance_valid(mannequin):
 		mannequin.queue_free()
 	mannequin = null
+
+
+## Turns the mannequin in place, to look at its sides and back.
+func turn_mannequin(degrees: float) -> void:
+	if not is_instance_valid(mannequin):
+		spawn_mannequin()
+	mannequin.rotate_y(deg_to_rad(degrees))
+
+
+## Where the sword sits in the hand: its length, and how far its near (hilt) and far (tip) ends are from the hand
+## bone. A sword held by the hilt has the near end within a palm's width and the tip well beyond the arm.
+static func sword_grip(body: ClassBody) -> Dictionary:
+	var best := {}
+	for a: Node3D in body._gear:
+		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
+			var box := mi.get_aabb()
+			var ax := box.get_longest_axis_index()
+			var lo := box.get_center()
+			var hi := box.get_center()
+			lo[ax] = box.position[ax]
+			hi[ax] = box.end[ax]
+			var hand := a.global_position
+			var d := [(mi.global_transform * lo).distance_to(hand), (mi.global_transform * hi).distance_to(hand)]
+			var length: float = box.size[ax] * mi.global_basis.get_scale()[ax]
+			if best.is_empty() or length > best.length:
+				best = {"length": length, "near": d.min(), "far": d.max()}
+	return best
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).

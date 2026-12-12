@@ -30,12 +30,32 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     Klasy bez modelu (łucznik, mag) mają na razie bryły, z tymi samymi wywołaniami.
   - **Ekran startu** ma scenę 3D (`ShowStage`) między siatką klas a podklasami. Wybrana klasa wchodzi na oświetlone podium,
     robi pokaz i zostaje w gotowości z bronią w rękach. Tylne światło ma kolor klasy, a postać można obracać myszą.
-  - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji i do chowania broni.
+  - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji, do chowania broni
+    i do obracania o 90°, żeby obejrzeć model z boków i od tyłu. Test w sandboxie sprawdza, że miecz jest cały (0,95 m)
+    i trzymany za rękojeść, z ostrzem od dłoni.
+  - **Poprawki modelu wojownika (12.12.2026)**: zniknął „nóż” wbity w biodro (rękojeść, jelec i głowica miecza z pochwy
+    zostały na ciele po wycięciu broni), miecz w dłoni nie jest już odwrócony i połamany, a ciało nie ma dziur.
+    Rozdarcia w tabardzie na wylot też są zamknięte. Zostają tylko wąskie szczeliny między warstwami poł, jak w prawdziwym
+    ubraniu.
   - **Jak powstaje model** (do powtórzenia dla następnych klas):
-    1. Tripo: model z opisu, potem `segment_model`.
-    2. `tools/art/warrior_prep.py` (Blender): skala 1,8 m, wycięcie broni z ciała, decymacja.
-    3. Tripo: import ciała, `rig_model` (biped) i `retarget_model` z animacjami.
-    4. `tools/art/warrior_assemble.py` (Blender): klipy w miejscu, broń przypięta do kości, eksport GLB.
+    1. Tripo: model z opisu, potem `segment_model`. Broń do ręki robimy osobnym modelem Tripo (`art/warrior_src/sword_src.glb`):
+       miecz wycięty z segmentów był rozsypanym zbiorem trójkątów.
+    2. `tools/art/warrior_prep.py -- <segmenty.glb> <miecz.glb> <folder>` (Blender):
+       - skala 1,8 m i zespawanie części w jedną zamkniętą siatkę (części Tripo stykają się co do setnej milimetra, a osobna
+         decymacja otwierała szwy, stąd dziury z tyłu);
+       - wycięcie miecza wiszącego u pasa wzdłuż jego osi, razem z jelcem, ale tylko po zewnętrznej stronie, żeby nie ruszyć zbroi;
+       - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
+         promieniami z czterech stron. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
+       - decymacja do budżetu (ciało 20 tys., tarcza 2,5 tys., miecz 1,5 tys.). Trójkąty, które po niej sięgają przez szew
+         UV (rozmazane albo na czarnym tle atlasu), dostają jeden kolor. Podwójne trójkąty po złożeniu siatki są usuwane,
+         a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi.
+    3. Tripo: import ciała, `rig_model` (biped) i `retarget_model` z animacjami. Rig robimy raz; po poprawkach ciała nie
+       trzeba go powtarzać.
+    4. `tools/art/warrior_assemble.py -- art/warrior_src <wyjście.glb>` (Blender): wagi kości przeniesione z ciała z rigu
+       Tripo na nowe ciało (najbliższy punkt, do 4 kości na wierzchołek), klipy w miejscu, broń przypięta do kości, eksport GLB.
+       Chwyt miecza: oś ostrza biegnie przez pięść (od małego palca do wskazującego), pochylona o 40° ku kłykciom i o 8° ku
+       grzbietowi dłoni (`GRIP_TILT`, `GRIP_ROLL`). Te kąty wybraliśmy, mierząc kolizje ostrza z ciałem we wszystkich
+       klatkach wszystkich animacji: 11 próbek na ok. 1600, a przy chwycie prostym w poprzek dłoni 129.
 
     Źródła (rig, klipy, części) leżą w `art/warrior_src`.
   - Dalej: modele łucznika i maga, potem skiny dla każdej klasy osobno (podmiana tekstur albo całych modeli w `ClassBody.MODELS`).

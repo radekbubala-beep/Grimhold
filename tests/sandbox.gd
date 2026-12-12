@@ -167,6 +167,12 @@ func _sandbox() -> void:
 	t.spawn_mannequin()
 	var m: ClassBody = t.mannequin
 	ok(m != null and m.model != null and m._gear.size() == 2, "manekin wojownika: model z mieczem i tarcza w rekach")
+	var grip: Dictionary = t.sword_grip(m)
+	ok(not grip.is_empty() and grip.length > 0.85 and grip.length < 1.05, "miecz wojownika jest caly (%.2f m)" % grip.get("length", 0.0))
+	ok(not grip.is_empty() and grip.near < 0.25 and grip.far > 0.6, "miecz trzymany za rekojesc, ostrzem od dloni (%.2f / %.2f m)" % [grip.get("near", 0.0), grip.get("far", 0.0)])
+	var facing := m.global_basis.z
+	t.turn_mannequin(90.0)
+	ok(m.global_basis.z.dot(facing) < 0.01, "manekina da sie obrocic, zeby obejrzec go z boku i od tylu")
 	t.mannequin_play("run")
 	await until(func() -> bool: return m.state == "run")
 	ok(m.state == "run" and m.anim.current_animation == "run", "manekin biegnie")

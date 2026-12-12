@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfg2v3fycm5ne"
-path="res://.godot/imported/warrior_warrior_rigged_warrior_004_basecolor.jpg-f5caa35456250ac9843e5ea066392042.ctex"
+uid="uid://2nbi7mgc83ie"
+path="res://.godot/imported/warrior_warrior_segmented_tripo_part_4_basecolor.jpg-6bba56dcdec887fa333720fadc060dc5.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://models/warrior/warrior_warrior_rigged_warrior_004_basecolor.jpg"
-dest_files=["res://.godot/imported/warrior_warrior_rigged_warrior_004_basecolor.jpg-f5caa35456250ac9843e5ea066392042.ctex"]
+source_file="res://models/warrior/warrior_warrior_segmented_tripo_part_4_basecolor.jpg"
+dest_files=["res://.godot/imported/warrior_warrior_segmented_tripo_part_4_basecolor.jpg-6bba56dcdec887fa333720fadc060dc5.ctex"]
 
 [params]
 

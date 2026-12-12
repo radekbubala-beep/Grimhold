@@ -1,106 +1,217 @@
-"""Step 1 of the warrior model: splits Tripo's segmented model into body, sword and shield.
+"""Step 1 of the warrior model: a clean, closed body from Tripo's segmented model, plus the sword and the shield.
 
-blender -b --factory-startup -P tools/art/warrior_prep.py -- <segmented.glb> <out_dir>
-Writes body.glb (for rigging in Tripo), sword.glb and shield.glb, all facing -Y (Blender), feet at z = 0, 1.8 m tall.
+blender -b --factory-startup -P tools/art/warrior_prep.py -- <segmented.glb> <sword_src.glb> <out_dir>
+Writes body.glb, sword.glb and shield.glb, all facing -Y (Blender), feet at z = 0, 1.8 m tall.
+
+Tripo's mesh is closed once the copies of vertices along its UV and part seams are welded, so everything here works on
+welded meshes: decimating parts with open seams separately is what tore holes into the first version of the model.
+The sword that hung at the right hip (blade, grip, pommel and crossguard) is cut out of the body and the cut is closed.
+The sword in the hand is a separate Tripo model (sword_src.glb), lying along its longest axis.
 """
 import bpy, bmesh, sys, os, math
+import numpy as np
 from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
 
 a = sys.argv[sys.argv.index("--") + 1:]
-SRC, OUT = a[0], a[1]
+SRC, SWORD_SRC, OUT = a[0], a[1], a[2]
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=SRC)
-parts = {o.name.split("_")[-1]: o for o in bpy.context.scene.objects if o.type == "MESH"}
 
-# Bake every transform into the meshes, turn the model from +X to -Y and scale it to 1.8 m.
-for o in parts.values():
-	o.data.transform(o.matrix_world)
-	o.parent = None
-	o.matrix_world = Matrix.Identity(4)
-turn = Matrix.Rotation(math.radians(-90), 4, "Z")
+
+def imported(path):
+	before = set(bpy.data.objects)
+	bpy.ops.import_scene.gltf(filepath=path)
+	new = [o for o in bpy.data.objects if o not in before]
+	for o in new:
+		if o.type == "MESH":
+			o.data.transform(o.matrix_world)
+			o.parent = None
+			o.matrix_world = Matrix.Identity(4)
+	meshes = [o for o in new if o.type == "MESH"]
+	for o in new:
+		if o.type != "MESH":
+			bpy.data.objects.remove(o)
+	return meshes
+
+
+parts = {o.name.split("_")[-1]: o for o in imported(SRC)}
+
+# Turn the model from +X to -Y and scale it to 1.8 m, feet on the ground.
 height = max(v.co.z for o in parts.values() for v in o.data.vertices)
 low = min(v.co.z for o in parts.values() for v in o.data.vertices)
-scale = Matrix.Scale(1.8 / (height - low), 4)
-lift = Matrix.Translation((0, 0, -low))
+place = Matrix.Scale(1.8 / (height - low), 4) @ Matrix.Rotation(math.radians(-90), 4, "Z") @ Matrix.Translation((0, 0, -low))
 for o in parts.values():
-	o.data.transform(scale @ turn @ lift)
-for o in list(bpy.context.scene.objects):
-	if o.type != "MESH":
-		bpy.data.objects.remove(o)
+	o.data.transform(place)
 
 
-def merge_seams(o):
-	bm = bmesh.new()
-	bm.from_mesh(o.data)
-	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
-	bm.to_mesh(o.data)
-	bm.free()
+def weld(bm, dist=1e-4):
+	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
 
 
-# The sword hangs at the right hip in part 0: everything close to the line of its blade.
-legs = parts["0"]
-f = 1.8 / (height - low)
-hilt, tip = Vector((0.11, 0.62)) * f, Vector((-0.27, 0.13)) * f  # (forward, up) before the turn
+def islands(faces):
+	"""Groups of faces joined by edges."""
+	left, out = set(faces), []
+	while left:
+		stack, comp = [left.pop()], []
+		while stack:
+			f = stack.pop()
+			comp.append(f)
+			for e in f.edges:
+				for g in e.link_faces:
+					if g in left:
+						left.remove(g)
+						stack.append(g)
+		out.append(comp)
+	return out
 
 
-def off_blade(p):
-	q = Vector((-p.y, p.z))  # after the turn forward is -Y
-	t = max(0.0, min(1.0, (q - hilt).dot(tip - hilt) / (tip - hilt).length_squared))
-	return (hilt + (tip - hilt) * t - q).length
+def close_holes(bm):
+	"""Caps every open loop. A cap takes one colour: the middle of the texture of the biggest face around it (copying UVs
+	vertex by vertex would stretch a cap across several UV islands and smear stripes over it). Returns the caps made."""
+	edges = [e for e in bm.edges if e.is_boundary]
+	if not edges:
+		return 0
+	old = set(bm.faces)
+	bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+	for _ in range(4):  # A rim that touches itself does not fill: widen the hole by a ring of faces and try again.
+		left = [e for e in bm.edges if e.is_boundary]
+		if not left:
+			break
+		ring = {f for e in left for v in e.verts for f in v.link_faces}
+		old -= ring
+		bmesh.ops.delete(bm, geom=list(ring), context="FACES")
+		bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+		bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+	new = [f for f in bm.faces if f not in old]
+	bmesh.ops.triangulate(bm, faces=new, quad_method="BEAUTY", ngon_method="BEAUTY")
+	new = [f for f in bm.faces if f not in old]
+	uv = bm.loops.layers.uv.active
+	caps = islands(new)
+	for cap in caps:
+		rim = {g for f in cap for e in f.edges for g in e.link_faces if g in old}
+		src = max(rim, key=lambda g: g.calc_area())
+		mid = sum((l[uv].uv for l in src.loops), Vector((0, 0))) / len(src.loops)
+		# Each rim vertex keeps the UV it has on the rim side nearest the middle; if they all lie on one UV island the cap
+		# shows the texture running on through it, otherwise it takes one flat colour.
+		near = {}
+		for f in cap:
+			for l in f.loops:
+				outs = [m[uv].uv for m in l.vert.link_loops if m.face in old]
+				if outs:
+					near[l.vert] = min(outs, key=lambda q: (q - mid).length)
+		spread = max(((q - mid).length for q in near.values()), default=1)
+		for f in cap:
+			f.material_index = src.material_index
+			for l in f.loops:
+				l[uv].uv = near.get(l.vert, mid) if spread < 0.06 else mid
+	return len(caps)
 
 
-bm = bmesh.new()
-bm.from_mesh(legs.data)
-blade = [fc for fc in bm.faces if all(v.co.x < -0.12 * f and off_blade(v.co) < 0.04 * f for v in fc.verts)]
-sword_me = bpy.data.meshes.new("sword")
-sbm = bmesh.new()
-vmap = {}
-for fc in blade:
-	vs = []
-	for v in fc.verts:
-		if v not in vmap:
-			vmap[v] = sbm.verts.new(v.co)
-		vs.append(vmap[v])
-	nf = sbm.faces.new(vs)
-	nf.material_index = fc.material_index
-uv_src = bm.loops.layers.uv.active
-uv_dst = sbm.loops.layers.uv.new("UVMap")
-for fc, nf in zip(blade, sbm.faces):
-	for l_src, l_dst in zip(fc.loops, nf.loops):
-		l_dst[uv_dst].uv = l_src[uv_src].uv
-sbm.to_mesh(sword_me)
-sbm.free()
-bmesh.ops.delete(bm, geom=blade, context="FACES")
-bm.to_mesh(legs.data)
-bm.free()
-sword = bpy.data.objects.new("sword", sword_me)
-bpy.context.scene.collection.objects.link(sword)
-sword_me.materials.append(legs.data.materials[0])
-print("SWORD faces", len(sword_me.polygons))
+def boundary_loops(edges):
+	left, out = set(edges), []
+	while left:
+		stack = [left.pop()]
+		comp = list(stack)
+		while stack:
+			e = stack.pop()
+			for v in e.verts:
+				for g in v.link_edges:
+					if g in left:
+						left.remove(g)
+						comp.append(g)
+						stack.append(g)
+		out.append(comp)
+	return out
 
-shield = parts["2"]
-shield.name = "shield"
+
+def rings(seeds, max_rim, grow):
+	"""Grows each island of seed faces until it is a ring with exactly two rims, one on each side of the sheet, and
+	keeps the rings whose rims are small: those are holes through the sheet."""
+	out = []
+	for comp in islands(seeds):
+		comp = set(comp)
+		for _ in range(grow + 1):
+			edges = {e for f in comp for e in f.edges}
+			verts = {v for f in comp for v in f.verts}
+			rims = boundary_loops([e for e in edges if sum(g in comp for g in e.link_faces) == 1])
+			if len(verts) - len(edges) + len(comp) == 0 and len(rims) == 2:
+				def size(rim):
+					ps = [v.co for e in rim for v in e.verts]
+					return (Vector([max(p[i] for p in ps) - min(p[i] for p in ps) for i in range(3)])).length
+				if all(size(r) < max_rim for r in rims):
+					out.append(comp)
+				break
+			comp |= {g for f in comp for e in f.edges for g in e.link_faces}
+	return out
+
+
+def tunnels(bm, reach=0.15, max_rim=0.22, grow=6):
+	"""Holes through a thin sheet (Tripo models tears in cloth as tunnels), found from the faces of their walls: those
+	look at the opposite wall of the hole from close by."""
+	bm.faces.ensure_lookup_table()
+	bvh = BVHTree.FromBMesh(bm)
+	seen = set()
+	for f in bm.faces:
+		n = f.normal
+		hit = bvh.ray_cast(f.calc_center_median() + n * 1e-4, n, reach)
+		if hit[0] is not None and hit[2] != f.index and bm.faces[hit[2]].normal.dot(n) < -0.3:
+			seen.add(f)
+	return rings(seen, max_rim, grow)
+
+
+def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6):
+	"""Holes through a sheet found from outside: parallel rays from 4 sides; a patch of rays that pass through the
+	model but is closed in by it on every side is a hole. The faces around that line seed a ring no wider than a few
+	times the hole, so a gap between a flap and a leg never takes the cloth around it."""
+	bm.faces.ensure_lookup_table()
+	bvh = BVHTree.FromBMesh(bm)
+	cen = [f.calc_center_median() for f in bm.faces]
+	found = []
+	for k in range(4):
+		az = k * math.pi / 4
+		d = Vector((math.cos(az), math.sin(az), 0))
+		side = Vector((-d.y, d.x, 0))
+		w, h = int(1.9 / step), int((z1 - z0) / step)
+		miss = np.zeros((h, w), bool)
+		for j in range(h):
+			for i in range(w):
+				org = side * (-0.95 + i * step) + Vector((0, 0, z0 + j * step)) - d * 2
+				miss[j, i] = bvh.ray_cast(org, d, 4)[0] is None
+		out = np.zeros_like(miss)
+		out[0], out[-1], out[:, 0], out[:, -1] = miss[0], miss[-1], miss[:, 0], miss[:, -1]
+		while True:  # Flood the open air in from the border; what it cannot reach is closed in.
+			g = out.copy()
+			g[1:] |= out[:-1]; g[:-1] |= out[1:]; g[:, 1:] |= out[:, :-1]; g[:, :-1] |= out[:, 1:]
+			g &= miss
+			if (g == out).all():
+				break
+			out = g
+		left = set(zip(*np.nonzero(miss & ~out)))
+		while left:
+			stack = [left.pop()]
+			comp = list(stack)
+			while stack:
+				y, x = stack.pop()
+				for q in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+					if q in left:
+						left.remove(q)
+						stack.append(q)
+						comp.append(q)
+			ys, xs = np.array(comp).T
+			p = side * (-0.95 + xs.mean() * step) + Vector((0, 0, z0 + ys.mean() * step))
+			hole = math.sqrt(len(comp) / math.pi) * step
+			seeds = set()
+			for f, c in zip(bm.faces, cen):
+				q = c - p
+				if (q - d * q.dot(d)).length < hole + 0.02:
+					seeds.add(f)
+			found += rings(seeds, 4 * hole + 0.05, grow)
+	return found
+
+
+# --- Body: every part but the shield, welded into one closed mesh ----------------------
 body_parts = [parts[k] for k in ("0", "1", "3", "4", "5")]
-
-
-def decimate(o, faces):
-	n = len(o.data.polygons)
-	if n > faces:
-		m = o.modifiers.new("dec", "DECIMATE")
-		m.ratio = faces / n
-		bpy.context.view_layer.objects.active = o
-		with bpy.context.temp_override(object=o):
-			bpy.ops.object.modifier_apply(modifier="dec")
-
-
-# Detail budget: about 20k triangles for the body, a few thousand for the props.
-total = sum(len(o.data.polygons) for o in body_parts)
-for o in body_parts:
-	decimate(o, int(len(o.data.polygons) * 20000 / total))
-decimate(shield, 2500)
-decimate(sword, 1200)
-
 bpy.ops.object.select_all(action="DESELECT")
 for o in body_parts:
 	o.select_set(True)
@@ -108,18 +219,301 @@ bpy.context.view_layer.objects.active = body_parts[0]
 bpy.ops.object.join()
 body = bpy.context.view_layer.objects.active
 body.name = "warrior"
-merge_seams(body)
+
+bm = bmesh.new()
+bm.from_mesh(body.data)
+weld(bm)
+print("BODY welded: open edges", sum(e.is_boundary for e in bm.edges))
+
+# The hip sword lies along tip -> top (measured on this model). Its blade, grip and pommel are everything close to that
+# line; the crossguard is grown from there, but only on the outer side of the sword, so the hip armour behind it stays.
+tip, top = Vector((-0.395, 0.399, 0.348)), Vector((-0.196, -0.191, 1.051))
+axis = (top - tip).normalized()
+blade_len = (top - tip).length
 
 
-def export(objs, name):
+def along(p):
+	t = (p - tip).dot(axis)
+	q = tip + axis * max(-0.02, min(blade_len + 0.3, t))
+	return (q - p).length, t - blade_len
+
+
+def on_sword(v):
+	d, t = along(v.co)
+	return d < (0.035 if t < -0.02 else 0.077)
+
+
+cut = {f for f in bm.faces if all(on_sword(v) for v in f.verts)}
+near = [v.co for v in bm.verts if 0.04 < along(v.co)[0] < 0.13 and -0.27 <= along(v.co)[1] <= -0.08]
+inward = sum(near, Vector()) / len(near) - (tip + axis * (blade_len - 0.17))
+inward = (inward - axis * inward.dot(axis)).normalized()  # From the sword towards the hip.
+
+
+def on_guard(v):
+	d, t = along(v.co)
+	q = tip + axis * (t + blade_len)
+	return -0.27 <= t <= -0.08 and d < 0.13 and (v.co - q).dot(inward) < 0.02
+
+
+front = list(cut)
+while front:
+	grown = []
+	for f in front:
+		for e in f.edges:
+			for g in e.link_faces:
+				if g not in cut and all(on_guard(v) for v in g.verts):
+					cut.add(g)
+					grown.append(g)
+	front = grown
+print("HIP SWORD faces cut", len(cut))
+bmesh.ops.delete(bm, geom=list(cut), context="FACES")
+# Crumbs left by the cut: anything that is no longer part of the body.
+crumbs = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
+bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+# Tears through the tabard and the coat tails show daylight through the model: close them. Holes above the belt are
+# meant (visor slits, belt rings) and stay.
+torn = [r for r in tunnels(bm) if sum((f.calc_center_median() for f in r), Vector()).z / len(r) < 0.9]
+bmesh.ops.delete(bm, geom=list({f for r in torn for f in r}), context="FACES")
+print("BODY crumbs removed", len(crumbs), "tears", len(torn), "caps", close_holes(bm), "open edges", sum(e.is_boundary for e in bm.edges))
+# Some tears slant through the cloth so their walls do not look at each other: look for daylight from outside too.
+for _ in range(12):
+	closed = False
+	for ring in see_through(bm):  # One at a time, and only if the mesh closes again after it.
+		bm.faces.index_update()
+		ids = [f.index for f in ring]
+		trial = bm.copy()
+		trial.faces.ensure_lookup_table()
+		bmesh.ops.delete(trial, geom=[trial.faces[i] for i in ids], context="FACES")
+		caps = close_holes(trial)
+		if not any(e.is_boundary for e in trial.edges):
+			bm.free()
+			bm = trial
+			closed = True
+			print("BODY see-through tear", len(ids), "faces, caps", caps)
+			break
+		trial.free()
+	if not closed:
+		break
+bm.to_mesh(body.data)
+bm.free()
+
+# --- Sword and shield ----------------------------------------------------------------
+shield = parts["2"]
+shield.name = "shield"
+sword_parts = imported(SWORD_SRC)
+bpy.ops.object.select_all(action="DESELECT")
+for o in sword_parts:
+	o.select_set(True)
+bpy.context.view_layer.objects.active = sword_parts[0]
+if len(sword_parts) > 1:
+	bpy.ops.object.join()
+sword = bpy.context.view_layer.objects.active
+sword.name = "sword"
+for o in (shield, sword):
+	bm = bmesh.new()
+	bm.from_mesh(o.data)
+	weld(bm, 1e-5)
+	print(o.name, "holes closed", close_holes(bm))
+	bm.to_mesh(o.data)
+	bm.free()
+
+# Sword: 0.95 m long, lying along +X with the pommel at x = 0. The tip is the end farther from the crossguard, which is
+# the widest cross-section.
+pts = np.array([v.co for v in sword.data.vertices])
+c = pts.mean(axis=0)
+_, _, vt = np.linalg.svd(pts - c, full_matrices=False)
+ax = vt[0]
+t = (pts - c) @ ax
+bins = np.linspace(t.min(), t.max(), 41)
+width = []
+for i in range(40):
+	m = (t >= bins[i]) & (t <= bins[i + 1])
+	q = pts[m] - c - np.outer(t[m], ax)
+	width.append(np.linalg.norm(q, axis=1).max() if m.any() else 0)
+guard_t = (bins[int(np.argmax(width))] + bins[int(np.argmax(width)) + 1]) / 2
+if abs(guard_t - t.min()) > abs(guard_t - t.max()):
+	ax = -ax  # +ax from the pommel to the tip.
+t = (pts - c) @ ax
+wide = vt[1] if abs(np.dot(vt[1], ax)) < 0.5 else vt[2]  # Across the edge: the guard's long side.
+x = Vector(ax)
+y = Vector(wide - ax * np.dot(wide, ax)).normalized()
+frame = Matrix((x, y, x.cross(y))).to_4x4()  # Rows: world -> sword frame.
+k = 0.95 / (t.max() - t.min())
+sword.data.transform(Matrix.Scale(k, 4) @ Matrix.Translation((-float(t.min()), 0, 0)) @ frame @ Matrix.Translation(-Vector(c)))
+xs = [v.co.x for v in sword.data.vertices]
+print("SWORD length", round(max(xs) - min(xs), 3), "pommel at", round(min(xs), 3))
+
+
+def stretched(o):
+	"""Faces whose texture is smeared or squashed: far more or far less texture per square metre than is usual for their
+	material (a corner pulled into another UV island, or all corners onto one texel, often of the black atlas background)."""
+	bm = bmesh.new()
+	bm.from_mesh(o.data)
+	uv = bm.loops.layers.uv.active
+	dens = {}
+	for f in bm.faces:
+		a = f.calc_area()
+		if a > 1e-7:
+			c = [l[uv].uv for l in f.loops]
+			dens.setdefault(f.material_index, []).append((abs((c[1] - c[0]).cross(c[2] - c[0])) / 2 / a, f.index))
+	bad = set()
+	for vals in dens.values():
+		med = float(np.median([d for d, _ in vals]))
+		bad |= {i for d, i in vals if d > 8 * med or d < med / 40}  # Smeared or squashed to a point.
+	bm.free()
+	return bad
+
+
+def textures(o):
+	"""Base colour of each material slot as an array (rows from the bottom, like UVs)."""
+	out = {}
+	for i, m in enumerate(o.data.materials):
+		img = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if m and m.use_nodes else None
+		if img is not None:
+			w, h = img.size
+			out[i] = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+	return out
+
+
+def uv_tris(o):
+	"""(material, UVs of the 3 corners) of every triangle of a triangulated mesh."""
+	me = o.data
+	uvs = np.zeros(len(me.loops) * 2, dtype=np.float32)
+	me.uv_layers.active.data.foreach_get("uv", uvs)
+	uvs = uvs.reshape(-1, 2)
+	mats = np.zeros(len(me.polygons), dtype=np.int32)
+	me.polygons.foreach_get("material_index", mats)
+	start = np.zeros(len(me.polygons), dtype=np.int32)
+	me.polygons.foreach_get("loop_start", start)
+	return mats, uvs[start[:, None] + np.arange(3)[None, :]]
+
+
+def coverage(o, size):
+	"""Texels of each material that the full mesh's UV islands cover (plus a 3 texel margin): the rest of the atlas is
+	background that no surface should show."""
+	mats, tris = uv_tris(o)
+	masks = {}
+	for m in np.unique(mats):
+		w, h = size[m]
+		mask = np.zeros((h, w), dtype=bool)
+		for t in tris[mats == m] * (w - 1, h - 1):
+			x0, y0 = np.floor(t.min(axis=0)).astype(int) - 1
+			x1, y1 = np.ceil(t.max(axis=0)).astype(int) + 1
+			gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+			(ax, ay), (bx, by), (cx, cy) = t
+			d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+			if abs(d) < 1e-12:
+				continue
+			l1 = ((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / d
+			l2 = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / d
+			inside = (l1 > -0.2) & (l2 > -0.2) & (1 - l1 - l2 > -0.2)
+			mask[np.clip(gy[inside], 0, h - 1) % h, np.clip(gx[inside], 0, w - 1) % w] = True
+		for _ in range(3):  # Margin.
+			mask[1:] |= mask[:-1]
+			mask[:-1] |= mask[1:]
+			mask[:, 1:] |= mask[:, :-1]
+			mask[:, :-1] |= mask[:, 1:]
+		masks[m] = mask
+	return masks
+
+
+N_SAMPLE = 14
+BARY = np.array([(a, b, N_SAMPLE - a - b) for a in range(N_SAMPLE + 1) for b in range(N_SAMPLE + 1 - a)], dtype=np.float32) / N_SAMPLE
+
+
+def over_gutter(o, masks):
+	"""Triangles whose UV passes over the atlas background: {face index: a UV point inside it, on its island}."""
+	mats, tris = uv_tris(o)
+	pts = np.einsum("sk,fkd->fsd", BARY, tris)  # (faces, samples, 2)
+	out = {}
+	for m, mask in masks.items():
+		h, w = mask.shape
+		sel = np.nonzero(mats == m)[0]
+		q = pts[sel]
+		on = mask[np.clip((q[..., 1] % 1) * (h - 1), 0, h - 1).astype(int), np.clip((q[..., 0] % 1) * (w - 1), 0, w - 1).astype(int)]
+		mid = tris[sel].mean(axis=1)
+		for k in np.nonzero(~on.all(axis=1) & on.any(axis=1))[0]:
+			good = q[k][on[k]]
+			out[int(sel[k])] = good[np.argmin(np.linalg.norm(good - mid[k], axis=1))]
+	return out
+
+
+def decimate(o, faces):
+	"""Collapse to the budget. Triangles that then reach across a UV seam (smeared, squashed, or passing over the
+	background of the atlas) take one flat colour: from inside themselves, or from the biggest healthy face next to them.
+	Taking the UVs again from the full mesh smears far more."""
+	n = len(o.data.polygons)
+	if n <= faces:
+		return
+	bpy.context.view_layer.objects.active = o
+	with bpy.context.temp_override(object=o, active_object=o):
+		bpy.ops.object.mode_set(mode="EDIT")
+		bpy.ops.mesh.select_all(action="SELECT")
+		bpy.ops.mesh.quads_convert_to_tris()
+		bpy.ops.object.mode_set(mode="OBJECT")
+	tex = textures(o)
+	masks = coverage(o, {m: (t.shape[1], t.shape[0]) for m, t in tex.items()})
+	m = o.modifiers.new("dec", "DECIMATE")
+	m.ratio = faces / len(o.data.polygons)
+	m.use_collapse_triangulate = True
+	with bpy.context.temp_override(object=o, active_object=o):
+		bpy.ops.object.modifier_apply(modifier="dec")
+	gutter = over_gutter(o, masks)
+	bad_ids = stretched(o)
+	bm = bmesh.new()
+	bm.from_mesh(o.data)
+	bm.faces.ensure_lookup_table()
+	uv = bm.loops.layers.uv.active
+	for i, q in gutter.items():
+		if i not in bad_ids:
+			for l in bm.faces[i].loops:
+				l[uv].uv = Vector(q)
+	bad = {bm.faces[i] for i in bad_ids}
+	for comp in islands(bad):
+		rim = {g for f in comp for e in f.edges for g in e.link_faces if g not in bad}
+		if rim:
+			src = max(rim, key=lambda g: g.calc_area())
+			mid = sum((l[uv].uv for l in src.loops), Vector((0, 0))) / len(src.loops)
+			for f in comp:
+				f.material_index = src.material_index
+				for l in f.loops:
+					l[uv].uv = mid
+	weld(bm, 1e-5)
+	# Where a collapse folds the surface onto itself two faces end up on the same corners; Blender drops one of them
+	# later, which opens the mesh. Take both away and cap the hole.
+	keys = {}
+	for f in bm.faces:
+		keys.setdefault(frozenset(f.verts), []).append(f)
+	bmesh.ops.delete(bm, geom=[f for fs in keys.values() if len(fs) > 1 for f in fs], context="FACES")
+	caps = close_holes(bm)
+	bm.to_mesh(o.data)
+	bm.free()
+	print("DECIMATE", o.name, "caps", caps, n, "->", len(o.data.polygons), "flat-coloured: smeared", len(bad), "over the atlas background",
+		len(gutter), "left", len(over_gutter(o, masks)))
+
+
+# Detail budget: about 20k triangles for the body, a few thousand for the props. Closed meshes keep closed.
+decimate(body, 20000)
+decimate(shield, 2500)
+decimate(sword, 1500)
+for o in list(bpy.data.objects):
+	if o not in (body, sword, shield):
+		bpy.data.objects.remove(o)
+
+
+def export(o, name):
 	bpy.ops.object.select_all(action="DESELECT")
-	for o in objs:
-		o.select_set(True)
+	o.select_set(True)
 	bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name), use_selection=True, export_format="GLB")
 
 
-export([body], "body.glb")
-export([sword], "sword.glb")
-export([shield], "shield.glb")
+export(body, "body.glb")
+export(sword, "sword.glb")
+export(shield, "shield.glb")
 for o in (body, sword, shield):
-	print("OUT", o.name, len(o.data.polygons), [round(x, 3) for x in o.dimensions])
+	bm = bmesh.new()
+	bm.from_mesh(o.data)
+	weld(bm, 1e-5)
+	print("OUT", o.name, len(o.data.polygons), "faces, open edges", sum(e.is_boundary for e in bm.edges), [round(x, 3) for x in o.dimensions])
+	bm.free()
