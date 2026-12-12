@@ -536,13 +536,13 @@ func _tab_player() -> void:
 	var f := _flow(v)
 	_btn(f, "Ulecz / wskrześ", func() -> void: _me().restore(_me().max_hp))
 	_btn(f, "Rana −25", func() -> void: _me().hurt(25.0, _me().global_position))
-	_head(v, "Pasek życia (kolor, bicie serca, ramka pancerza)")
+	_head(v, "Pasek życia (kolor, bicie serca, strata i leczenie)")
 	f = _flow(v)
 	for share: float in [1.0, 0.6, 0.4, 0.2, 0.08]:
 		_btn(f, "Życie %d%%" % roundi(share * 100.0), set_hp.bind(share))
 	_btn(f, "Cios −15 (mimo nieśmiertelności)", func() -> void: set_hp(maxf(0.01, (_me().hp - 15.0) / _me().max_hp)))
 	_btn(f, "Pokaż / ukryj wiersz drużyny", func() -> void: _game().hud.preview_mate = not _game().hud.preview_mate)
-	_head(v, "Pancerz (ramka paska, znaczek, nad głową manekina)")
+	_head(v, "Pancerz (ikona przy pasku, w drużynie i nad głową manekina)")
 	f = _flow(v)
 	for r in 5:
 		_btn(f, "%d  %s" % [r, Items.get_name_of("armor_%d" % r)], give.bind("armor_%d" % r)).add_theme_color_override("font_color", ArmorBadge.tint(r).lightened(0.2))
@@ -1108,7 +1108,7 @@ func _drive_mannequin() -> void:
 	var st := _mannequin_state
 	var plate := mannequin.get_node_or_null("Nameplate") as Nameplate
 	if plate:
-		plate.set_armor(Items.rarity_of(_me().inv.armor))  # Wears your armour, as a team mate would see it.
+		plate.set_armor(Items.rarity_of(_me().inv.armor))  # Wears your armour icon, as a team mate would see it.
 	mannequin.play_state(st in ["walk", "run"], st == "block", st == "down", 4.5 if st == "run" else 1.2)
 
 

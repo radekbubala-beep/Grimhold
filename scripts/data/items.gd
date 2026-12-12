@@ -55,7 +55,7 @@ static func _build() -> Dictionary:
 				"desc": "Obrażenia +%d%%." % roundi((WEAPON_POWER[r] - 1.0) * 100.0) if r > 0 else ""}
 	var armors := ["Podróżny strój", "Skórzany pancerz", "Kolczuga", "Zbroja zmierzchu", "Zbroja pierwszego strażnika"]
 	for r in 5:
-		db["armor_%d" % r] = {"name": armors[r], "kind": "armor", "stack": 1, "icon": "armor", "rarity": r,
+		db["armor_%d" % r] = {"name": armors[r], "kind": "armor", "stack": 1, "icon": "armor_%d" % r, "rarity": r,
 			"color": RARITY_COLORS[r], "desc": "Otrzymywane obrażenia −%d%%." % roundi(ARMOR_POWER[r] * 100.0) if r > 0 else ""}
 	return db
 

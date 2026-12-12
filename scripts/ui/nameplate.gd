@@ -1,13 +1,16 @@
 class_name Nameplate
 extends Node3D
-## Nick above another player's head, and the armour badge above it (hidden without armour).
+## Nick above another player's head, and the icon of the armour worn above it (hidden without armour).
+## The icon is the same ArmorBadge as in the HUD, drawn once into a small viewport whenever the armour changes.
 
 const HEIGHT := 2.35
+const PX := 96
 
 var label := Label3D.new()
 var badge := Sprite3D.new()
-var digit := Label3D.new()
 var rarity := -1
+var _view := SubViewport.new()
+var _icon := ArmorBadge.make(PX)
 
 
 static func make(nick: String, c: Color) -> Nameplate:
@@ -21,20 +24,17 @@ static func make(nick: String, c: Color) -> Nameplate:
 	n.label.modulate = c.lightened(0.35)
 	n.label.position.y = HEIGHT
 	n.add_child(n.label)
-	n.badge.texture = ArmorBadge.texture()
+	n._view.size = Vector2i(PX, PX)
+	n._view.transparent_bg = true
+	n._view.disable_3d = true
+	n._view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	n._view.add_child(n._icon)
+	n.add_child(n._view)
+	n.badge.texture = n._view.get_texture()
 	n.badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	n.badge.pixel_size = 0.0044
+	n.badge.pixel_size = 0.0034
 	n.badge.position.y = HEIGHT + 0.27
-	n.badge.no_depth_test = false
 	n.add_child(n.badge)
-	n.digit.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	n.digit.pixel_size = 0.003
-	n.digit.font_size = 52
-	n.digit.outline_size = 8
-	n.digit.position.y = HEIGHT + 0.28
-	n.digit.render_priority = 1
-	n.digit.outline_render_priority = 0
-	n.add_child(n.digit)
 	n.set_armor(0)
 	return n
 
@@ -44,8 +44,5 @@ func set_armor(r: int) -> void:
 		return
 	rarity = r
 	badge.visible = r > 0
-	digit.visible = r > 0
-	var c := ArmorBadge.tint(r)
-	badge.modulate = c
-	digit.text = str(r)
-	digit.modulate = c.lightened(0.55)
+	_icon.rarity = r
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE

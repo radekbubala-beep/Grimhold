@@ -3,7 +3,7 @@ extends Control
 ## Value bar with depth: a shaded fill, a "recent loss" chunk that waits and then drains, a glow where a heal is
 ## still filling in, a slow sheen, and an optional caption.
 ## A health bar (health = true) also changes colour with the share of health left, flashes and shakes when hit and
-## beats like a heart when low. armor >= 0 draws a frame in the colour of that armour rarity (see ArmorBadge).
+## beats like a heart when low. Kept quiet on purpose: a thin dark frame, no gloss, so it suits the grim look.
 
 const HOLD := 0.45  ## Seconds the lost chunk stays before it drains.
 const DRAIN := 0.9  ## Share of the bar per second the lost chunk drains.
@@ -18,7 +18,6 @@ var color := UI.BLOOD
 var caption := ""
 var show_numbers := false
 var health := false
-var armor := -1  ## Armour rarity framing the bar, -1 = plain frame.
 var ticks := 0  ## Faint notches splitting the bar into this many parts (0 = none).
 
 var _shown := -1.0  ## Displayed fill, catches up with a heal.
@@ -126,7 +125,7 @@ func _draw() -> void:
 		if _flash > 0.0:
 			draw_rect(Rect2(0, 0, w * _shown, h), Color(1, 1, 1, _flash * 0.45))
 		# Bright leading edge.
-		draw_rect(Rect2(w * _shown - 1.0, 0, 1.0, h), Color(fill.lightened(0.5), 0.6))
+		draw_rect(Rect2(w * _shown - 1.0, 0, 1.0, h), Color(fill.lightened(0.35), 0.4))
 	for i in range(1, ticks):
 		var x := roundf(w * i / ticks)
 		draw_rect(Rect2(x, 1, 1, h - 2), Color(0, 0, 0, 0.35))
@@ -143,14 +142,14 @@ func _draw_back(w: float, h: float) -> void:
 
 ## A flat colour lit from above: light top band, darker bottom.
 func _shade(r: Rect2, c: Color) -> void:
-	var top := c.lightened(0.18)
-	var bottom := c.darkened(0.32)
+	var top := c.lightened(0.08)
+	var bottom := c.darkened(0.38)
 	var mid := r.position.y + r.size.y * 0.45
 	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x, mid), Vector2(r.position.x, mid)]),
 		PackedColorArray([top, top, c, c]))
 	draw_polygon(PackedVector2Array([Vector2(r.position.x, mid), Vector2(r.end.x, mid), r.end, Vector2(r.position.x, r.end.y)]),
 		PackedColorArray([c, c, bottom, bottom]))
-	draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(1.0, r.size.y * 0.1))), Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 1.0)), Color(1, 1, 1, 0.07))
 
 
 ## A slanted band of light sweeping over the fill every few seconds.
@@ -165,33 +164,16 @@ func _sheen(end: float, h: float) -> void:
 	for q: Vector2 in [Vector2(x, 0), Vector2(x + band, 0), Vector2(x + band - h * 0.6, h), Vector2(x - h * 0.6, h)]:
 		pts.append(Vector2(clampf(q.x, 0.0, end), q.y))
 	if pts[1].x - pts[0].x > 0.5 or pts[2].x - pts[3].x > 0.5:
-		draw_colored_polygon(pts, Color(1, 1, 1, 0.09))
+		draw_colored_polygon(pts, Color(1, 1, 1, 0.045))
 
 
 func _draw_frame(w: float, h: float, thump: float) -> void:
 	var r := Rect2(0, 0, w, h)
 	if thump > 0.0:
 		for i in 3:
-			draw_rect(r.grow(2.0 + i * 2.0), Color(1.0, 0.2, 0.15, thump * (0.28 - i * 0.08)), false, 2.0)
-	if armor < 1:
-		draw_rect(r, Color(0, 0, 0, 0.85), false, 1.0)
-		if armor == 0:
-			draw_rect(r.grow(1.0), Color(UI.LINE, 0.6), false, 1.0)
-		return
-	var c := ArmorBadge.tint(armor)
-	if armor >= 4:
-		var glow := 0.5 + 0.5 * sin(_time * 2.4)
-		for i in 3:
-			draw_rect(r.grow(3.0 + i * 2.0), Color(c, (0.22 - i * 0.06) * (0.6 + 0.4 * glow)), false, 2.0)
-	draw_rect(r.grow(2.0), c.darkened(0.25), false, 2.0)
-	draw_rect(r.grow(3.0), Color(0, 0, 0, 0.6), false, 1.0)
-	draw_rect(r, Color(0, 0, 0, 0.7), false, 1.0)
-	draw_rect(Rect2(-2, -2, w + 4, 1), c.lightened(0.35))  # Lit top edge.
-	if armor >= 3:
-		var s := minf(5.0, h * 0.4)
-		for p: Vector2 in [Vector2(-3, -3), Vector2(w + 3 - s, -3), Vector2(-3, h + 3 - s), Vector2(w + 3 - s, h + 3 - s)]:
-			draw_rect(Rect2(p, Vector2(s, s)), c.lightened(0.2))
-			draw_rect(Rect2(p, Vector2(s, s)), Color(0, 0, 0, 0.7), false, 1.0)
+			draw_rect(r.grow(1.0 + i * 1.5), Color(0.8, 0.1, 0.08, thump * (0.2 - i * 0.06)), false, 1.5)
+	draw_rect(r, Color(0, 0, 0, 0.9), false, 1.0)
+	draw_rect(r.grow(1.0), Color(1, 1, 1, 0.06), false, 1.0)
 
 
 func _draw_text(w: float, h: float) -> void:

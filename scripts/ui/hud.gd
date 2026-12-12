@@ -123,17 +123,16 @@ func _build_hud() -> void:
 	_team = UI.vbox(left, 8)
 	_team.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Bottom left: vitals. The armour badge sits at the left end of the health bar, its frame takes the rarity colour.
+	# Bottom left: vitals. The icon of the worn armour, in its rarity colour, sits left of the health bar.
 	var y := -118 if me.max_mana > 0.0 else -92
 	var x := 72
 	_at(UI.hud_label(me.info().name, 20, me.info().color.lightened(0.3), true), Vector2(0, 1), Vector2(x, y - 34), Vector2(200, 28))
 	_armor_name = _at(UI.hud_label("", 15, UI.DIM), Vector2(0, 1), Vector2(x + 140, y - 30), Vector2(200, 24))
 	_armor_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_armor_badge = _at(ArmorBadge.make(42), Vector2(0, 1), Vector2(22, y - 9), Vector2(42, 47))
+	_armor_badge = _at(ArmorBadge.make(46), Vector2(0, 1), Vector2(20, y - 9), Vector2(46, 46))
 	_hp = _at(Bar.make(340, 28, UI.BLOOD), Vector2(0, 1), Vector2(x, y), Vector2(340, 28))
 	_hp.show_numbers = true
 	_hp.health = true
-	_hp.ticks = 4
 	_sta = _at(Bar.make(340, 14, UI.STAMINA), Vector2(0, 1), Vector2(x, y + 36), Vector2(340, 14))
 	_mp = _at(Bar.make(340, 14, UI.MANA), Vector2(0, 1), Vector2(x, y + 56), Vector2(340, 14))
 	_mp.visible = me.max_mana > 0.0
@@ -390,7 +389,6 @@ func _process(delta: float) -> void:
 
 	_hp.put(me.hp, me.max_hp)
 	var ar := Items.rarity_of(me.inv.armor)
-	_hp.armor = ar
 	_armor_badge.rarity = ar
 	_armor_name.text = "%s   −%d%%" % [Items.get_name_of(me.inv.armor), roundi(Items.ARMOR_POWER[ar] * 100.0)] if ar > 0 else "bez pancerza"
 	_armor_name.add_theme_color_override("font_color", ArmorBadge.tint(ar).lightened(0.15) if ar > 0 else Color(UI.DIM, 0.7))
@@ -520,7 +518,7 @@ func _update_team(g: Game, me: Player) -> void:
 		if not _team_rows.has(key):
 			var h := UI.hbox(_team, 8)
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var badge := ArmorBadge.make(24)
+			var badge := ArmorBadge.make(30)
 			badge.size_flags_vertical = Control.SIZE_SHRINK_END
 			h.add_child(badge)
 			var v := UI.vbox(h, 3)
@@ -538,7 +536,6 @@ func _update_team(g: Game, me: Player) -> void:
 		row[0].add_theme_color_override("font_color", UI.BLOOD.lightened(0.3) if p.downed else p.info().color.lightened(0.35))
 		row[1].put(p.hp, p.max_hp)
 		var r := Items.rarity_of(p.inv.armor) if p == me else p.armor_r
-		row[1].armor = r
 		row[2].rarity = r
 	for key: int in _team_rows.keys():
 		if not keep.has(key):

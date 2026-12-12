@@ -158,10 +158,11 @@ func _sandbox() -> void:
 	# Health bar and armour in the HUD.
 	var hud := g.hud
 	await frames(2)
-	ok(hud._hp.armor == 4 and hud._armor_badge.rarity == 4 and p.armor_r == 4, "pancerz 4: ramka paska, znaczek i stan u wszystkich")
+	ok(hud._armor_badge.rarity == 4 and p.armor_r == 4, "pancerz 4: ikona przy pasku i stan u wszystkich")
+	ok(ArmorBadge.icon_of(4) == "armor_4" and Items.DB.armor_4.icon == "armor_4", "kazdy pancerz ma wlasna ikone")
 	t.give("armor_0")
 	await frames(2)
-	ok(hud._hp.armor == 0 and p.armor_r == 0 and hud._armor_name.text == "bez pancerza", "bez pancerza: zwykla ramka")
+	ok(hud._armor_badge.rarity == 0 and p.armor_r == 0 and hud._armor_name.text == "bez pancerza", "bez pancerza: ikona zwyklego stroju")
 	t.give("armor_2")
 	t.set_hp(1.0)
 	await frames(2)
@@ -183,7 +184,7 @@ func _sandbox() -> void:
 	ok(absf(hud._hp._shown - 1.0) < 0.01, "i dochodzi do pelna")
 	hud.preview_mate = true
 	await frames(2)
-	ok(hud._team_rows.has(-1) and hud._team_rows[-1][2].rarity == 2 and hud._team_rows[-1][1].armor == 2, "wiersz druzyny ze znaczkiem pancerza")
+	ok(hud._team_rows.has(-1) and hud._team_rows[-1][2].rarity == 2, "wiersz druzyny z ikona pancerza")
 	await shot("hud_armor")
 	hud.preview_mate = false
 	await frames(2)
@@ -191,7 +192,7 @@ func _sandbox() -> void:
 	t.spawn_mannequin()
 	await frames(2)
 	var plate: Nameplate = t.mannequin.get_node("Nameplate")
-	ok(plate.rarity == 2 and plate.badge.visible, "znaczek pancerza nad glowa (manekin nosi twoj pancerz)")
+	ok(plate.rarity == 2 and plate.badge.visible, "ikona pancerza nad glowa (manekin nosi twoj pancerz)")
 	if _out != "":
 		t.give("armor_4")
 		await secs(0.3)

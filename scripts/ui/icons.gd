@@ -52,6 +52,41 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			line.call([0.2, 0.9, 0.62, 0.36], dark, 1.3)
 			dot.call(0.68, 0.28, 0.17)
 			dot.call(0.68, 0.28, 0.07, Color.WHITE)
+		"armor_0":  # Travelling clothes: a hooded cloak over a belted tunic.
+			poly.call([0.5, 0.08, 0.66, 0.18, 0.7, 0.36, 0.88, 0.9, 0.12, 0.9, 0.3, 0.36, 0.34, 0.18], dark)
+			dot.call(0.5, 0.27, 0.085, Color(0, 0, 0, 0.55))
+			poly.call([0.41, 0.42, 0.59, 0.42, 0.65, 0.88, 0.35, 0.88])
+			line.call([0.37, 0.63, 0.63, 0.63], dark, 1.1)
+		"armor_1":  # Leather jerkin: laced V-neck, padded shoulders.
+			poly.call([0.24, 0.22, 0.4, 0.16, 0.5, 0.36, 0.6, 0.16, 0.76, 0.22, 0.74, 0.88, 0.26, 0.88])
+			poly.call([0.12, 0.34, 0.2, 0.2, 0.38, 0.16, 0.32, 0.36], dark)
+			poly.call([0.88, 0.34, 0.8, 0.2, 0.62, 0.16, 0.68, 0.36], dark)
+			for i in 3:
+				var y := 0.44 + i * 0.13
+				line.call([0.44, y, 0.56, y + 0.08], dark, 0.8)
+				line.call([0.56, y, 0.44, y + 0.08], dark, 0.8)
+		"armor_2":  # Chainmail shirt: short sleeves, rows of rings.
+			poly.call([0.22, 0.2, 0.4, 0.14, 0.6, 0.14, 0.78, 0.2, 0.94, 0.5, 0.78, 0.55, 0.75, 0.9, 0.25, 0.9, 0.22, 0.55, 0.06, 0.5])
+			dot.call(0.5, 0.15, 0.08, dark)
+			for row in 6:
+				for col in 5:
+					var x := 0.32 + col * 0.09 + (0.045 if row % 2 == 1 else 0.0)
+					if x < 0.72:
+						dot.call(x, 0.3 + row * 0.1, 0.024, dark)
+		"armor_3":  # Plate of the dusk: ridged breastplate, round pauldrons.
+			poly.call([0.3, 0.22, 0.7, 0.22, 0.77, 0.5, 0.66, 0.88, 0.34, 0.88, 0.23, 0.5])
+			poly.call([0.06, 0.44, 0.1, 0.26, 0.3, 0.18, 0.37, 0.34, 0.22, 0.46], dark)
+			poly.call([0.94, 0.44, 0.9, 0.26, 0.7, 0.18, 0.63, 0.34, 0.78, 0.46], dark)
+			line.call([0.5, 0.25, 0.5, 0.85], dark)
+			line.call([0.3, 0.66, 0.7, 0.66], dark)
+			arc.call(0.5, 0.42, 0.08, 100, 260, dark, 0.9)  # A sinking moon.
+		"armor_4":  # Armour of the first guardian: crowned great helm.
+			poly.call([0.24, 0.9, 0.22, 0.32, 0.32, 0.17, 0.68, 0.17, 0.78, 0.32, 0.76, 0.9])
+			poly.call([0.28, 0.19, 0.33, 0.04, 0.41, 0.15, 0.5, 0.02, 0.59, 0.15, 0.67, 0.04, 0.72, 0.19], dark)
+			poly.call([0.28, 0.44, 0.72, 0.44, 0.72, 0.51, 0.28, 0.51], dark)
+			poly.call([0.465, 0.44, 0.535, 0.44, 0.535, 0.8, 0.465, 0.8], dark)
+			for p: Vector2 in [Vector2(0.32, 0.66), Vector2(0.68, 0.66), Vector2(0.32, 0.8), Vector2(0.68, 0.8)]:
+				dot.call(p.x, p.y, 0.025, dark)
 		"armor", "shield":
 			poly.call([0.18, 0.18, 0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9, 0.2, 0.55])
 			poly.call([0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9], dark)
