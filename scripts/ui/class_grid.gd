@@ -1,30 +1,31 @@
 class_name ClassGrid
 extends ScrollContainer
-## Tiles of every class in Classes.ORDER. Up to ROWS rows are shown at once, more of them scroll.
+## Tiles of every class in Classes.ORDER. Up to `rows` rows are shown at once, more of them scroll.
 
 signal picked(cls: String)
 
 const GAP := 12
-const ROWS := 4
 
 var tiles := {}  ## class -> Button
 var _notes := {}  ## class -> Label
 var _columns := 3
 var _tile := Vector2(140, 140)
+var _rows := 4  ## Shown at once; more of them scroll.
 
 
-static func make(columns: int, tile: Vector2) -> ClassGrid:
+static func make(columns: int, tile: Vector2, rows := 4) -> ClassGrid:
 	var g := ClassGrid.new()
 	g._columns = columns
 	g._tile = tile
+	g._rows = rows
 	return g
 
 
 func _ready() -> void:
 	horizontal_scroll_mode = SCROLL_MODE_DISABLED
-	var rows := mini(ROWS, ceili(float(Classes.ORDER.size()) / _columns))
+	var rows := mini(_rows, ceili(float(Classes.ORDER.size()) / _columns))
 	custom_minimum_size = Vector2(_columns, rows) * (_tile + Vector2.ONE * GAP) - Vector2.ONE * GAP
-	if Classes.ORDER.size() > ROWS * _columns:
+	if Classes.ORDER.size() > _rows * _columns:
 		custom_minimum_size.x += get_v_scroll_bar().get_combined_minimum_size().x
 	var grid := GridContainer.new()
 	grid.columns = _columns

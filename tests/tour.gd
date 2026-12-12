@@ -64,8 +64,10 @@ func _tour() -> void:
 	get_tree().current_scene._show_coop()
 	await shot("02_coop")
 	Net.start_solo()
-	await secs(0.4)
+	await secs(2.2)  # The warrior raises its sword on the stage.
 	await shot("03_lobby_warrior")
+	await secs(3.0)
+	await shot("03a_lobby_warrior_ready")
 	var screen := MasteryScreen.new()
 	get_tree().current_scene.add_child(screen)
 	await shot("03b_mastery_classes")

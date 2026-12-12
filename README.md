@@ -19,10 +19,26 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie są w menu głównym.
 - **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
   więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
-- **Plan: modele klas, skiny i scena na ekranie startu.** Każda klasa dostanie dopracowany model, a potem osobne skiny.
-  Po kliknięciu klasy na ekranie startu stoi jej model w mocnym świetle, z portretami klas obok. Najpierw wybieramy kierunek
-  artystyczny: koncepty wojownika w trzech stylach (low-poly, stylizowany bohater, mroczny realizm) z Blendera
-  (`tools/art/warrior_concepts.py`) i z Tripo leżą w `art/concepts/warrior` (`compare_front.png`, `compare_back.png`).
+- **Modele klas i scena na ekranie startu.** Kierunek artystyczny: **mroczny realizm** z Tripo (wybrany z konceptów w
+  `art/concepts/warrior`, `compare_front.png`, `compare_back.png`). Wszystkie klasy i potwory robimy w tym stylu, tym samym
+  opisem stylu w Tripo, żeby gra wyglądała spójnie.
+  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 20 tys. trójkątów, szkielet,
+    oddzielny miecz w prawej dłoni i tarczę na lewym przedramieniu. Ma 7 animacji: stoi, idzie, biegnie, blokuje, tnie,
+    leży powalony oraz pokaz na ekran startu (unosi miecz).
+  - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
+    ruchu: chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. Broń znika, gdy ręce są puste.
+    Klasy bez modelu (łucznik, mag) mają na razie bryły, z tymi samymi wywołaniami.
+  - **Ekran startu** ma scenę 3D (`ShowStage`) między siatką klas a podklasami. Wybrana klasa wchodzi na oświetlone podium,
+    robi pokaz i zostaje w gotowości z bronią w rękach. Tylne światło ma kolor klasy, a postać można obracać myszą.
+  - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji i do chowania broni.
+  - **Jak powstaje model** (do powtórzenia dla następnych klas):
+    1. Tripo: model z opisu, potem `segment_model`.
+    2. `tools/art/warrior_prep.py` (Blender): skala 1,8 m, wycięcie broni z ciała, decymacja.
+    3. Tripo: import ciała, `rig_model` (biped) i `retarget_model` z animacjami.
+    4. `tools/art/warrior_assemble.py` (Blender): klipy w miejscu, broń przypięta do kości, eksport GLB.
+
+    Źródła (rig, klipy, części) leżą w `art/warrior_src`.
+  - Dalej: modele łucznika i maga, potem skiny dla każdej klasy osobno (podmiana tekstur albo całych modeli w `ClassBody.MODELS`).
 
 | Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
 | --- | --- | --- | --- |

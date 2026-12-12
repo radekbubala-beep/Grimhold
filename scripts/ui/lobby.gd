@@ -1,6 +1,6 @@
 extends Control
-## Start of a run, read from top to bottom: class, subclass, abilities, start. Everything is filled from Classes and
-## Mastery, so a new class appears here by itself.
+## Start of a run, read from left to right: class, its model on a stage, subclass and abilities, party and start.
+## Everything is filled from Classes and Mastery, so a new class appears here by itself.
 
 const KEYS: Array[String] = ["Q", "R", "F"]
 
@@ -10,6 +10,7 @@ var _ways := {}  ## class -> subclass whose nodes are shown (also before one is 
 var _held := ""  ## Ability waiting to change places with the next one clicked.
 var _ready_flag := false
 var _grid: ClassGrid
+var _stage: ShowStage
 var _party: VBoxContainer
 var _class_icon: IconRect
 var _class_name: Label
@@ -37,10 +38,11 @@ func _ready() -> void:
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 56 if side in ["left", "right"] else 40)
+		m.add_theme_constant_override("margin_" + side, 40)
 	add_child(m)
-	var cols := UI.hbox(m, 40)
+	var cols := UI.hbox(m, 24)
 	_build_left(UI.vbox(cols, 16))
+	_build_stage(UI.vbox(cols, 8))
 	var main := UI.vbox(cols, 16)
 	main.size_flags_horizontal = SIZE_EXPAND_FILL
 	_build_main(main)
@@ -58,28 +60,33 @@ func _ready() -> void:
 
 func _build_left(v: VBoxContainer) -> void:
 	v.add_child(UI.label("Wybierz klasę", 34, UI.BONE, true))
-	_grid = ClassGrid.make(3, Vector2(140, 140))
+	_grid = ClassGrid.make(2, Vector2(124, 124), 6)
 	_grid.picked.connect(_select)
 	v.add_child(_grid)
 
 
-func _build_main(v: VBoxContainer) -> void:
-	var head := UI.hbox(v, 20)
-	_class_icon = IconRect.make("", 84, UI.BONE)
+## The class model on its stage, its name and the meters to compare classes.
+func _build_stage(v: VBoxContainer) -> void:
+	v.custom_minimum_size.x = 420
+	_stage = ShowStage.new()
+	_stage.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(_stage)
+	var head := UI.hbox(v, 14)
+	_class_icon = IconRect.make("", 44, UI.BONE)
+	_class_icon.size_flags_vertical = SIZE_SHRINK_CENTER
 	head.add_child(_class_icon)
-	var names := UI.vbox(head, 0)
-	names.size_flags_horizontal = SIZE_EXPAND_FILL
-	_class_name = UI.label("", 42, UI.BONE, true)
-	names.add_child(_class_name)
-	_class_note = UI.label("", 18, UI.DIM)
-	names.add_child(_class_note)
+	_class_name = UI.label("", 40, UI.BONE, true)
+	head.add_child(_class_name)
+	_class_note = UI.label("", 17, UI.DIM)
+	v.add_child(_class_note)
 	_stats = GridContainer.new()
 	_stats.columns = 4
 	_stats.add_theme_constant_override("h_separation", 12)
 	_stats.add_theme_constant_override("v_separation", 6)
-	head.add_child(_stats)
+	v.add_child(_stats)
 
-	v.add_child(_gap(4))
+
+func _build_main(v: VBoxContainer) -> void:
 	var title := UI.hbox(v, 16)
 	title.add_child(UI.label("Podklasa", 24, UI.BONE, true))
 	_path_hint = UI.label("", 16, UI.DIM)
@@ -202,6 +209,7 @@ func _show_class() -> void:
 	_class_icon.tint = Color(d.color).lightened(0.25)
 	_class_name.text = d.name
 	_class_note.text = "%s   ·   %s" % [Progress.mastery_text(Settings.mastery(_cls)), d.level]
+	_stage.show_class(_cls)
 	_fill_stats(d)
 	_fill_paths()
 	_fill_nodes()

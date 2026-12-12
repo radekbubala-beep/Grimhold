@@ -59,9 +59,9 @@ var builder: Builder
 
 var _net_pos := Vector3.ZERO
 var _net_pitch := 0.0
-var _body := Node3D.new()
-var _arm := Node3D.new()
-var _gear: Array[Node3D] = []  ## Weapon seen by the other players.
+var _body: ClassBody  ## What the other players see (model or greybox), see ClassBody.
+var _seen_from := Vector3.ZERO  ## Last position, for the speed of the walk animation.
+var _seen_speed := 0.0
 var _shape: CollisionShape3D
 
 
@@ -154,23 +154,9 @@ func _ready() -> void:
 
 
 func _build_body() -> void:
+	_body = ClassBody.make(cls)
 	add_child(_body)
-	var c: Color = info().color
-	Grey.capsule(_body, 0.34, 1.5, Vector3(0, 0.75, 0), Grey.flat(c.darkened(0.25)))
-	Grey.ball(_body, 0.24, Vector3(0, 1.62, 0), Grey.flat(Color("c9a98a")))
-	Grey.box(_body, Vector3(0.5, 0.75, 0.06), Vector3(0, 0.95, -0.33), Grey.flat(c))
-	_arm.position = Vector3(0.42, 1.2, -0.1)
-	_body.add_child(_arm)
-	match cls:
-		"warrior":
-			_gear.append(Grey.box(_arm, Vector3(0.07, 0.9, 0.04), Vector3(0, 0.35, -0.25), Grey.flat(Color("aab0b6"))))
-			_gear.append(Grey.box(_body, Vector3(0.08, 0.7, 0.55), Vector3(-0.45, 1.0, -0.2), Grey.flat(c.darkened(0.4))))
-		"archer":
-			_gear.append(Grey.box(_arm, Vector3(0.05, 1.3, 0.05), Vector3(0, 0.0, -0.3), Grey.flat(Color("6e5a42"))))
-		"mage":
-			_gear.append(Grey.cyl(_arm, 0.04, 0.04, 1.7, Vector3(0, 0.1, -0.25), Grey.flat(Color("6e5a42"))))
-			_gear.append(Grey.ball(_arm, 0.13, Vector3(0, 1.0, -0.25), Grey.flat(c, 2.0)))
-			Grey.cyl(_body, 0.0, 0.42, 0.6, Vector3(0, 2.0, 0), Grey.flat(c.darkened(0.3)))
+	_seen_from = global_position
 	var tag := Label3D.new()
 	tag.text = nick
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -178,14 +164,14 @@ func _build_body() -> void:
 	tag.pixel_size = 0.004
 	tag.font_size = 44
 	tag.outline_size = 10
-	tag.modulate = c.lightened(0.35)
-	_body.add_child(tag)
+	tag.modulate = Color(info().color).lightened(0.35)
+	add_child(tag)
 	show_armed(false)
 
 
 func show_armed(on: bool) -> void:
-	for n in _gear:
-		n.visible = on
+	if _body:
+		_body.set_armed(on)
 
 
 # --- Movement -------------------------------------------------------------------
@@ -219,6 +205,7 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(_net_pos, k)
 		rotation.y = lerp_angle(rotation.y, yaw, k)
 		head.rotation.x = lerpf(head.rotation.x, _net_pitch, k)
+		_animate_body(delta)
 		return
 	rotation.y = yaw
 	head.rotation.x = pitch
@@ -230,6 +217,16 @@ func _physics_process(delta: float) -> void:
 	if _send_t <= 0.0 and Game.inst.started:
 		_send_t = 0.05
 		_net_move.rpc(global_position, yaw, pitch, F_BLOCK if blocking else 0)
+
+
+## Another player's body follows what that player does: walking, running, blocking, lying downed.
+func _animate_body(delta: float) -> void:
+	if _body == null or delta <= 0.0:
+		return
+	var moved := (global_position - _seen_from) * Vector3(1, 0, 1)
+	_seen_from = global_position
+	_seen_speed = lerpf(_seen_speed, moved.length() / delta, 1.0 - exp(-10.0 * delta))
+	_body.play_state(_seen_speed > 0.4, blocking, downed, _seen_speed)
 
 
 ## Runs on every peer: the local player hears itself, the others are placed in the world.
@@ -381,9 +378,8 @@ func swing_fx() -> void:
 	if multiplayer.get_remote_sender_id() != pid or local:
 		return
 	Sfx.at("swing", global_position, 0.0, 1.0, 25.0)
-	var t := create_tween()
-	t.tween_property(_arm, "rotation:x", -1.6, 0.12)
-	t.tween_property(_arm, "rotation:x", 0.0, 0.25)
+	if _body:
+		_body.attack()
 
 
 # --- Health (host) ----------------------------------------------------------------
@@ -526,8 +522,6 @@ func _vitals(new_hp: float, is_down: bool) -> void:
 		else:
 			Sfx.at("heal", global_position)
 		blocking = false
-		_body.rotation.x = -1.4 if downed else 0.0
-		_body.position.y = 0.3 if downed else 0.0
 		if view:
 			view.visible = not downed
 

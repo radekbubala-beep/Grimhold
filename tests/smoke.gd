@@ -30,6 +30,14 @@ func frames(n: int) -> void:
 		await get_tree().physics_frame
 
 
+## Physics frames can run several to one drawn frame after a slow one (night start loads monsters),
+## so a state change is awaited up to a time limit instead of a fixed number of frames.
+func until(cond: Callable, limit := 2.0) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000.0)
+	while not cond.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+
+
 func secs(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 
@@ -119,7 +127,7 @@ func _progress_run() -> void:
 	g.start_night()
 	await frames(2)
 	g.raid.kill_all()
-	await frames(5)
+	await until(func() -> bool: return g.phase == Game.Phase.DAY)
 	ok(g.phase == Game.Phase.DAY, "noc 1 za nami")
 	Net.leave_to_menu()
 	await frames(5)
@@ -1101,6 +1109,16 @@ func at_node(n: String) -> Button:
 
 ## Start screen with a mage: subclass change, points and keys.
 func _lobby_run() -> void:
+	var stage: ShowStage = get_tree().current_scene._stage
+	ok(stage.body.cls == "mage" and stage.body.model == null, "scena: mag stoi na scenie (jeszcze z bryl)")
+	await press(find_button("Wojownik"))
+	await frames(2)
+	ok(stage.body.cls == "warrior" and stage.body.model != null and stage.body.state == "show", "scena: wojownik wchodzi z pokazem")
+	ok(stage.body._gear.size() == 2 and stage.body._gear.all(func(n: Node3D) -> bool: return n.visible), "scena: miecz i tarcza w rekach")
+	var r := stage.get_global_rect()
+	ok(r.size.x >= 400 and r.size.y >= 500, "scena jest duza: %s" % r.size)
+	await press(find_button("Mag"))
+	ok(stage.body.cls == "mage", "scena wraca do maga")
 	ok(Net.me().abil == ["nova", "chain", "meteor"], "zestaw niszczyciela")
 	await press(at_node("Slot_0"))
 	await press(at_node("Slot_2"))
@@ -1227,7 +1245,8 @@ func _ui_run() -> void:
 	g.start_night()
 	await frames(2)
 	g.raid.kill_all()
-	await frames(5)
+	await until(func() -> bool: return g.hud._reward.visible)
+	await frames(2)
 	var cards := g.hud._reward.find_children("*", "Button", true, false)
 	await press(cards[1])
 	ok(not g.hud._reward.visible and g._pending_rewards.is_empty(), "klik wybiera nagrode")

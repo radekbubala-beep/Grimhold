@@ -53,6 +53,8 @@ var _shape_t := 0.0
 var _line_mat := StandardMaterial3D.new()
 var _busy := false  ## A layout is being placed piece by piece.
 var _history: Array[String] = []
+var mannequin: ClassBody  ## See spawn_mannequin.
+var _mannequin_state := "idle"
 var _history_i := 0
 
 
@@ -935,6 +937,17 @@ func _tab_view() -> void:
 	_choice(v, [Viewport.DEBUG_DRAW_DISABLED, Viewport.DEBUG_DRAW_UNSHADED, Viewport.DEBUG_DRAW_LIGHTING, Viewport.DEBUG_DRAW_OVERDRAW],
 		["Normalne", "Bez światła", "Samo światło", "Overdraw"], Viewport.DEBUG_DRAW_DISABLED,
 		func(x: int) -> void: get_viewport().debug_draw = x as Viewport.DebugDraw)
+	_head(v, "Model klasy (jak widzą cię inni gracze)")
+	var f := _flow(v)
+	_btn(f, "Postaw manekina", spawn_mannequin)
+	_btn(f, "Schowaj / wyjmij broń", func() -> void:
+		if mannequin:
+			mannequin.set_armed(not mannequin._armed))
+	_btn(f, "Usuń manekina", clear_mannequin)
+	var anims := _flow(v)
+	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
+			["down", "Powalony"], ["show", "Pokaz (ekran startu)"]]:
+		_btn(anims, st[1], mannequin_play.bind(st[0]))
 
 
 func _tab_console() -> void:
@@ -959,6 +972,46 @@ func _tab_console() -> void:
 			line.accept_event())
 
 
+## Your class as the other players see it, a few steps in front of you.
+func spawn_mannequin() -> void:
+	clear_mannequin()
+	var p := _me()
+	mannequin = ClassBody.make(p.cls)
+	mannequin.name = "Mannequin"
+	_game().add_child(mannequin)
+	var ahead := -p.global_basis.z * Vector3(1, 0, 1)
+	mannequin.global_position = p.global_position + ahead.normalized() * 3.0
+	mannequin.look_at(Vector3(p.global_position.x, mannequin.global_position.y, p.global_position.z))
+	mannequin.set_armed(true)
+	_mannequin_state = "idle"
+
+
+func clear_mannequin() -> void:
+	if is_instance_valid(mannequin):
+		mannequin.queue_free()
+	mannequin = null
+
+
+## state: idle, walk, run, block, down (kept until changed), attack, show (once).
+func mannequin_play(state: String) -> void:
+	if not is_instance_valid(mannequin):
+		spawn_mannequin()
+	match state:
+		"attack":
+			mannequin.attack()
+		"show":
+			mannequin.show_off()
+		_:
+			_mannequin_state = state
+
+
+func _drive_mannequin() -> void:
+	if not is_instance_valid(mannequin):
+		return
+	var st := _mannequin_state
+	mannequin.play_state(st in ["walk", "run"], st == "block", st == "down", 4.5 if st == "run" else 1.2)
+
+
 func run(text: String) -> String:
 	var ex := Expression.new()
 	if ex.parse(text, ["g", "p", "raid", "build", "tools"]) != OK:
@@ -976,6 +1029,7 @@ func _process(delta: float) -> void:
 		return
 	if _game().phase == Game.Phase.OVER and open:
 		show_panel(false)
+	_drive_mannequin()
 	if on("energy"):
 		p.stamina = 100.0
 		p.mana = p.max_mana
