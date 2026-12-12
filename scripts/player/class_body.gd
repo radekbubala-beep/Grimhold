@@ -18,6 +18,10 @@ var model: Node3D  ## null for a greybox
 var anim: AnimationPlayer
 var state := ""  ## Animation running now (or greybox pose).
 var _gear: Array[Node3D] = []  ## Weapons, hidden while the hands are empty.
+var _offhand: Array[Node3D] = []  ## Part of _gear that stays when a tool is in the hand (the shield on the arm).
+var _blades: Array[Node3D] = []  ## What a tool replaces in the weapon hand.
+var _grip: Node3D  ## Where a tool goes: the weapon hand, handle along +Y, head to -Z (see ToolProps).
+var held := "weapon"  ## weapon, axe, pick or hammer.
 var _arm: Node3D  ## Greybox: the arm that swings.
 var _busy := 0.0  ## Seconds left of a one-off animation (attack, show).
 var _armed := true
@@ -40,6 +44,7 @@ func _build() -> void:
 		_build_model()
 	else:
 		_build_grey()
+	_show_gear()
 	play_state(false, false, false)
 
 
@@ -54,6 +59,10 @@ func _build_model() -> void:
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	for a: BoneAttachment3D in model.find_children("*", "BoneAttachment3D", true, false):
 		_gear.append(a)
+		if a.bone_name.contains("Forearm"):
+			_offhand.append(a)
+		else:
+			_grip_from_blade(a)
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	anim.animation_finished.connect(func(_n: StringName) -> void: _busy = 0.0)
@@ -71,12 +80,50 @@ func _build_grey() -> void:
 		"warrior":
 			_gear.append(Grey.box(_arm, Vector3(0.07, 0.9, 0.04), Vector3(0, 0.35, -0.25), Grey.flat(Color("aab0b6"))))
 			_gear.append(Grey.box(self, Vector3(0.08, 0.7, 0.55), Vector3(-0.45, 1.0, -0.2), Grey.flat(c.darkened(0.4))))
+			_offhand.append(_gear[-1])
 		"archer":
 			_gear.append(Grey.box(_arm, Vector3(0.05, 1.3, 0.05), Vector3(0, 0.0, -0.3), Grey.flat(Color("6e5a42"))))
 		"mage":
 			_gear.append(Grey.cyl(_arm, 0.04, 0.04, 1.7, Vector3(0, 0.1, -0.25), Grey.flat(Color("6e5a42"))))
 			_gear.append(Grey.ball(_arm, 0.13, Vector3(0, 1.0, -0.25), Grey.flat(c, 2.0)))
 			Grey.cyl(self, 0.0, 0.42, 0.6, Vector3(0, 2.0, 0), Grey.flat(c.darkened(0.3)))
+	for g in _gear:
+		if g not in _offhand:
+			_blades.append(g)
+	_grip = Node3D.new()
+	_grip.name = "Grip"
+	_grip.position = Vector3(0, 0.1, -0.25)
+	_arm.add_child(_grip)
+
+
+## The tool grip copies the weapon's: a blade from model_prep.py lies along +X of its mesh, pommel at x = 0, edges
+## along Y, and the hand closes at 0.55 of the way to the crossguard (the widest point), as model_assemble.py holds it.
+func _grip_from_blade(a: BoneAttachment3D) -> void:
+	for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", false, false):
+		var pts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var far := 0.0
+		for q in pts:
+			far = maxf(far, q.x)
+		var bins := 60
+		var reach := PackedFloat32Array()
+		reach.resize(bins)
+		for q in pts:
+			var i := clampi(int(q.x / far * bins), 0, bins - 1)
+			reach[i] = maxf(reach[i], Vector2(q.y, q.z).length())
+		var guard := 0.0
+		var best := -1.0
+		for i in bins:
+			if reach[i] > best:
+				best = reach[i]
+				guard = far * (i + 0.5) / bins
+		# Tool +Y along the blade (+X), tool -Z along the edge (+Y), so the head leads the swing.
+		var frame := Transform3D(Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)), Vector3(guard * 0.55, 0, 0))
+		_grip = Node3D.new()
+		_grip.name = "Grip"
+		_grip.transform = mi.transform * frame
+		a.add_child(_grip)
+		_blades.append(mi)
+		return
 
 
 func _process(delta: float) -> void:
@@ -86,8 +133,34 @@ func _process(delta: float) -> void:
 ## Weapons shown or put away.
 func set_armed(on: bool) -> void:
 	_armed = on
+	_show_gear()
+
+
+## What the weapon hand holds: the class weapon ("weapon") or a tool (axe, pick, hammer). With a tool the weapon is
+## put away and the shield stays on the arm.
+func hold(t: String) -> void:
+	if t == held:
+		return
+	held = t
+	if _grip:
+		for c in _grip.get_children():
+			c.queue_free()
+		ToolProps.build(_grip, t)
+	_show_gear()
+
+
+func _show_gear() -> void:
+	var tool := held != "weapon"
 	for g in _gear:
-		g.visible = on
+		g.visible = _armed and not (tool and g in _blades)
+	for b in _blades:
+		if b not in _gear:
+			b.visible = not tool
+	if _grip:
+		_grip.visible = tool
+		var hand := _grip.get_parent() as Node3D
+		if tool and hand in _gear:
+			hand.visible = true  # Tools work without a weapon too.
 
 
 ## Called every frame with what the player does; picks the matching loop. speed in m/s on the ground.

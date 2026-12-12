@@ -111,6 +111,20 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | Mag (Lodowa nova) | **Niszczyciel**, obrażenia obszarowe | Łańcuch błyskawic, Meteor | Żar, Zapłon, Deszcz meteorów |
 | | **Kriomanta**, kontrola pola bitwy | Zamieć, Lodowy grobowiec | Wieczna zmarzlina, Roztrzaskanie, Oko zamieci |
 
+- **Pancerz widać w interfejsie, a nie na modelu (12.12.2026).** Osobny model postaci na każdy pancerz to za dużo pracy, a
+  dodatki na ciele (hełm, naramienniki) gryzłyby się ze skinami. Dlatego model klasy zostaje zawsze ten sam, a pancerz widać:
+  - w **ramce paska życia** w kolorze rzadkości (0 zwykła ciemna, 1–2 kolorowa, 3 z nitami w rogach, 4 pulsująca poświata);
+  - na **znaczku-tarczy z cyfrą** przy pasku, z nazwą pancerza i redukcją obrażeń nad paskiem (cyfra, bo samych kolorów
+    trudno się nauczyć i daltoniści ich nie odróżnią);
+  - na liście drużyny (znaczek i ramka przy każdym pasku) i **nad głową** innych graczy, nad nickiem (bez pancerza sam nick).
+  Skin to po prostu inny model w `ClassBody.MODELS`, a ramka, znaczek i narzędzia działają na nim same.
+- **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do dłoni w chwyt
+  miecza (`ClassBody.hold`), miecz znika, tarcza zostaje na ramieniu; to samo narzędzie (`ToolProps`) jest w widoku z
+  pierwszej osoby. Na razie z brył, później modele Tripo w tym samym chwycie.
+- **Pasek życia.** Cieniowany, z podziałką co 25%. Kolor zależy od życia: pełne to ciemna krew, przy połowie cieplejsza rdza,
+  poniżej 30% jaskrawa czerwień i pasek bije jak serce (szybciej, im mniej życia), z czerwoną poświatą. Po ciosie pasek
+  błyska i drży, a stracony kawałek zostaje na chwilę (jasny, potem żar) i spływa. Leczenie wypełnia pasek płynnie. Co kilka
+  sekund po pasku przechodzi lekki połysk.
 - **Plan: rola wsparcia.** Leczenie i osłanianie drużyny dostanie później osobna, specjalna rola, dlatego mag nie ma podklasy
   wspierającej. Czekają na nią gotowe w kodzie: Krąg leczenia, Bariera, Źródło i Azyl. Na razie nie ma ich żadna klasa.
 
@@ -136,7 +150,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 "Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
 live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes, the free subclass change of the start screen) and
-progression tree, a console. Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
+progression tree, a console. The "Gracz" tab sets your health to any share (works while immortal), shows a team list row
+of yourself and puts on each armour; the mannequin in "Podgląd" holds any tool and wears your armour badge above its head.
+Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
 "Mój" (the real one, always on after start), "Testowy" (an account of its own in `profile_dev.json`, normal rules) and

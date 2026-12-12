@@ -536,6 +536,16 @@ func _tab_player() -> void:
 	var f := _flow(v)
 	_btn(f, "Ulecz / wskrześ", func() -> void: _me().restore(_me().max_hp))
 	_btn(f, "Rana −25", func() -> void: _me().hurt(25.0, _me().global_position))
+	_head(v, "Pasek życia (kolor, bicie serca, ramka pancerza)")
+	f = _flow(v)
+	for share: float in [1.0, 0.6, 0.4, 0.2, 0.08]:
+		_btn(f, "Życie %d%%" % roundi(share * 100.0), set_hp.bind(share))
+	_btn(f, "Cios −15 (mimo nieśmiertelności)", func() -> void: set_hp(maxf(0.01, (_me().hp - 15.0) / _me().max_hp)))
+	_btn(f, "Pokaż / ukryj wiersz drużyny", func() -> void: _game().hud.preview_mate = not _game().hud.preview_mate)
+	_head(v, "Pancerz (ramka paska, znaczek, nad głową manekina)")
+	f = _flow(v)
+	for r in 5:
+		_btn(f, "%d  %s" % [r, Items.get_name_of("armor_%d" % r)], give.bind("armor_%d" % r)).add_theme_color_override("font_color", ArmorBadge.tint(r).lightened(0.2))
 	_btn(f, "Do celownika  [F12]", func() -> void: teleport(aim_point()))
 	_btn(f, "Do artefaktu", func() -> void: teleport(_game().structures.heart().position + Vector3(0, 0, 2.5)))
 
@@ -949,6 +959,9 @@ func _tab_view() -> void:
 			spawn_mannequin()
 		_game().hud.toast("Symetria zbroi: %d%% punktów ma odbicie po drugiej stronie" % roundi(body_symmetry(mannequin) * 100.0)))
 	_btn(f, "Usuń manekina", clear_mannequin)
+	var hands := _flow(v)
+	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
+		_btn(hands, t[1], mannequin_hold.bind(t[0]))
 	var anims := _flow(v)
 	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
 			["down", "Powalony"], ["show", "Pokaz (ekran startu)"]]:
@@ -988,6 +1001,7 @@ func spawn_mannequin() -> void:
 	mannequin.global_position = p.global_position + ahead.normalized() * 3.0
 	mannequin.look_at(Vector3(p.global_position.x, mannequin.global_position.y, p.global_position.z))
 	mannequin.set_armed(true)
+	mannequin.add_child(Nameplate.make("Manekin", p.info().color))
 	_mannequin_state = "idle"
 
 
@@ -1063,6 +1077,19 @@ static func body_symmetry(body: ClassBody) -> float:
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).
+## Health of the local player set directly (works with immortality on), to see the bar at any share.
+func set_hp(share: float) -> void:
+	var p := _me()
+	p.restore(p.max_hp * clampf(share, 0.0, 1.0))
+
+
+## What the mannequin's weapon hand holds: weapon, axe, pick or hammer.
+func mannequin_hold(t: String) -> void:
+	if not is_instance_valid(mannequin):
+		spawn_mannequin()
+	mannequin.hold(t)
+
+
 func mannequin_play(state: String) -> void:
 	if not is_instance_valid(mannequin):
 		spawn_mannequin()
@@ -1079,6 +1106,9 @@ func _drive_mannequin() -> void:
 	if not is_instance_valid(mannequin):
 		return
 	var st := _mannequin_state
+	var plate := mannequin.get_node_or_null("Nameplate") as Nameplate
+	if plate:
+		plate.set_armor(Items.rarity_of(_me().inv.armor))  # Wears your armour, as a team mate would see it.
 	mannequin.play_state(st in ["walk", "run"], st == "block", st == "down", 4.5 if st == "run" else 1.2)
 
 

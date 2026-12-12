@@ -10,6 +10,7 @@ var box := ItemBox.new(Tuning.INVENTORY_SLOTS)
 var weapon := ""  ## Empty = bare fists.
 var armor := "armor_0"
 var _armed := false
+var _shown_armor := -1
 
 
 ## A run begins with empty hands: tools and the first weapon are made from what lies on the ground.
@@ -42,15 +43,18 @@ func has_tool(id: String) -> bool:
 func push() -> void:
 	if not player.offline:
 		_sync.rpc_id(player.pid, box.slots, weapon, armor)
-	if _armed != (weapon != ""):
+	var r := Items.rarity_of(armor)
+	if _armed != (weapon != "") or _shown_armor != r:
 		_armed = weapon != ""
-		_show_armed.rpc(_armed)
+		_shown_armor = r
+		_show_gear.rpc(_armed, r)
 
 
-## Team mates see whether this player holds a weapon.
+## Team mates see whether this player holds a weapon, and the rarity of the armour worn.
 @rpc("authority", "call_local", "reliable")
-func _show_armed(on: bool) -> void:
+func _show_gear(on: bool, armor_rarity: int) -> void:
 	player.show_armed(on)
+	player.show_armor(armor_rarity)
 
 
 @rpc("authority", "call_local", "reliable")

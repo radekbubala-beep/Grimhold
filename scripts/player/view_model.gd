@@ -40,15 +40,8 @@ func show_tool(t: String) -> void:
 	var wood := Grey.flat(Color("6e5a42"))
 	var metal := Grey.flat(Color("aab0b6"))
 	match t:
-		"axe":
-			_stick(wood)
-			Grey.box(_right, Vector3(0.04, 0.16, 0.2), Vector3(0, 0.36, -0.1), metal)
-		"pick":
-			_stick(wood)
-			Grey.box(_right, Vector3(0.04, 0.06, 0.5), Vector3(0, 0.38, 0), metal)
-		"hammer":
-			_stick(wood)
-			Grey.box(_right, Vector3(0.12, 0.13, 0.26), Vector3(0, 0.36, 0), Grey.flat(Color("7d7365")))
+		"axe", "pick", "hammer":
+			ToolProps.build(_right, t)
 		"fists":
 			for side: Node3D in [_right, _left]:
 				Grey.box(side, Vector3(0.1, 0.1, 0.3), Vector3(0, 0, 0.12), Grey.flat(player.info().color.darkened(0.35)))
@@ -73,10 +66,6 @@ func show_tool(t: String) -> void:
 				"mage":
 					Grey.cyl(_right, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
 					Grey.ball(_right, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
-
-
-func _stick(wood: Material) -> void:
-	Grey.cyl(_right, 0.025, 0.03, 0.7, Vector3(0, 0.1, 0), wood)
 
 
 func _process(delta: float) -> void:

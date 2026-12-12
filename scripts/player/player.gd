@@ -5,6 +5,7 @@ extends CharacterBody3D
 const GRAVITY := 16.0
 const EYE := 1.62
 const F_BLOCK := 1
+const F_TOOL_SHIFT := 1  ## Bits 1-2 of the move flags: what the hand holds (PlayerActions.TOOLS).
 const STEP := 0.4
 const LOW_STEP := 0.2  ## Tried when a ceiling leaves no room for a full step.
 const HEIGHT := 1.7  ## Fits a storey (2 m) with floor boards underfoot.
@@ -60,6 +61,8 @@ var builder: Builder
 var _net_pos := Vector3.ZERO
 var _net_pitch := 0.0
 var _body: ClassBody  ## What the other players see (model or greybox), see ClassBody.
+var plate: Nameplate  ## Nick and armour badge above the head, for the other players.
+var armor_r := 0  ## Rarity of the worn armour, on every peer.
 var _seen_from := Vector3.ZERO  ## Last position, for the speed of the walk animation.
 var _seen_speed := 0.0
 var _shape: CollisionShape3D
@@ -157,21 +160,22 @@ func _build_body() -> void:
 	_body = ClassBody.make(cls)
 	add_child(_body)
 	_seen_from = global_position
-	var tag := Label3D.new()
-	tag.text = nick
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 2.35
-	tag.pixel_size = 0.004
-	tag.font_size = 44
-	tag.outline_size = 10
-	tag.modulate = Color(info().color).lightened(0.35)
-	add_child(tag)
+	plate = Nameplate.make(nick, info().color)
+	add_child(plate)
+	plate.set_armor(armor_r)
 	show_armed(false)
 
 
 func show_armed(on: bool) -> void:
 	if _body:
 		_body.set_armed(on)
+
+
+## Every peer knows the armour rarity of every player: the HUD team list and the badge above the head show it.
+func show_armor(r: int) -> void:
+	armor_r = r
+	if plate:
+		plate.set_armor(r)
 
 
 # --- Movement -------------------------------------------------------------------
@@ -216,7 +220,7 @@ func _physics_process(delta: float) -> void:
 	_send_t -= delta
 	if _send_t <= 0.0 and Game.inst.started:
 		_send_t = 0.05
-		_net_move.rpc(global_position, yaw, pitch, F_BLOCK if blocking else 0)
+		_net_move.rpc(global_position, yaw, pitch, (F_BLOCK if blocking else 0) | act.tool << F_TOOL_SHIFT)
 
 
 ## Another player's body follows what that player does: walking, running, blocking, lying downed.
@@ -371,6 +375,8 @@ func _net_move(pos: Vector3, new_yaw: float, new_pitch: float, flags: int) -> vo
 	yaw = new_yaw
 	_net_pitch = new_pitch
 	blocking = flags & F_BLOCK != 0
+	if _body:
+		_body.hold(PlayerActions.TOOLS[clampi(flags >> F_TOOL_SHIFT & 3, 0, PlayerActions.TOOLS.size() - 1)])
 
 
 @rpc("any_peer", "call_remote", "unreliable")

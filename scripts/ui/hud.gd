@@ -15,6 +15,9 @@ var _over: Panels.GameOverPanel
 var _dev: Label
 
 var _hp: Bar
+var _armor_badge: ArmorBadge
+var _armor_name: Label
+var preview_mate := false  ## Test range: a team list row that mirrors you, to see it without a second player.
 var _sta: Bar
 var _mp: Bar
 var _heart: Bar
@@ -120,13 +123,19 @@ func _build_hud() -> void:
 	_team = UI.vbox(left, 8)
 	_team.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Bottom left: vitals.
+	# Bottom left: vitals. The armour badge sits at the left end of the health bar, its frame takes the rarity colour.
 	var y := -118 if me.max_mana > 0.0 else -92
-	_at(UI.hud_label(me.info().name, 20, me.info().color.lightened(0.3), true), Vector2(0, 1), Vector2(24, y - 32), Vector2(300, 28))
-	_hp = _at(Bar.make(340, 28, UI.BLOOD), Vector2(0, 1), Vector2(24, y), Vector2(340, 28))
+	var x := 72
+	_at(UI.hud_label(me.info().name, 20, me.info().color.lightened(0.3), true), Vector2(0, 1), Vector2(x, y - 34), Vector2(200, 28))
+	_armor_name = _at(UI.hud_label("", 15, UI.DIM), Vector2(0, 1), Vector2(x + 140, y - 30), Vector2(200, 24))
+	_armor_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_armor_badge = _at(ArmorBadge.make(42), Vector2(0, 1), Vector2(22, y - 9), Vector2(42, 47))
+	_hp = _at(Bar.make(340, 28, UI.BLOOD), Vector2(0, 1), Vector2(x, y), Vector2(340, 28))
 	_hp.show_numbers = true
-	_sta = _at(Bar.make(340, 16, UI.STAMINA), Vector2(0, 1), Vector2(24, y + 34), Vector2(340, 16))
-	_mp = _at(Bar.make(340, 16, UI.MANA), Vector2(0, 1), Vector2(24, y + 56), Vector2(340, 16))
+	_hp.health = true
+	_hp.ticks = 4
+	_sta = _at(Bar.make(340, 14, UI.STAMINA), Vector2(0, 1), Vector2(x, y + 36), Vector2(340, 14))
+	_mp = _at(Bar.make(340, 14, UI.MANA), Vector2(0, 1), Vector2(x, y + 56), Vector2(340, 14))
 	_mp.visible = me.max_mana > 0.0
 
 	# Bottom centre: tools.
@@ -380,6 +389,11 @@ func _process(delta: float) -> void:
 	_wait.visible = not g.started
 
 	_hp.put(me.hp, me.max_hp)
+	var ar := Items.rarity_of(me.inv.armor)
+	_hp.armor = ar
+	_armor_badge.rarity = ar
+	_armor_name.text = "%s   −%d%%" % [Items.get_name_of(me.inv.armor), roundi(Items.ARMOR_POWER[ar] * 100.0)] if ar > 0 else "bez pancerza"
+	_armor_name.add_theme_color_override("font_color", ArmorBadge.tint(ar).lightened(0.15) if ar > 0 else Color(UI.DIM, 0.7))
 	_sta.put(me.stamina, 100.0)
 	_mp.put(me.mana, me.max_mana)
 	_vignette.modulate.a = clampf(me.hurt_flash + (0.5 if me.hp < me.max_hp * 0.25 else 0.0), 0.0, 1.0)
@@ -493,22 +507,43 @@ func _gather_text(me: Player, id: String) -> String:
 
 
 func _update_team(g: Game, me: Player) -> void:
+	var mates: Array[Player] = []
 	for p: Player in g.players.values():
-		if p == me:
-			continue
-		if not _team_rows.has(p.pid):
-			var v := UI.vbox(_team, 2)
+		if p != me:
+			mates.append(p)
+	if preview_mate:
+		mates.append(me)
+	var keep := {}
+	for p in mates:
+		var key: int = -1 if p == me else p.pid
+		keep[key] = true
+		if not _team_rows.has(key):
+			var h := UI.hbox(_team, 8)
+			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var badge := ArmorBadge.make(24)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_END
+			h.add_child(badge)
+			var v := UI.vbox(h, 3)
 			v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var l := UI.hud_label("", 16)
 			var b := Bar.make(200, 10, UI.BLOOD)
+			b.health = true
 			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			v.add_child(l)
 			v.add_child(b)
-			_team_rows[p.pid] = [l, b]
-		var row: Array = _team_rows[p.pid]
-		row[0].text = p.nick + ("   rozłączony" if p.offline else ("   leży!" if p.downed else ""))
+			_team_rows[key] = [l, b, badge, h]
+		var row: Array = _team_rows[key]
+		var nick := "Podgląd drużyny" if key == -1 else p.nick
+		row[0].text = nick + ("   rozłączony" if p.offline else ("   leży!" if p.downed else ""))
 		row[0].add_theme_color_override("font_color", UI.BLOOD.lightened(0.3) if p.downed else p.info().color.lightened(0.35))
 		row[1].put(p.hp, p.max_hp)
+		var r := Items.rarity_of(p.inv.armor) if p == me else p.armor_r
+		row[1].armor = r
+		row[2].rarity = r
+	for key: int in _team_rows.keys():
+		if not keep.has(key):
+			_team_rows[key][3].queue_free()
+			_team_rows.erase(key)
 
 
 ## Crosshair with the bow draw / revive ring.
