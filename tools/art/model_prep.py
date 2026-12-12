@@ -642,12 +642,42 @@ def plug_holes(bm):
 	return bm
 
 
+def trim_box(bm, lo, hi):
+	"""Cuts away everything inside an axis-aligned box: Tripo's cloth ends in saw teeth and loose tails that hang out of
+	the silhouette and flap about in the animations. Each face of the box is first cut as a plane through the faces near
+	it, so the cloth ends in a straight hem, then the inside is deleted. Returns the faces removed (the open cut is
+	capped afterwards)."""
+	lo, hi = Vector(lo), Vector(hi)
+
+	def inside(co, eps=0.0):
+		return all(lo[i] - eps <= co[i] <= hi[i] + eps for i in range(3))
+
+	for co, no in (((0, 0, hi.z), (0, 0, 1)), ((0, 0, lo.z), (0, 0, 1)), ((lo.x, 0, 0), (1, 0, 0)), ((hi.x, 0, 0), (1, 0, 0)),
+			((0, lo.y, 0), (0, 1, 0)), ((0, hi.y, 0), (0, 1, 0))):
+		near = [f for f in bm.faces if any(inside(v.co, 0.01) for v in f.verts)]
+		geom = list(set(near) | {e for f in near for e in f.edges} | {v for f in near for v in f.verts})
+		bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, dist=1e-6)
+	gone = [f for f in bm.faces if inside(f.calc_center_median())]
+	bmesh.ops.delete(bm, geom=gone, context="FACES")
+	bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+	return len(gone)
+
+
 if CFG.get("lining"):
 	new_bm = trial_cut(bm, lambda b: lining(b, **CFG["lining"]))
 	if new_bm:
 		bm.free()
 		bm = new_bm
 	print("BODY lining in the back tear removed:", new_bm is not None)
+# Straight hems: the class file lists boxes to cut away (torn hem, tails); with a mirrored body each box is cut on
+# both sides.
+for box in CFG.get("trim", []):
+	lo, hi = box["box"][0], box["box"][1]
+	sides = [(lo, hi)]
+	if KEEP and abs(lo[0] + hi[0]) > 1e-6:
+		sides.append(([-hi[0]] + lo[1:], [-lo[0]] + hi[1:]))
+	n = sum(trim_box(bm, a, b) for a, b in sides)
+	print("BODY trimmed", box.get("what", ""), n, "faces, caps", close_holes(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
 bm = plug_holes(bm)
 bm.to_mesh(body.data)
 bm.free()

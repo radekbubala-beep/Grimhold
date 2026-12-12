@@ -958,6 +958,10 @@ func _tab_view() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
 		_game().hud.toast("Symetria zbroi: %d%% punktów ma odbicie po drugiej stronie" % roundi(body_symmetry(mannequin) * 100.0)))
+	_btn(f, "Sprawdź zwisające płaty", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		_game().hud.toast("Płótno obok nóg (między kolanem a biodrem): %d punktów" % loose_cloth(mannequin)))
 	_btn(f, "Usuń manekina", clear_mannequin)
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
@@ -1074,6 +1078,35 @@ static func body_symmetry(body: ClassBody) -> float:
 		if found:
 			twins += 1
 	return float(twins) / cells.size()
+
+
+## Mesh points of the body (rest pose, no weapons) that hang out beside the legs between knee and hip (20-34 % of the
+## height, farther than 13.5 % of it from the middle): Tripo's loose cloth tails and torn side flaps, which flap out of
+## the silhouette in the animations. The trimmed warrior has none.
+static func loose_cloth(body: ClassBody) -> int:
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var pts := PackedVector3Array()
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	if pts.is_empty():
+		return -1
+	var lo := pts[0]
+	var hi := pts[0]
+	for q in pts:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var h := hi.y - lo.y
+	var mid := (lo.x + hi.x) / 2.0
+	var n := 0
+	for q in pts:
+		var up := (q.y - lo.y) / h
+		if up > 0.2 and up < 0.34 and absf(q.x - mid) > 0.135 * h:
+			n += 1
+	return n
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).

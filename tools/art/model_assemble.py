@@ -160,7 +160,9 @@ for ws in weights:
 # Loose cloth hanging away from the leg (the side tails and the back of the tabard) followed the thigh and flared out
 # sideways when the legs part. Past the leg's own surface its leg weight fades out into the pelvis: 0 at LOOSE_NEAR from
 # the bone, all of it at LOOSE_FAR, so the cloth hangs from the hips like a skirt.
-LOOSE_NEAR, LOOSE_FAR = CFG.get("loose_cloth", [0.07, 0.15])
+LOOSE_NEAR, LOOSE_FAR = CFG.get("loose_cloth", [0.15, 0.21])
+# Plates around the knee lie as far from the bone as the cloth does: only what hangs well above the knee is cloth.
+LOOSE_ABOVE_KNEE = CFG.get("loose_above_knee", 0.12)
 bm_w = body.matrix_world
 thighs = [(arm.matrix_world @ arm.data.bones[s + "_Thigh"].head_local, arm.matrix_world @ arm.data.bones[s + "_Calf"].head_local)
 	for s in ("L", "R")]
@@ -175,10 +177,11 @@ def off_leg(p):
 
 
 loosened = 0
+loose = set()  # Cloth that fades from the leg into the pelvis: sharpening below must keep that fade.
 for i, ws in enumerate(weights):
 	p = bm_w @ pos[i]
 	f = (off_leg(p) - LOOSE_NEAR) / (LOOSE_FAR - LOOSE_NEAR)
-	if f <= 0 or p.z < thighs[0][1].z - 0.05:
+	if f <= 0 or p.z < thighs[0][1].z + LOOSE_ABOVE_KNEE:
 		continue
 	f = min(1.0, f)
 	leg = sum(w for b, w in ws.items() if any(x in b for x in LEGS))
@@ -189,7 +192,25 @@ for i, ws in enumerate(weights):
 			ws[b] *= 1 - f
 	ws["Pelvis"] = ws.get("Pelvis", 0) + leg * f
 	loosened += 1
+	loose.add(i)
 print("WEIGHTS loose cloth hung from the pelvis", loosened)
+# Tripo blends two bones over a wide band, which suits skin but not plate: in a lunge the thigh and knee plates are
+# pulled half by one bone and half by the next and crumple into each other. Raising each weight to a power and scaling
+# the set back to its sum leaves a vertex with its strongest bone, so a plate moves as one piece and the bend stays in
+# a narrow band at the joint itself.
+SHARPEN = CFG.get("sharpen_legs", 6.0)
+SHARP_TOP = (thighs[0][0].z + thighs[1][0].z) / 2 + CFG.get("sharpen_above_hip", 0.08)
+sharpened = 0
+if SHARPEN > 1:
+	for i, ws in enumerate(weights):
+		if (bm_w @ pos[i]).z > SHARP_TOP or len(ws) < 2 or i in loose:
+			continue
+		total = sum(ws.values())
+		raised = {b: w ** SHARPEN for b, w in ws.items()}
+		s = sum(raised.values())
+		weights[i] = {b: w * total / s for b, w in raised.items() if w * total / s > 1e-4}
+		sharpened += 1
+print("WEIGHTS sharpened below the hips", sharpened, "power", SHARPEN)
 # Tripo's weights change abruptly around the shoulder, so the armpit crumples into folds and spikes when the arm comes
 # down or forward. The weights near each shoulder joint are smoothed over the surface (copies of a vertex along UV seams
 # count as one), fading out towards the edge of the region, like a skin that stretches.
