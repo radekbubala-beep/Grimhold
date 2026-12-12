@@ -157,6 +157,79 @@ for ws in weights:
 				ws[bone] *= 1 - shared / (left if bone.startswith("L_") else right)
 		ws["Pelvis"] = ws.get("Pelvis", 0) + 2 * shared
 		moved += 1
+# Loose cloth hanging away from the leg (the side tails and the back of the tabard) followed the thigh and flared out
+# sideways when the legs part. Past the leg's own surface its leg weight fades out into the pelvis: 0 at LOOSE_NEAR from
+# the bone, all of it at LOOSE_FAR, so the cloth hangs from the hips like a skirt.
+LOOSE_NEAR, LOOSE_FAR = CFG.get("loose_cloth", [0.07, 0.15])
+bm_w = body.matrix_world
+thighs = [(arm.matrix_world @ arm.data.bones[s + "_Thigh"].head_local, arm.matrix_world @ arm.data.bones[s + "_Calf"].head_local)
+	for s in ("L", "R")]
+
+
+def off_leg(p):
+	d = 9.0
+	for a, b in thighs:
+		t = max(0.0, min(1.0, (p - a).dot(b - a) / (b - a).length_squared))
+		d = min(d, (p - a.lerp(b, t)).length)
+	return d
+
+
+loosened = 0
+for i, ws in enumerate(weights):
+	p = bm_w @ pos[i]
+	f = (off_leg(p) - LOOSE_NEAR) / (LOOSE_FAR - LOOSE_NEAR)
+	if f <= 0 or p.z < thighs[0][1].z - 0.05:
+		continue
+	f = min(1.0, f)
+	leg = sum(w for b, w in ws.items() if any(x in b for x in LEGS))
+	if leg < 0.02:
+		continue
+	for b in list(ws):
+		if any(x in b for x in LEGS):
+			ws[b] *= 1 - f
+	ws["Pelvis"] = ws.get("Pelvis", 0) + leg * f
+	loosened += 1
+print("WEIGHTS loose cloth hung from the pelvis", loosened)
+# Tripo's weights change abruptly around the shoulder, so the armpit crumples into folds and spikes when the arm comes
+# down or forward. The weights near each shoulder joint are smoothed over the surface (copies of a vertex along UV seams
+# count as one), fading out towards the edge of the region, like a skin that stretches.
+SHOULDER_R = CFG.get("shoulder_smooth", 0.16)
+joints = [arm.matrix_world @ arm.data.bones[s + "_Upperarm"].head_local for s in ("L", "R")]
+near = {}
+for i, p in enumerate(pos):
+	d = min((bm_w @ p - j).length for j in joints)
+	if d < SHOULDER_R:
+		near[i] = 1 - d / SHOULDER_R
+same = {}
+for i, p in enumerate(pos):
+	same.setdefault((round(p.x, 5), round(p.y, 5), round(p.z, 5)), []).append(i)
+nbr = {i: set() for i in near}
+for e in body.data.edges:
+	a, b = e.vertices
+	if a in nbr:
+		nbr[a].add(b)
+	if b in nbr:
+		nbr[b].add(a)
+for i in near:
+	for j in same[(round(pos[i].x, 5), round(pos[i].y, 5), round(pos[i].z, 5))]:
+		nbr[i] |= {k for k in (nbr.get(j) or ())}
+	nbr[i].discard(i)
+for _ in range(CFG.get("shoulder_repeat", 10)):
+	new_w = {}
+	for i, f in near.items():
+		ring = [weights[j] for j in nbr[i]]
+		if not ring:
+			continue
+		avg = {}
+		for ws in ring:
+			for bone, w in ws.items():
+				avg[bone] = avg.get(bone, 0) + w / len(ring)
+		k = 0.5 * min(1.0, 2 * f)
+		mixed = {bone: weights[i].get(bone, 0) * (1 - k) + avg.get(bone, 0) * k for bone in set(avg) | set(weights[i])}
+		new_w[i] = {bone: w for bone, w in mixed.items() if w > 1e-4}
+	for i, ws in new_w.items():
+		weights[i] = ws
+print("WEIGHTS smoothed around the shoulders", len(near))
 copied = [i for i, p in enumerate(pos) if MIRROR and (p.x - mid_x) * SIDE < -1e-5]
 all_ids = list(range(len(pos)))
 for g in body.vertex_groups:
@@ -231,6 +304,62 @@ for name in LOOPS:
 			kp.co.y -= d - y0
 			kp.handle_left.y -= d - y0
 			kp.handle_right.y -= d - y0
+
+
+
+# Tripo's clips let the soles sink into the ground (up to 7 cm in idle). The hips are moved up or down in every frame so
+# that the lowest point of the feet is on z = 0. Clips with both feet in the air (run) get one shift for the whole clip,
+# so the jumps stay. Lying down (down) puts the lowest point of the whole body on the ground.
+AIRBORNE = set(CFG.get("airborne", ["run"]))
+LYING = set(CFG.get("lying", ["down"]))
+group_of = {g.index: g.name for g in body.vertex_groups}
+feet = [v.index for v in body.data.vertices if any(group_of[g.group].endswith(("_Foot", "_ToeBase")) and g.weight > 0.3 for g in v.groups)]
+hip = arm.pose.bones["Hip"]
+
+
+def lowest(ids):
+	ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+	me = ev.to_mesh()
+	co = np.empty(len(me.vertices) * 3)
+	me.vertices.foreach_get("co", co)
+	ev.to_mesh_clear()
+	z = (np.array(ev.matrix_world) @ np.c_[co.reshape(-1, 3), np.ones(len(co) // 3)].T)[2]
+	return float(z[ids].min() if ids is not None else z.min())
+
+
+def hip_to_world():
+	"""World movement per unit of the hip's location channels in the current frame."""
+	par = hip.parent
+	rest = hip.bone.matrix_local if par is None else par.matrix @ par.bone.matrix_local.inverted() @ hip.bone.matrix_local
+	return (arm.matrix_world @ rest).to_3x3()
+
+
+scene = bpy.context.scene
+for act in list(bpy.data.actions):
+	if act.name not in CLIPS:
+		continue
+	arm.animation_data.action = act
+	if getattr(act, "slots", None):
+		arm.animation_data.action_slot = act.slots[0]
+	f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+	ids = None if act.name in LYING else feet
+	low, loc, conv = {}, {}, {}
+	for f in range(f0, f1 + 1):
+		scene.frame_set(f)
+		low[f] = lowest(ids)
+		loc[f] = hip.location.copy()
+		conv[f] = hip_to_world().inverted()
+	if act.name in AIRBORNE:
+		shift = {f: -min(low.values()) for f in low}
+	else:
+		shift = {f: -low[f] for f in low}
+	for fc in [c for c in channels(act) if c.data_path == 'pose.bones["Hip"].location']:
+		fc.keyframe_points.clear()
+	for f in low:
+		hip.location = loc[f] + conv[f] @ Vector((0, 0, shift[f]))
+		hip.keyframe_insert("location", frame=f)
+	print("GROUND", act.name, "soles were %.3f .. %.3f m" % (min(low.values()), max(low.values())))
+scene.frame_set(0)
 
 # --- Props in the hands ---------------------------------------------------------------
 arm.data.pose_position = "REST"

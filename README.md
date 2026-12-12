@@ -48,6 +48,13 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     miecz. Teraz pasek jest skórzany na całej długości, a łata jest gładka.
     Przy szerokim rozkroku w wycięciu tylnej poły wisiała podszewka: płaska, rozmazana płachta od krocza do ziemi.
     Podszewka jest wycięta, tylna poła jest cała, a dziury na wylot (oczka z tyłu tabardu i dwie mniejsze) są zamknięte.
+    Kolejna runda poprawek po zrzutach z gry:
+    - stopy stoją na ziemi we wszystkich animacjach (w spoczynku zapadały się do 7 cm pod ziemię);
+    - tylna poła i boczne skóry wiszą z bioder jak spódnica, zamiast rozjeżdżać się na boki przy rozkroku;
+    - z dolnego brzegu tabardu zniknęły latające okruchy;
+    - oczko w skórzanej klapie na udzie jest zamknięte (patrząc pod kątem, było przez nie widać udo);
+    - pachy marszczą się mniej;
+    - tekstura ciała jest wypalona na nowo, bez plam i płaskich łat po decymacji.
   - **Jak powstaje model** (wspólne skrypty dla wszystkich klas):
     Każda klasa ma plik ustawień `tools/art/classes/<klasa>.json` (wzór: `warrior.json`). Są w nim:
     - folder roboczy i plik segmentów z Tripo;
@@ -88,13 +95,27 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
        - decymacja do budżetu (ciało 20 tys., tarcza 2,5 tys., miecz 1,5 tys.). Trójkąty, które po niej sięgają przez szew
          UV (rozmazane albo na czarnym tle atlasu), dostają jeden kolor. Podwójne trójkąty po złożeniu siatki są usuwane,
-         a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi.
+         a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi;
+       - po decymacji usuwamy oderwane okruchy (końcówki postrzępionego brzegu, które straciły połączenie);
+       - oczka w klapach leżących na udzie nie są dziurami na wylot, tylko dołkami aż do uda, więc żadne wykrywanie dziur
+         ich nie widzi. Plik klasy podaje je w polu `pits` (dno dołka, kierunek patrzenia, głębokość, promień). Ścianki i dno
+         są wycinane, a otwór łatany gładko na poziomie klapy;
+       - nowa tekstura ciała (`bake`, 2048 px): uproszczona siatka dostaje własny układ UV, a każdy jej teksel bierze kolor
+         pełnej siatki pod sobą (wypalanie w Cycles). Po decymacji trójkąty sięgały przez szwy atlasu Tripo, co dawało
+         rozmazane plamy i płaskie łaty; teraz kolor przechodzi płynnie. Ciemne przejście z tyłu ud jest namalowane w samej
+         teksturze Tripo i zostaje, dopóki nie zrobimy ciała na nowo w Tripo (`texture_model`).
     3. Tripo: import ciała, `rig_model` (biped) i `retarget_model` z animacjami. Rig robimy raz; po poprawkach ciała nie
        trzeba go powtarzać.
     4. `tools/art/model_assemble.py -- tools/art/classes/<klasa>.json` (Blender), zapisuje model z pola `model`: wagi kości przeniesione z ciała z rigu
        Tripo na nowe ciało (najbliższy punkt, do 4 kości na wierzchołek), klipy w miejscu, broń przypięta do kości, eksport GLB.
        Wagi bierze tylko oryginalna połowa ciała. Odbita połowa dostaje lustrzane wagi (kości L_ i R_ zamienione), więc obie
        strony zginają się tak samo. Część wagi, którą obie nogi ciągną jednakowo (poły między nogami), przechodzi na miednicę.
+       Luźny materiał (poły, boczne skóry) daleko od kości uda traci wagę nogi płynnie na rzecz miednicy, od 7 cm od kości do
+       pełnej przy 15 cm (`loose_cloth`), więc przy rozkroku wisi z bioder. Wagi wokół barków są wygładzane po powierzchni
+       (`shoulder_smooth`), żeby pacha nie łamała się w fałdy i kolce.
+       Stopy na ziemi: w każdej klatce każdej animacji biodra idą w górę albo w dół tak, żeby najniższy punkt podeszew był na
+       z = 0. Bieg dostaje jedno przesunięcie na cały klip, żeby zostały skoki (`airborne`), a leżenie stawia na ziemi
+       najniższy punkt całego ciała (`lying`).
        Chwyt miecza: oś ostrza biegnie przez pięść (od małego palca do wskazującego), pochylona o 40° ku kłykciom i o 8° ku
        grzbietowi dłoni (`tilt` i `roll` w pliku klasy). Te kąty wybraliśmy, mierząc kolizje ostrza z ciałem we wszystkich
        klatkach wszystkich animacji: 11 próbek na ok. 1600, a przy chwycie prostym w poprzek dłoni 129.
@@ -120,7 +141,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   Skin to po prostu inny model w `ClassBody.MODELS`, a ikona i narzędzia działają na nim same.
 - **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do dłoni w chwyt
   miecza (`ClassBody.hold`), miecz znika, tarcza zostaje na ramieniu; to samo narzędzie (`ToolProps`) jest w widoku z
-  pierwszej osoby. Na razie z brył, później modele Tripo w tym samym chwycie.
+  pierwszej osoby. Na razie z brył. Narzędzie, które ma model `models/tools/<narzędzie>.glb`, używa go zamiast brył.
+  Model robi `tools/art/tool_prep.py -- tools/art/tools.json` z modelu Tripo: trzonek jest długą osią, głowica jest na
+  szerszym końcu, ostrze wskazuje, w którą stronę patrzy głowica, a uchwyt jest w miejscu dłoni.
 - **Pasek życia.** Stonowany: cienka ciemna ramka, lekkie cieniowanie, bez połysku. Kolor zależy od życia: pełne to ciemna krew, przy połowie cieplejsza rdza,
   poniżej 30% jaskrawa czerwień i pasek bije jak serce (szybciej, im mniej życia), z lekką czerwoną poświatą. Po ciosie pasek
   błyska i drży, a stracony kawałek zostaje na chwilę (jasny, potem żar) i spływa. Leczenie wypełnia pasek płynnie. Co kilka

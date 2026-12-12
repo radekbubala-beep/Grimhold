@@ -594,9 +594,38 @@ def trial_cut(bm, pick):
 	return trial
 
 
+def fill_pit(bm, spot):
+	"""An eyelet in a flap that lies on the thigh is not a hole through the mesh but a pit down to the thigh, so neither
+	the hole checks nor depth_holes see it; the class file names it. "at" is the bottom of the pit, "view" the direction
+	it is seen along, "pit" the span along view that holds its walls and floor (from, to), "radius" its size. The walls
+	and the floor are cut out and the opening is closed with a smooth patch at the flap's face. Returns the bmesh."""
+	at, view = Vector(spot["at"]), Vector(spot["view"]).normalized()
+	t0, t1 = spot.get("pit", [-0.012, 0.005])
+	r = spot.get("radius", 0.016)
+
+	def in_pit(v):
+		d = v.co - at
+		t = d.dot(view)
+		return t0 < t < t1 and (d - view * t).length < r
+
+	hit = BVHTree.FromBMesh(bm).ray_cast(at - view * 0.1, view)
+	if hit[0] is None or hit[3] - 0.1 < (t0 + t1) / 2:
+		return bm  # Filled already: the line stops at the flap.
+	new_bm = trial_cut(bm, lambda b: {f for f in b.faces if any(in_pit(v) for v in f.verts)})
+	if new_bm is None:
+		print("BODY eyelet pit NOT filled at", [round(c, 3) for c in at])
+		return bm
+	bm.free()
+	print("BODY eyelet pit filled at", [round(c, 3) for c in at])
+	return new_bm
+
+
 def plug_holes(bm):
 	"""Closes every hole depth_holes finds: a narrow cylinder around it is cut out and patched on both sides of the
 	cloth, a wider one if the narrow one does not close or the ray still passes. Returns the (new) bmesh."""
+	for spot in CFG.get("pits", []):
+		for side in ((1, -1) if KEEP else (1,)):
+			bm = fill_pit(bm, dict(spot, at=[spot["at"][0] * side] + spot["at"][1:], view=[spot["view"][0] * side] + spot["view"][1:]))
 	for x, z, cloth, radius in depth_holes(bm):
 		for r in (radius + 0.01, radius + 0.02, radius + 0.035):
 			def plug(b, x=x, z=z, cloth=cloth, r=r):
@@ -819,8 +848,77 @@ def decimate(o, faces):
 		len(gutter), "left", len(over_gutter(o, masks)))
 
 
+def rebake(o, hi, size):
+	"""A new texture for the decimated body, baked from the full mesh: decimation leaves triangles that reach across
+	the seams of Tripo's atlas (smeared or flat-coloured patches, hard steps in colour), so the decimated mesh gets its
+	own UV layout and one texture of size x size, and each of its texels takes the colour of the full mesh under it."""
+	bpy.ops.object.select_all(action="DESELECT")
+	o.select_set(True)
+	bpy.context.view_layer.objects.active = o
+	old_uv = o.data.uv_layers.active.name
+	o.data.uv_layers.new(name="baked")
+	o.data.uv_layers.active = o.data.uv_layers["baked"]
+	with bpy.context.temp_override(object=o, active_object=o):
+		bpy.ops.object.mode_set(mode="EDIT")
+		bpy.ops.mesh.select_all(action="SELECT")
+		bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.002, area_weight=0.0, scale_to_bounds=True)
+		bpy.ops.uv.pack_islands(margin=0.002, rotate=True)
+		bpy.ops.object.mode_set(mode="OBJECT")
+	img = bpy.data.images.new(o.name + "_color", size, size, alpha=False)
+	src = o.data.materials[0]
+	p_old = next(n for n in src.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+	mat = bpy.data.materials.new(o.name)
+	mat.use_nodes = True
+	nodes = mat.node_tree.nodes
+	bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+	for k in ("Roughness", "Metallic"):
+		bsdf.inputs[k].default_value = p_old.inputs[k].default_value
+	tex = nodes.new("ShaderNodeTexImage")
+	tex.image = img
+	mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+	nodes.active = tex
+	# The full mesh shows its base colour as light, so the bake takes the texture as it is.
+	for slot in hi.material_slots:
+		m = slot.material.copy()
+		slot.link = "OBJECT"
+		slot.material = m
+		t = next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+		em = m.node_tree.nodes.new("ShaderNodeEmission")
+		m.node_tree.links.new(t.outputs["Color"], em.inputs["Color"])
+		out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+		m.node_tree.links.new(em.outputs["Emission"], out.inputs["Surface"])
+	o.data.materials.clear()
+	o.data.materials.append(mat)
+	for poly in o.data.polygons:
+		poly.material_index = 0
+	sc = bpy.context.scene
+	sc.render.engine = "CYCLES"
+	sc.cycles.device = "CPU"
+	sc.cycles.samples = 1
+	sc.render.bake.use_selected_to_active = True
+	sc.render.bake.cage_extrusion = 0.01
+	sc.render.bake.max_ray_distance = 0.04
+	sc.render.bake.margin = 6
+	hi.hide_render = False
+	hi.select_set(True)
+	o.select_set(True)
+	bpy.context.view_layer.objects.active = o
+	bpy.ops.object.bake(type="EMIT")
+	img.pack()
+	o.data.uv_layers.remove(o.data.uv_layers[old_uv])
+	o.data.uv_layers["baked"].name = "UVMap"
+	print("REBAKE", o.name, size, "px from", len(hi.data.polygons), "faces")
+
+
 # Detail budget (triangles) per part from the class file. Closed meshes keep closed.
 BUDGET = CFG.get("budget", {})
+BAKE = CFG.get("bake", 2048)
+hi = None
+if BAKE:
+	hi = body.copy()
+	hi.data = body.data.copy()
+	hi.name = "full_body"
+	bpy.context.scene.collection.objects.link(hi)
 decimate(body, BUDGET.get("body", 20000))
 for name, o in props.items():
 	decimate(o, BUDGET.get(name, 2000))
@@ -829,8 +927,15 @@ bm = bmesh.new()
 bm.from_mesh(body.data)
 TEX = textures(body)
 bm = plug_holes(bm)
+# Decimating can also cut a thin tip of the hem off into a floating crumb: drop every piece but the body.
+crumbs = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
+bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+print("BODY crumbs after decimation removed", len(crumbs))
 bm.to_mesh(body.data)
 bm.free()
+if hi:
+	rebake(body, hi, BAKE)
 for o in list(bpy.data.objects):
 	if o is not body and o not in props.values():
 		bpy.data.objects.remove(o)

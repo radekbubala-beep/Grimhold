@@ -217,6 +217,11 @@ func _sandbox() -> void:
 	var grip: Dictionary = t.sword_grip(m)
 	ok(not grip.is_empty() and grip.length > 0.85 and grip.length < 1.05, "miecz wojownika jest caly (%.2f m)" % grip.get("length", 0.0))
 	ok(not grip.is_empty() and grip.near < 0.25 and grip.far > 0.6, "miecz trzymany za rekojesc, ostrzem od dloni (%.2f / %.2f m)" % [grip.get("near", 0.0), grip.get("far", 0.0)])
+	for tool: String in ToolProps.TOOLS:
+		var holder := Node3D.new()
+		ToolProps.build(holder, tool)
+		ok(holder.get_child_count() > 0, "narzedzie %s ma wyglad w dloni (%s)" % [tool, "model" if ToolProps.has_model(tool) else "bryly"])
+		holder.free()
 	for cls: String in ClassBody.MODELS:
 		ok(FileAccess.file_exists("res://tools/art/classes/%s.json" % cls), "model klasy %s ma plik ustawien do odtworzenia (tools/art/classes)" % cls)
 	var sym := t.body_symmetry(m)

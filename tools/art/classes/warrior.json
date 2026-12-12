@@ -10,6 +10,7 @@
 			"blade_radius": 0.035, "hilt_radius": 0.077, "guard": [-0.27, -0.08], "guard_radius": 0.13}
 	],
 	"mirror": "-X",
+	"pits": [{"at": [-0.219, -0.093, 0.651], "view": [0.848, 0, 0.53], "pit": [-0.024, 0.01], "radius": 0.024}],
 	"lining": {"seed_xz": [0.0, 0.45], "z_top": 0.62},
 	"budget": {"body": 20000, "shield": 2500, "sword": 1500},
 	"model": "models/warrior/warrior.glb",
