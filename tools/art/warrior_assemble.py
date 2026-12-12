@@ -85,8 +85,13 @@ tree = KDTree(len(src.data.vertices))
 for i, v in enumerate(src.data.vertices):
 	tree.insert(v.co, i)
 tree.balance()
+# The prep body is mirrored (warrior_prep.py): its -X half is Tripo's own geometry, the +X half a copy. Only the kept
+# half lines up with Tripo's mesh and takes weights from it.
+xs = [v.co.x for v in body.data.vertices]
+mid_x = (min(xs) + max(xs)) / 2
+kept = [v for v in body.data.vertices if v.co.x <= mid_x]
 for _ in range(3):
-	offs = np.array([tree.find(body.matrix_world @ v.co)[0] - body.matrix_world @ v.co for v in list(body.data.vertices)[::7]])
+	offs = np.array([tree.find(body.matrix_world @ v.co)[0] - body.matrix_world @ v.co for v in kept[::7]])
 	body.matrix_world.translation += Vector(np.median(offs, axis=0))
 	bpy.context.view_layer.update()
 gaps = np.array([tree.find(body.matrix_world @ v.co)[2] for v in body.data.vertices])
@@ -104,6 +109,53 @@ dt.layers_vgroup_select_src = "ALL"
 dt.layers_vgroup_select_dst = "NAME"
 with bpy.context.temp_override(object=body, active_object=body):
 	bpy.ops.object.modifier_apply(modifier="weights")
+	bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+	bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+
+
+def swap_side(name):
+	return "R_" + name[2:] if name.startswith("L_") else "L_" + name[2:] if name.startswith("R_") else name
+
+
+# Mirror the weights: each +X vertex takes the weights of its twin on the kept side, left and right bones swapped, so
+# both sides bend alike.
+names = {g.index: g.name for g in body.vertex_groups}
+index = {g.name: g.index for g in body.vertex_groups}
+# Plain copies first: editing vertex groups invalidates references to the mesh's vertices.
+pos = [v.co.copy() for v in body.data.vertices]
+weights = [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in body.data.vertices]
+kept = [i for i, p in enumerate(pos) if p.x <= mid_x]
+twins = KDTree(len(kept))
+for n, i in enumerate(kept):
+	twins.insert(pos[i], n)
+twins.balance()
+for i, p in enumerate(pos):
+	if p.x > mid_x + 1e-5:
+		_, n, _ = twins.find(Vector((2 * mid_x - p.x, p.y, p.z)))
+		weights[i] = {swap_side(k): w for k, w in weights[kept[n]].items()}
+# Cloth held by both legs at once (the tails of the tabard between them) stretches into a web when the legs part: the
+# share both legs pull alike goes to the pelvis instead, so it hangs from the hips.
+LEGS = ("Thigh", "Calf", "Foot", "ToeBase", "KneeShareBone")
+moved = 0
+for ws in weights:
+	left = sum(w for k, w in ws.items() if k.startswith("L_") and any(x in k for x in LEGS))
+	right = sum(w for k, w in ws.items() if k.startswith("R_") and any(x in k for x in LEGS))
+	shared = min(left, right)
+	if shared > 0.02:
+		for bone in list(ws):
+			if bone[:2] in ("L_", "R_") and any(x in bone for x in LEGS):
+				ws[bone] *= 1 - shared / (left if bone.startswith("L_") else right)
+		ws["Pelvis"] = ws.get("Pelvis", 0) + 2 * shared
+		moved += 1
+copied = [i for i, p in enumerate(pos) if p.x > mid_x + 1e-5]
+all_ids = list(range(len(pos)))
+for g in body.vertex_groups:
+	g.remove(all_ids)
+for i, ws in enumerate(weights):
+	for bone, w in ws.items():
+		body.vertex_groups[index[bone]].add([i], w, "REPLACE")
+print("WEIGHTS mirrored", len(copied), "verts; cloth between the legs moved to the pelvis", moved)
+with bpy.context.temp_override(object=body, active_object=body):
 	bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
 	bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 keep = body.matrix_world.copy()

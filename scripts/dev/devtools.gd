@@ -944,6 +944,10 @@ func _tab_view() -> void:
 		if mannequin:
 			mannequin.set_armed(not mannequin._armed))
 	_btn(f, "Obróć o 90°", turn_mannequin.bind(90.0))
+	_btn(f, "Sprawdź symetrię", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		_game().hud.toast("Symetria zbroi: %d%% punktów ma odbicie po drugiej stronie" % roundi(body_symmetry(mannequin) * 100.0)))
 	_btn(f, "Usuń manekina", clear_mannequin)
 	var anims := _flow(v)
 	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
@@ -1018,6 +1022,44 @@ static func sword_grip(body: ClassBody) -> Dictionary:
 			if best.is_empty() or length > best.length:
 				best = {"length": length, "near": d.min(), "far": d.max()}
 	return best
+
+
+## How much of the body (without weapons) has a mirror twin across its middle, 0..1, in the model's rest pose: a
+## plate on one calf only or a different boot shows as cells without a twin. Mesh points go into 1 cm cells; a cell
+## counts when its mirrored cell or a neighbour of it is also filled.
+static func body_symmetry(body: ClassBody) -> float:
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var pts := PackedVector3Array()
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	if pts.is_empty():
+		return 0.0
+	var lo := pts[0]
+	var hi := pts[0]
+	for q in pts:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var mid := (lo.x + hi.x) / 2.0
+	var cell := (hi - lo).length() / 250.0
+	var cells := {}
+	for q in pts:
+		cells[Vector3i(((q - Vector3(mid, 0, 0)) / cell).round())] = true
+	var twins := 0
+	for c: Vector3i in cells:
+		var m := Vector3i(-c.x, c.y, c.z)
+		var found := false
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					if cells.has(m + Vector3i(dx, dy, dz)):
+						found = true
+		if found:
+			twins += 1
+	return float(twins) / cells.size()
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).

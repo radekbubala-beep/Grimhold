@@ -31,12 +31,19 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   - **Ekran startu** ma scenę 3D (`ShowStage`) między siatką klas a podklasami. Wybrana klasa wchodzi na oświetlone podium,
     robi pokaz i zostaje w gotowości z bronią w rękach. Tylne światło ma kolor klasy, a postać można obracać myszą.
   - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji, do chowania broni
-    i do obracania o 90°, żeby obejrzeć model z boków i od tyłu. Test w sandboxie sprawdza, że miecz jest cały (0,95 m)
-    i trzymany za rękojeść, z ostrzem od dłoni.
+    i do obracania o 90°, żeby obejrzeć model z boków i od tyłu. Przycisk „Sprawdź symetrię” mówi, jaka część zbroi ma
+    odbicie po drugiej stronie (punkty siatki w komórkach co ok. 1 cm). Test w sandboxie sprawdza, że miecz jest cały
+    (0,95 m) i trzymany za rękojeść, z ostrzem od dłoni, i że zbroja jest symetryczna (ponad 97%; stary model miał 50%,
+    obecny 100%).
   - **Poprawki modelu wojownika (12.12.2026)**: zniknął „nóż” wbity w biodro (rękojeść, jelec i głowica miecza z pochwy
     zostały na ciele po wycięciu broni), miecz w dłoni nie jest już odwrócony i połamany, a ciało nie ma dziur.
     Rozdarcia w tabardzie na wylot też są zamknięte. Zostają tylko wąskie szczeliny między warstwami poł, jak w prawdziwym
     ubraniu.
+  - **Symetryczna zbroja wojownika (12.12.2026)**: Tripo kształtuje każdą stronę osobno, więc model miał płytę na jednej
+    łydce, różne buty i różne połówki napierśnika. Teraz prawa połowa ciała jest lustrzanym odbiciem lewej: nagolenniki,
+    buty, naramienniki, taszki i pierś są takie same po obu stronach. Tekstura też jest odbita, więc na środku piersi
+    widać lustrzany wzór. Dwa ciemne kółka z tyłu tabardu to oczka (element projektu), a nie dziury.
+    Poły tabardu, które trzymały obie nogi naraz, rozciągały się między nogami jak pajęczyna. Teraz wiszą z bioder.
   - **Jak powstaje model** (do powtórzenia dla następnych klas):
     1. Tripo: model z opisu, potem `segment_model`. Broń do ręki robimy osobnym modelem Tripo (`art/warrior_src/sword_src.glb`):
        miecz wycięty z segmentów był rozsypanym zbiorem trójkątów.
@@ -44,8 +51,12 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        - skala 1,8 m i zespawanie części w jedną zamkniętą siatkę (części Tripo stykają się co do setnej milimetra, a osobna
          decymacja otwierała szwy, stąd dziury z tyłu);
        - wycięcie miecza wiszącego u pasa wzdłuż jego osi, razem z jelcem, ale tylko po zewnętrznej stronie, żeby nie ruszyć zbroi;
+       - odbicie lewej połowy na prawą (`bmesh.ops.symmetrize`). Płaszczyznę symetrii dopasowujemy do górnej części ciała
+         w pozie T, bo Tripo przesuwa model o ok. 1,5 cm w bok. Odbijamy stronę z mieczem u pasa, dlatego miecz wycinamy
+         wcześniej (inaczej byłyby dwa). To przepis dla każdej klasy: odbijamy połowę, która wygląda lepiej;
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
-         promieniami z czterech stron. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
+         promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
+         kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
        - decymacja do budżetu (ciało 20 tys., tarcza 2,5 tys., miecz 1,5 tys.). Trójkąty, które po niej sięgają przez szew
          UV (rozmazane albo na czarnym tle atlasu), dostają jeden kolor. Podwójne trójkąty po złożeniu siatki są usuwane,
          a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi.
@@ -53,6 +64,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        trzeba go powtarzać.
     4. `tools/art/warrior_assemble.py -- art/warrior_src <wyjście.glb>` (Blender): wagi kości przeniesione z ciała z rigu
        Tripo na nowe ciało (najbliższy punkt, do 4 kości na wierzchołek), klipy w miejscu, broń przypięta do kości, eksport GLB.
+       Wagi bierze tylko oryginalna połowa ciała. Odbita połowa dostaje lustrzane wagi (kości L_ i R_ zamienione), więc obie
+       strony zginają się tak samo. Część wagi, którą obie nogi ciągną jednakowo (poły między nogami), przechodzi na miednicę.
        Chwyt miecza: oś ostrza biegnie przez pięść (od małego palca do wskazującego), pochylona o 40° ku kłykciom i o 8° ku
        grzbietowi dłoni (`GRIP_TILT`, `GRIP_ROLL`). Te kąty wybraliśmy, mierząc kolizje ostrza z ciałem we wszystkich
        klatkach wszystkich animacji: 11 próbek na ok. 1600, a przy chwycie prostym w poprzek dłoni 129.

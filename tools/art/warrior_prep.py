@@ -6,6 +6,8 @@ Writes body.glb, sword.glb and shield.glb, all facing -Y (Blender), feet at z = 
 Tripo's mesh is closed once the copies of vertices along its UV and part seams are welded, so everything here works on
 welded meshes: decimating parts with open seams separately is what tore holes into the first version of the model.
 The sword that hung at the right hip (blade, grip, pommel and crossguard) is cut out of the body and the cut is closed.
+Then the warrior's right half is replaced by its left half, mirrored: Tripo shapes the sides on its own (a plate on one
+calf only, different boots), and armour should match left to right.
 The sword in the hand is a separate Tripo model (sword_src.glb), lying along its longest axis.
 """
 import bpy, bmesh, sys, os, math
@@ -66,9 +68,22 @@ def islands(faces):
 	return out
 
 
-def close_holes(bm):
-	"""Caps every open loop. A cap takes one colour: the middle of the texture of the biggest face around it (copying UVs
-	vertex by vertex would stretch a cap across several UV islands and smear stripes over it). Returns the caps made."""
+def textures(o):
+	"""Base colour of each material slot as an array (rows from the bottom, like UVs)."""
+	out = {}
+	for i, m in enumerate(o.data.materials):
+		img = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if m and m.use_nodes else None
+		if img is not None:
+			w, h = img.size
+			out[i] = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+	return out
+
+
+def close_holes(bm, tex=None):
+	"""Caps every open loop. Where the texture runs on around the rim, the cap continues it; otherwise it takes one
+	colour (copying UVs vertex by vertex would stretch it across several UV islands and smear stripes over it): with tex
+	(textures() of the mesh) the colour that covers most of the rim around it, else the middle of the
+	biggest rim face. Returns the caps made."""
 	edges = [e for e in bm.edges if e.is_boundary]
 	if not edges:
 		return 0
@@ -100,11 +115,40 @@ def close_holes(bm):
 				outs = [m[uv].uv for m in l.vert.link_loops if m.face in old]
 				if outs:
 					near[l.vert] = min(outs, key=lambda q: (q - mid).length)
+		# One island: around the rim the UVs keep step with the 3D edges (a jump to another island breaks the ratio).
+		ratios = []
+		for f in cap:
+			for e in f.edges:
+				if e.verts[0] in near and e.verts[1] in near and any(g in old for g in e.link_faces):
+					d3 = e.calc_length()
+					if d3 > 1e-6:
+						ratios.append((near[e.verts[0]] - near[e.verts[1]]).length / d3)
+		ratios.sort()
+		even = bool(ratios) and ratios[-1] < 3 * ratios[len(ratios) // 2] + 1e-6
 		spread = max(((q - mid).length for q in near.values()), default=1)
+		if tex and not (spread < 0.06 or even):
+			def colour(g):
+				img = tex.get(g.material_index)
+				if img is None:
+					return None
+				q = sum((l[uv].uv for l in g.loops), Vector((0, 0))) / len(g.loops)
+				h, w = img.shape[:2]
+				return img[min(h - 1, max(0, int(q.y * h))), min(w - 1, max(0, int(q.x * w)))]
+			# Only the surface the cap lies in: the walls of a tear show the dark inner side of the cloth.
+			n = sum((f.normal * f.calc_area() for f in cap), Vector())
+			n = n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+			ring = [g for e in {e for f in cap for e in f.edges} for g in e.link_faces if g in old]
+			ring = {g for g in ring for g2 in [g] if abs(g.normal.dot(n)) > 0.5} or set(rim)
+			cols = [(g, colour(g), g.calc_area()) for g in ring]
+			cols = [c for c in cols if c[1] is not None]
+			if cols:
+				# The colour that covers most of the rim (steel around a cut in a plate, even where a belt passes).
+				src = max(cols, key=lambda c: sum(o[2] for o in cols if float(np.sum((o[1] - c[1]) ** 2)) < 0.004))[0]
+				mid = sum((l[uv].uv for l in src.loops), Vector((0, 0))) / len(src.loops)
 		for f in cap:
 			f.material_index = src.material_index
 			for l in f.loops:
-				l[uv].uv = near.get(l.vert, mid) if spread < 0.06 else mid
+				l[uv].uv = near.get(l.vert, mid) if (spread < 0.06 or even) else mid
 	return len(caps)
 
 
@@ -160,24 +204,50 @@ def tunnels(bm, reach=0.15, max_rim=0.22, grow=6):
 	return rings(seen, max_rim, grow)
 
 
-def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6):
-	"""Holes through a sheet found from outside: parallel rays from 4 sides; a patch of rays that pass through the
-	model but is closed in by it on every side is a hole. The faces around that line seed a ring no wider than a few
-	times the hole, so a gap between a flap and a leg never takes the cloth around it."""
+def components(mask):
+	"""4-connected patches of True pixels, as lists of (row, column)."""
+	left = set(zip(*np.nonzero(mask)))
+	out = []
+	while left:
+		stack = [left.pop()]
+		comp = list(stack)
+		while stack:
+			y, x = stack.pop()
+			for q in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+				if q in left:
+					left.remove(q)
+					stack.append(q)
+					comp.append(q)
+		out.append(comp)
+	return out
+
+
+def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6, deep=0.04):
+	"""Holes in a sheet found from outside, with parallel rays from 8 sides:
+	- daylight: rays that pass through the model in a patch closed in by it on every side;
+	- a hole in an outer layer (the tabard over the legs): a patch where the rays reach much deeper than all around it.
+	The faces around the patch seed a ring no wider than a few times the hole, so a gap between a flap and a leg never
+	takes the cloth around it."""
 	bm.faces.ensure_lookup_table()
 	bvh = BVHTree.FromBMesh(bm)
 	cen = [f.calc_center_median() for f in bm.faces]
 	found = []
-	for k in range(4):
+	r = int(0.03 / step)
+	for k in range(8):
 		az = k * math.pi / 4
 		d = Vector((math.cos(az), math.sin(az), 0))
 		side = Vector((-d.y, d.x, 0))
 		w, h = int(1.9 / step), int((z1 - z0) / step)
-		miss = np.zeros((h, w), bool)
+		depth = np.full((h, w), np.inf)
+		face = np.full((h, w), -1)
 		for j in range(h):
 			for i in range(w):
 				org = side * (-0.95 + i * step) + Vector((0, 0, z0 + j * step)) - d * 2
-				miss[j, i] = bvh.ray_cast(org, d, 4)[0] is None
+				hit = bvh.ray_cast(org, d, 4)
+				if hit[0] is not None:
+					depth[j, i] = hit[3]
+					face[j, i] = hit[2]
+		miss = np.isinf(depth)
 		out = np.zeros_like(miss)
 		out[0], out[-1], out[:, 0], out[:, -1] = miss[0], miss[-1], miss[:, 0], miss[:, -1]
 		while True:  # Flood the open air in from the border; what it cannot reach is closed in.
@@ -187,25 +257,39 @@ def see_through(bm, z0=0.15, z1=0.9, step=0.004, grow=6):
 			if (g == out).all():
 				break
 			out = g
-		left = set(zip(*np.nonzero(miss & ~out)))
-		while left:
-			stack = [left.pop()]
-			comp = list(stack)
-			while stack:
-				y, x = stack.pop()
-				for q in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-					if q in left:
-						left.remove(q)
-						stack.append(q)
-						comp.append(q)
+		if k < 4:  # Daylight looks the same from both sides.
+			for comp in components(miss & ~out):
+				ys, xs = np.array(comp).T
+				p = side * (-0.95 + xs.mean() * step) + Vector((0, 0, z0 + ys.mean() * step))
+				hole = math.sqrt(len(comp) / math.pi) * step
+				seeds = set()
+				for f, c in zip(bm.faces, cen):
+					q = c - p
+					if (q - d * q.dot(d)).length < hole + 0.02:
+						seeds.add(f)
+				found += rings(seeds, 4 * hole + 0.05, grow)
+		# Deeper than the nearest surface within 3 cm, and closed in: neither open air nor the border next to it.
+		near = depth.copy()
+		pad = np.pad(depth, r, constant_values=np.inf)
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				near = np.minimum(near, pad[r + dy:r + dy + h, r + dx:r + dx + w])
+		behind = ~miss & (depth - near > deep)
+		for comp in components(behind):
+			if len(comp) < 3:
+				continue
 			ys, xs = np.array(comp).T
-			p = side * (-0.95 + xs.mean() * step) + Vector((0, 0, z0 + ys.mean() * step))
+			if ys.min() == 0 or xs.min() == 0 or ys.max() == h - 1 or xs.max() == w - 1:
+				continue
+			mask = np.zeros_like(behind)
+			mask[ys, xs] = True
+			edge = np.zeros_like(mask)
+			edge[1:] |= mask[:-1]; edge[:-1] |= mask[1:]; edge[:, 1:] |= mask[:, :-1]; edge[:, :-1] |= mask[:, 1:]
+			edge &= ~mask
+			if miss[edge].any():
+				continue
+			seeds = {bm.faces[i] for i in face[edge] if i >= 0}
 			hole = math.sqrt(len(comp) / math.pi) * step
-			seeds = set()
-			for f, c in zip(bm.faces, cen):
-				q = c - p
-				if (q - d * q.dot(d)).length < hole + 0.02:
-					seeds.add(f)
 			found += rings(seeds, 4 * hole + 0.05, grow)
 	return found
 
@@ -220,6 +304,7 @@ bpy.ops.object.join()
 body = bpy.context.view_layer.objects.active
 body.name = "warrior"
 
+TEX = textures(body)
 bm = bmesh.new()
 bm.from_mesh(body.data)
 weld(bm)
@@ -267,7 +352,32 @@ while front:
 	front = grown
 print("HIP SWORD faces cut", len(cut))
 bmesh.ops.delete(bm, geom=list(cut), context="FACES")
-# Crumbs left by the cut: anything that is no longer part of the body.
+# Tripo shapes the two sides on its own: a calf plate on one leg only, different boots, one side of the chest wider.
+# The model stands in a T-pose, so one half is mirrored onto the other about the plane that fits the body best. The
+# kept half (-X) has the plated thigh and the sword at the hip, which is cut out above, so the plates come out on both
+# sides and no sword. The mirrored faces keep their UVs, so the texture is mirrored with them.
+KEEP = "-X"  # bmesh.ops.symmetrize copies the -X half onto +X.
+
+
+def mirror_plane(bm):
+	"""x of the plane that best mirrors the upper body (above the belt, where Tripo's sides are closest)."""
+	bvh = BVHTree.FromBMesh(bm)
+	pts = [v.co.copy() for v in bm.verts if v.co.z > 1.0][::20]
+	best = None
+	for i in range(-15, 16):
+		c = i * 0.002
+		dev = sorted(bvh.find_nearest(Vector((2 * c - p.x, p.y, p.z)))[3] for p in pts)[len(pts) // 2]
+		if best is None or dev < best[1]:
+			best = (c, dev)
+	return best[0]
+
+
+plane = mirror_plane(bm)
+bmesh.ops.translate(bm, vec=(-plane, 0, 0), verts=bm.verts)
+bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction=KEEP, dist=1e-4)
+weld(bm, 1e-5)
+print("BODY mirrored about x =", plane, "open edges", sum(e.is_boundary for e in bm.edges))
+# Crumbs: anything that is not part of the body.
 crumbs = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
 bmesh.ops.delete(bm, geom=crumbs, context="FACES")
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
@@ -275,7 +385,7 @@ bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VE
 # meant (visor slits, belt rings) and stay.
 torn = [r for r in tunnels(bm) if sum((f.calc_center_median() for f in r), Vector()).z / len(r) < 0.9]
 bmesh.ops.delete(bm, geom=list({f for r in torn for f in r}), context="FACES")
-print("BODY crumbs removed", len(crumbs), "tears", len(torn), "caps", close_holes(bm), "open edges", sum(e.is_boundary for e in bm.edges))
+print("BODY crumbs removed", len(crumbs), "tears", len(torn), "caps", close_holes(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
 # Some tears slant through the cloth so their walls do not look at each other: look for daylight from outside too.
 for _ in range(12):
 	closed = False
@@ -285,7 +395,7 @@ for _ in range(12):
 		trial = bm.copy()
 		trial.faces.ensure_lookup_table()
 		bmesh.ops.delete(trial, geom=[trial.faces[i] for i in ids], context="FACES")
-		caps = close_holes(trial)
+		caps = close_holes(trial, TEX)
 		if not any(e.is_boundary for e in trial.edges):
 			bm.free()
 			bm = trial
@@ -314,7 +424,7 @@ for o in (shield, sword):
 	bm = bmesh.new()
 	bm.from_mesh(o.data)
 	weld(bm, 1e-5)
-	print(o.name, "holes closed", close_holes(bm))
+	print(o.name, "holes closed", close_holes(bm, textures(o)))
 	bm.to_mesh(o.data)
 	bm.free()
 
@@ -356,6 +466,8 @@ def stretched(o):
 		a = f.calc_area()
 		if a > 1e-7:
 			c = [l[uv].uv for l in f.loops]
+			if c[0] == c[1] == c[2]:
+				continue  # One colour on purpose (a cap); a point on the atlas background is caught by over_gutter.
 			dens.setdefault(f.material_index, []).append((abs((c[1] - c[0]).cross(c[2] - c[0])) / 2 / a, f.index))
 	bad = set()
 	for vals in dens.values():
@@ -363,17 +475,6 @@ def stretched(o):
 		bad |= {i for d, i in vals if d > 8 * med or d < med / 40}  # Smeared or squashed to a point.
 	bm.free()
 	return bad
-
-
-def textures(o):
-	"""Base colour of each material slot as an array (rows from the bottom, like UVs)."""
-	out = {}
-	for i, m in enumerate(o.data.materials):
-		img = next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if m and m.use_nodes else None
-		if img is not None:
-			w, h = img.size
-			out[i] = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
-	return out
 
 
 def uv_tris(o):
@@ -486,7 +587,7 @@ def decimate(o, faces):
 	for f in bm.faces:
 		keys.setdefault(frozenset(f.verts), []).append(f)
 	bmesh.ops.delete(bm, geom=[f for fs in keys.values() if len(fs) > 1 for f in fs], context="FACES")
-	caps = close_holes(bm)
+	caps = close_holes(bm, tex)
 	bm.to_mesh(o.data)
 	bm.free()
 	print("DECIMATE", o.name, "caps", caps, n, "->", len(o.data.polygons), "flat-coloured: smeared", len(bad), "over the atlas background",
