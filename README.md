@@ -19,6 +19,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie są w menu głównym.
 - **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
   więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
+- **Plan: modele klas, skiny i scena na ekranie startu.** Każda klasa dostanie dopracowany model, a potem osobne skiny.
+  Po kliknięciu klasy na ekranie startu stoi jej model w mocnym świetle, z portretami klas obok. Najpierw wybieramy kierunek
+  artystyczny: koncepty wojownika w trzech stylach (low-poly, stylizowany bohater, mroczny realizm) z Blendera
+  (`tools/art/warrior_concepts.py`) i z Tripo leżą w `art/concepts/warrior` (`compare_front.png`, `compare_back.png`).
 
 | Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
 | --- | --- | --- | --- |
