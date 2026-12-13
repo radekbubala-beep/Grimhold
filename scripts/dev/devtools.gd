@@ -984,20 +984,17 @@ func _tab_view() -> void:
 	_btn(f, "Sprawdź symetrię", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
-		_game().hud.toast("Symetria zbroi: %d%% punktów ma odbicie po drugiej stronie" % roundi(body_symmetry(mannequin) * 100.0)))
-	_btn(f, "Sprawdź zwisające płaty", func() -> void:
+		_game().hud.toast("Symetria (bez rąk): %d%% punktów ma odbicie po drugiej stronie, z rękami %d%%" % [
+			roundi(body_symmetry(mannequin) * 100.0), roundi(body_symmetry(mannequin, true) * 100.0)]))
+	_btn(f, "Sprawdź chwyt dłoni", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
-		_game().hud.toast("Płaty zwisające za nogami (między kolanem a biodrem): %d punktów" % loose_cloth(mannequin)))
-	_btn(f, "Sprawdź kolor nóg", func() -> void:
-		if not is_instance_valid(mannequin):
-			spawn_mannequin()
-		_game().hud.toast("Brązowe zamiast stalowych: %d%% powierzchni goleni i łydek (cała stal to ok. 14%%)" % roundi(leg_brown(mannequin) * 100.0)))
-	_btn(f, "Sprawdź tekstury i stal", func() -> void:
-		if not is_instance_valid(mannequin):
-			spawn_mannequin()
-		var d := armour_detail(mannequin)
-		_game().hud.toast("Największa tekstura ciała: %d px, stal z mapą metaliczności: %d%% powierzchni" % [d.texture, roundi(d.metal * 100.0)]))
+		var parts := []
+		for side: String in ["R", "L"]:
+			var h: Dictionary = hand_report(mannequin, side)
+			parts.append("%s: %s, palce zgięte %d°, uchwyt %.1f cm od dłoni" % ["prawa" if side == "R" else "lewa",
+				h.prop if h.prop != "" else "pusta", roundi(h.curl), h.gap * 100.0])
+		_game().hud.toast("  ·  ".join(parts)))
 	_btn(f, "Sprawdź rozciąganie przy biodrach", func() -> void:
 		spawn_mannequin()
 		var worst := 0.0
@@ -1011,6 +1008,9 @@ func _tab_view() -> void:
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
 		_btn(hands, t[1], mannequin_hold.bind(t[0]))
+	var skins := _flow(v)
+	for sk: Dictionary in Skins.list(_me().cls):
+		_btn(skins, "Skórka: " + sk.name, set_skin.bind(sk.id))
 	var weapons := _flow(v)
 	for hs: Array in hand_sets(_me().cls):
 		_btn(weapons, "Manekin: " + hs[0], mannequin_hands.bind(hs[1], hs[2]))
@@ -1078,38 +1078,12 @@ func turn_mannequin(degrees: float) -> void:
 	mannequin.rotate_y(deg_to_rad(degrees))
 
 
-## Where the sword sits in the hand: its length, and how far its near (hilt) and far (tip) ends are from the hand
-## bone. A sword held by the hilt has the near end within a palm's width and the tip well beyond the arm.
-static func sword_grip(body: ClassBody) -> Dictionary:
-	var best := {}
-	for a: Node3D in body._gear:
-		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
-			var box := mi.get_aabb()
-			var ax := box.get_longest_axis_index()
-			var lo := box.get_center()
-			var hi := box.get_center()
-			lo[ax] = box.position[ax]
-			hi[ax] = box.end[ax]
-			var hand := a.global_position
-			var d := [(mi.global_transform * lo).distance_to(hand), (mi.global_transform * hi).distance_to(hand)]
-			var length: float = box.size[ax] * mi.global_basis.get_scale()[ax]
-			if best.is_empty() or length > best.length:
-				best = {"length": length, "near": d.min(), "far": d.max()}
-	return best
-
-
-## How much of the body (without weapons) has a mirror twin across its middle, 0..1, in the model's rest pose: a
+## How much of the body (without what it holds) has a mirror twin across its middle, 0..1, in the model's rest pose: a
 ## plate on one calf only or a different boot shows as cells without a twin. Mesh points go into 1 cm cells; a cell
-## counts when its mirrored cell or a neighbour of it is also filled.
-static func body_symmetry(body: ClassBody) -> float:
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
-	var pts := PackedVector3Array()
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
-			continue
-		for i in mi.mesh.get_surface_count():
-			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+## counts when its mirrored cell or a neighbour of it is also filled. The arms (slots arm_*, forearm_*, hand_*) are left
+## out unless asked for: they follow the rig's own joints, and the rig's right hand is 2 cm off the left one's mirror.
+static func body_symmetry(body: ClassBody, arms := false) -> float:
+	var pts := _body_points(body, arms)
 	if pts.is_empty():
 		return 0.0
 	var lo := pts[0]
@@ -1136,125 +1110,6 @@ static func body_symmetry(body: ClassBody) -> float:
 	return float(twins) / cells.size()
 
 
-## Mesh points of the body (rest pose, no weapons) of the loose tails that hung beside the legs behind them: between
-## knee and hip (20-34 % of the height), farther than 13 % of it from the middle and more than 5 % of it behind the
-## middle of the body there. The plates and straps of the legs themselves lie closer in or further forward, so only the
-## tails count: Tripo's warrior had 128 such points, the trimmed one has none.
-static func loose_cloth(body: ClassBody) -> int:
-	var pts := _body_points(body)
-	if pts.is_empty():
-		return -1
-	var lo := pts[0]
-	var hi := pts[0]
-	for q in pts:
-		lo = lo.min(q)
-		hi = hi.max(q)
-	var h := hi.y - lo.y
-	var mid := (lo.x + hi.x) / 2.0
-	var band := PackedVector3Array()
-	for q in pts:
-		var up := (q.y - lo.y) / h
-		if up > 0.2 and up < 0.34:
-			band.append(q)
-	if band.is_empty():
-		return 0
-	var front := band[0].z
-	var back := band[0].z
-	for q in band:
-		front = maxf(front, q.z)
-		back = minf(back, q.z)
-	var middle := (front + back) / 2.0  # The model faces +Z: behind is lower z.
-	var n := 0
-	for q in band:
-		if absf(q.x - mid) > 0.13 * h and middle - q.z > 0.05 * h:
-			n += 1
-	return n
-
-
-## Share of the surface of the shins and calves (5-20 % of the height, 3-15 % of it from the middle) whose texture is
-## brown rather than steel, by area. Cutting the backs of the calves off and capping them in one flat colour made the
-## warrior's legs brown (25 %); whole steel legs give about 14 %.
-static func leg_brown(body: ClassBody) -> float:
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
-	var meshes: Array[MeshInstance3D] = []
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if not gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) and mi.mesh != null:
-			meshes.append(mi)
-	var pts := _body_points(body)
-	if pts.is_empty():
-		return -1.0
-	var lo := pts[0]
-	var hi := pts[0]
-	for q in pts:
-		lo = lo.min(q)
-		hi = hi.max(q)
-	var h := hi.y - lo.y
-	var mid := (lo.x + hi.x) / 2.0
-	var total := 0.0
-	var brown := 0.0
-	for mi in meshes:
-		for s in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(s) as BaseMaterial3D
-			if mat == null or mat.albedo_texture == null:
-				continue
-			var img := mat.albedo_texture.get_image()
-			if img == null:
-				continue
-			if img.is_compressed():
-				img.decompress()
-			var arr := mi.mesh.surface_get_arrays(s)
-			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-			if uvs.is_empty():
-				continue
-			if idx.is_empty():
-				idx = PackedInt32Array(range(verts.size()))
-			var w := img.get_width()
-			var ih := img.get_height()
-			for t in range(0, idx.size() - 2, 3):
-				var a := verts[idx[t]]
-				var b := verts[idx[t + 1]]
-				var c := verts[idx[t + 2]]
-				var centre := (a + b + c) / 3.0
-				var up := (centre.y - lo.y) / h
-				var side := absf(centre.x - mid)
-				if up <= 0.05 or up >= 0.2 or side <= 0.03 * h or side >= 0.15 * h:
-					continue
-				var area := (b - a).cross(c - a).length() / 2.0
-				var uv := (uvs[idx[t]] + uvs[idx[t + 1]] + uvs[idx[t + 2]]) / 3.0
-				var col := img.get_pixel(clampi(int(uv.x * w), 0, w - 1), clampi(int(uv.y * ih), 0, ih - 1))
-				total += area
-				if col.r - col.b > 0.05 and col.r > col.g + 0.02:
-					brown += area
-	return brown / total if total > 0.0 else -1.0
-
-
-## How the armour is textured: the largest colour texture on the body and the share of the body's surfaces whose
-## material has a metallic texture. A single blurry bake gave one 2048 texture over the whole body and matte clay
-## (no metal); Tripo's own textures keep 2048 for the legs and the steel shines.
-static func armour_detail(body: ClassBody) -> Dictionary:
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
-	var biggest := 0
-	var surfaces := 0
-	var metal := 0
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
-			continue
-		for i in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(i) as StandardMaterial3D
-			surfaces += 1
-			if mat == null:
-				continue
-			if mat.albedo_texture:
-				biggest = maxi(biggest, mat.albedo_texture.get_width())
-			if mat.metallic_texture and mat.metallic > 0.0:
-				metal += 1
-	return {"texture": biggest, "metal": float(metal) / maxf(1.0, surfaces), "surfaces": surfaces}
-
-
 ## How much the cloth and plates around the hips stretch in a pose: the body is skinned on the CPU at that frame of
 ## the clip and every edge between 20% and 45% of the height is compared with its rest length. Returns the share of
 ## those edges stretched past 1.6 times or squashed under 0.4 times; a panel that buckles or tears shows up here.
@@ -1265,12 +1120,10 @@ static func hip_stretch(body: ClassBody, clip: String, at: float, back_only := f
 	body.anim.play(clip)
 	body.anim.seek(body.anim.current_animation_length * at, true)
 	body.anim.pause()
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
 	var bad := 0
 	var total := 0
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null or mi.skin == null:
+	for mi: MeshInstance3D in Skins.parts(body.model):
+		if mi.skin == null:
 			continue
 		var skel := mi.get_node_or_null(mi.skeleton) as Skeleton3D
 		if skel == null:
@@ -1322,16 +1175,51 @@ static func hip_stretch(body: ClassBody, clip: String, at: float, back_only := f
 	return float(bad) / maxf(1.0, total)
 
 
-static func _body_points(body: ClassBody) -> PackedVector3Array:
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
+## Points on the surface of the model's own slots at rest (no props), at most 8 mm apart: the corners of every triangle
+## and points across it, so a smooth model with big triangles is measured by its shape, not by where its vertices fall.
+static func _body_points(body: ClassBody, arms := true) -> PackedVector3Array:
 	var pts := PackedVector3Array()
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
+	for mi: MeshInstance3D in Skins.parts(body.model):
+		var slot := Skins.slot_of(mi)
+		if not arms and (slot.begins_with("arm_") or slot.begins_with("forearm_") or slot.begins_with("hand_")):
 			continue
 		for i in mi.mesh.get_surface_count():
-			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+			var arr := mi.mesh.surface_get_arrays(i)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			if idx.is_empty():
+				pts.append_array(verts)
+				continue
+			for t in range(0, idx.size() - 2, 3):
+				var a := verts[idx[t]]
+				var b := verts[idx[t + 1]]
+				var c := verts[idx[t + 2]]
+				var n := maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.008))
+				for u in n + 1:
+					for v in n + 1 - u:
+						pts.append(a + (b - a) * (float(u) / n) + (c - a) * (float(v) / n))
 	return pts
+
+
+## One hand of a class model: what it holds, how far its fingers are bent (degrees at the middle finger's first
+## joint; a relaxed hand about 20, round a handle 50-75) and how far the handle's centre is from the hand bone (m).
+static func hand_report(body: ClassBody, side: String) -> Dictionary:
+	var g: Node3D = body._grip if side == "R" else body._left_grip
+	var prop := body.in_hands()[0 if side == "R" else 1]
+	var out := {"prop": prop, "curl": 0.0, "gap": 0.0}
+	if body.hands:
+		out.curl = rad_to_deg(body.hands.curl(side))
+	if g and g.get_parent() and g.get_parent().get_parent() is BoneAttachment3D:
+		out.gap = g.global_position.distance_to((g.get_parent().get_parent() as Node3D).global_position)
+	return out
+
+
+## Your skin: on the mannequin and on your own first-person hands.
+func set_skin(id: String) -> void:
+	if not is_instance_valid(mannequin):
+		spawn_mannequin()
+	mannequin.apply_skin(id)
+	_me().view.set_skin(id)
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).

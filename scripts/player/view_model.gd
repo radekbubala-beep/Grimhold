@@ -1,6 +1,8 @@
 class_name ViewModel
 extends Node3D
-## First-person hands made of primitives. Pure presentation.
+## First-person hands. Pure presentation. A class with a model uses the model's own forearms and mitten hands (FPHand),
+## which close round each prop; the other classes keep hands of primitives. Props hang in _rp / _lp, which move with
+## the hands: their origin is the centre of the handle the hand grips.
 
 var player: Player
 var _right := Node3D.new()
@@ -12,6 +14,16 @@ var built_for := []  ## The hands the weapons were built for (main, off), so a c
 var _raise := 0.0  ## 0..1 equip animation
 var _tool := "weapon"
 var _bob := 0.0
+var _rh := Node3D.new()  ## Right model hand and its prop, turned together (a blade shows its flat).
+var _lh := Node3D.new()  ## The same for the left hand.
+var _rp := Node3D.new()  ## Props of the right hand.
+var _lp := Node3D.new()  ## Props of the left hand.
+var hands := {}  ## "R" / "L" -> FPHand, for a class with a model.
+var skin := "default"  ## Skins id of your own hands.
+var _hands_cls := "-"  ## Class the model hands were made for.
+## Model hands: how the hand and its prop lean in the view (radians, right hand; the left mirrors it).
+const HAND_TILT := Vector3(0.6, 0.0, 0.5)
+const HAND_LIFT := 0.08  ## Model hands sit this much higher in their holder than the primitive ones did (m).
 
 
 func _ready() -> void:
@@ -19,7 +31,33 @@ func _ready() -> void:
 	add_child(_left)
 	_right.scale = Vector3.ONE * 0.8
 	_left.scale = Vector3.ONE * 0.8
+	_right.add_child(_rh)
+	_left.add_child(_lh)
+	_rh.add_child(_rp)
+	_lh.add_child(_lp)
 	show_tool("weapon")
+
+
+## The model hands of the player's class (none for a class without a model); made again when the class changes.
+func _make_hands() -> void:
+	for h: FPHand in hands.values():
+		h.queue_free()
+	hands.clear()
+	_hands_cls = player.cls
+	for s: String in ["R", "L"]:
+		var h := FPHand.make(player.cls, s, skin)
+		if h:
+			hands[s] = h
+			(_rh if s == "R" else _lh).add_child(h)
+	_rh.rotation = Vector3.ZERO
+	_lh.rotation = Vector3.ZERO
+
+
+## Your own hands in another skin.
+func set_skin(id: String) -> void:
+	skin = id
+	for h: FPHand in hands.values():
+		h.paint(id)
 
 
 func held() -> String:
@@ -35,43 +73,75 @@ func show_tool(t: String) -> void:
 	if t == "weapon" and player.act.unarmed():
 		t = "fists"
 	_tool = t
+	if _hands_cls != player.cls:
+		_make_hands()
 	built_for = [player.inv.main(), player.inv.off()]
 	_raise = 0.0
-	for side: Node3D in [_right, _left]:
+	for side: Node3D in [_rp, _lp]:
 		for c in side.get_children():
 			c.queue_free()
 	_arrow = null
+	if not hands.is_empty():
+		_show_model_hands(t)
+		return
 	var wood := Grey.flat(Color("6e5a42"))
 	var metal := Grey.flat(Color("aab0b6"))
 	match t:
 		"axe", "pick", "hammer":
-			ToolProps.build(_right, t)
+			ToolProps.build(_rp, t)
 		"fists":
-			for side: Node3D in [_right, _left]:
+			for side: Node3D in [_rp, _lp]:
 				Grey.box(side, Vector3(0.1, 0.1, 0.3), Vector3(0, 0, 0.12), Grey.flat(player.info().color.darkened(0.35)))
 				Grey.box(side, Vector3(0.12, 0.12, 0.13), Vector3(0, 0, -0.08), Grey.flat(Color("c9a98a")))
 		"weapon":
 			match player.cls:
 				"warrior":
-					_hand_weapon(_right, Items.line_of(player.inv.main()), wood, metal)
+					_hand_weapon(_rp, Items.line_of(player.inv.main()), wood, metal)
 					var off := Items.line_of(player.inv.off())
 					if off == "shield":
-						Grey.box(_left, Vector3(0.38, 0.5, 0.05), Vector3.ZERO, Grey.flat(player.info().color.darkened(0.45)))
-						Grey.ball(_left, 0.07, Vector3.ZERO, metal)
+						Grey.box(_lp, Vector3(0.38, 0.5, 0.05), Vector3.ZERO, Grey.flat(player.info().color.darkened(0.45)))
+						Grey.ball(_lp, 0.07, Vector3.ZERO, metal)
 					else:
-						_hand_weapon(_left, off, wood, metal)
+						_hand_weapon(_lp, off, wood, metal)
 				"archer":
 					for i in 7:
 						var a := (i - 3) * 0.3
-						var seg := Grey.box(_left, Vector3(0.024, 0.19, 0.03), Vector3(0, sin(a) * 0.62, -cos(a) * 0.3 + 0.3), wood)
+						var seg := Grey.box(_lp, Vector3(0.024, 0.19, 0.03), Vector3(0, sin(a) * 0.62, -cos(a) * 0.3 + 0.3), wood)
 						seg.rotation.x = a
 					_arrow = Node3D.new()
-					_left.add_child(_arrow)
+					_lp.add_child(_arrow)
 					Grey.box(_arrow, Vector3(0.015, 0.015, 0.75), Vector3(0, 0, 0), Grey.flat(Color("d8ccb0")))
 					Grey.box(_arrow, Vector3(0.04, 0.04, 0.06), Vector3(0, 0, -0.38), metal)
 				"mage":
-					Grey.cyl(_right, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
-					Grey.ball(_right, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
+					Grey.cyl(_rp, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
+					Grey.ball(_rp, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
+
+
+## Model hands: each holds its prop (or makes a fist), a hand with nothing to do is put away.
+func _show_model_hands(t: String) -> void:
+	var want := ["", ""]
+	match t:
+		"fists":
+			pass
+		"weapon":
+			want = [Items.line_of(player.inv.main()), Items.line_of(player.inv.off())]
+		_:
+			want = [t, ""]
+	for i in 2:
+		var holder: Node3D = _rp if i == 0 else _lp
+		var h: FPHand = hands["R" if i == 0 else "L"]
+		ToolProps.build(holder, want[i])
+		# A blade turns on its own handle so its flat faces the camera, as the primitive weapons did (the grip stays).
+		holder.rotation.y = PI / 2.0 if want[i] in ["sword", "waraxe", "greatsword"] else 0.0
+		# The forearm is square to the handle: a handle leaning back over the wrist and in towards the middle brings the
+		# arm in from the bottom corner instead of pointing at the camera. A shield is held flat towards the enemy.
+		var mirror := 1.0 if i == 0 else -1.0
+		var hand_node: Node3D = _rh if i == 0 else _lh
+		var flat: bool = want[i] == "shield"
+		hand_node.rotation = Vector3.ZERO if flat else Vector3(HAND_TILT.x, HAND_TILT.y * mirror, HAND_TILT.z * mirror)
+		hand_node.position = Vector3.ZERO if flat else Vector3(0, HAND_LIFT, 0)
+		h.visible = t == "fists" or want[i] != ""
+		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
 
 
 ## A warrior weapon in one first-person hand: the sword of primitives, the others as in ToolProps.

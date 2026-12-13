@@ -19,36 +19,69 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie są w menu głównym.
 - **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
   więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
-- **Modele klas i scena na ekranie startu.** Kierunek artystyczny: **mroczny realizm** z Tripo (wybrany z konceptów w
-  `art/concepts/warrior`, `compare_front.png`, `compare_back.png`). Wszystkie klasy i potwory robimy w tym stylu, tym samym
-  opisem stylu w Tripo, żeby gra wyglądała spójnie.
-  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 54 tys. trójkątów (pełna siatka z Tripo, bez upraszczania), szkielet,
-    oddzielny miecz w prawej dłoni i tarczę na lewym przedramieniu. Ma 7 animacji: stoi, idzie, biegnie, blokuje, tnie,
-    leży powalony oraz pokaz na ekran startu (unosi miecz).
+- **Modele klas i scena na ekranie startu.** Kierunek artystyczny od 13.12.2026: **gładkie, stylizowane modele** w duchu
+  prostych figurek low-poly (szata, okrągły hełm z rondem, zaokrąglone naramienniki), tylko bez kanciastych brył. Modele
+  nie mają własnej broni: wszystko, co postać trzyma, jest przedmiotem w dłoni (`ToolProps`), bo broń i narzędzia się
+  wytwarza. Dłonie są **rękawicami z kciukiem i resztą palców złączoną w jedno** i naprawdę chwytają każdy przedmiot,
+  także w widoku z pierwszej osoby. Każdy model jest złożony z części pod skórki.
+  - **Wojownik** (`models/warrior/warrior.glb`, ok. 43 tys. trójkątów) powstaje w całości ze skryptu
+    `tools/art/stylized_warrior.py` (Blender: `blender -b --factory-startup -P tools/art/stylized_warrior.py -- <plik.glb>
+    [folder na podglądy]`). Skrypt buduje bryły z gładkich przekrojów (głowa, broda, wąsy, hełm z grzbietem, szata z
+    lamówką, kolczy kołnierz i rękawy, pas z klamrą i sakiewką, naramienniki, karwasze, spodnie, buty), wygładza je
+    (podział powierzchni, 1 poziom), daje wagi kości i zakłada szkielet ze starego riga Tripo (`art/warrior_src/rigged.glb`,
+    z kośćmi palców), więc animacje stoi, idzie, biegnie, blokuje, tnie, leży i pokaz zostają te same. Bez miecza i
+    tarczy na plecach.
+  - **Dłonie.** Rękawica to dłoń, jedna łapka na cztery palce (kości palca środkowego, serdecznego i małego idą razem z
+    wskazującym) i kciuk. Skrypt liczy pozy palców do chwytu: w przekroju przez trzonek szuka kątów trzech stawów
+    łapki, które owiną trzonek bez wchodzenia w niego (rękawica może się wcisnąć na 6 mm), a kciuk dobiera siatką kątów
+    tak, żeby zamknął się na trzonku nad łapką. Pozy idą do pliku jako jednoklatkowe klipy: `hand_relax`, `hand_fist` i
+    `hand_grip_16/24/32` (promień trzonka w mm). W grze `HandGrip` (`scripts/player/hand_grip.gd`, modyfikator
+    szkieletu) ustawia palce każdej dłoni osobno, nad animacją: pozę chwytu dla promienia trzonka (między zapisanymi
+    pozami płynnie), pięść albo luźną dłoń, z łagodnym przejściem.
+  - **Uchwyt.** Na każdej dłoni jest punkt `grip_L` / `grip_R`: oś Y biegnie wzdłuż trzonka (od małego palca do
+    kciuka), -Z w stronę knykci. Przedmiot z `ToolProps` (trzonek wzdłuż +Y, głowica do -Z) trafia tam przesunięty o
+    promień trzonka w stronę wnętrza dłoni. Promienie: `ToolProps.GRIP` (siekiera i kilof 22 mm, młotek 20, topór bojowy
+    24, wielki miecz 22, miecz 17, tarcza 16), a trzonki z brył mają właśnie takie grubości.
+  - **Rig Tripo nie jest symetryczny**: prawa dłoń leży ok. 2 cm od odbicia lewej. Dlatego ręce i dłonie skrypt buduje
+    każdą osobno na prawdziwych stawach (`jr`), a resztę ciała na stawach uśrednionych lewo-prawo.
+  - **Skórki** (`Skins`, `scripts/data/skins.gd`). Każdy materiał modelu to jedna rola koloru: skóra, włosy, oczy,
+    stal, kolczuga, szata, lamówka, skóra wyprawiona, rękawice, spodnie, buty, mosiądz. Skórka podaje nowe kolory dla
+    wybranych ról i może chować całe części. Części to osobne siatki na tym samym szkielecie: ciało, hełm, tors,
+    naramienniki, pas, nogi, buty, ramiona, przedramiona i dłonie. Następny krok to podmiana części na inną siatkę.
+    Wojownik ma na razie cztery skórki: Szkarłat (domyślna), Straż północy, Popielna kompania i Bez hełmu.
   - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
-    ruchu: chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. Broń znika, gdy ręce są puste.
+    ruchu: chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. W prawej dłoni jest broń albo narzędzie, w
+    lewej tarcza albo druga broń; pusta dłoń jest luźna, a przy bloku bez niczego w lewej zaciska się w pięść.
     Klasy bez modelu (łucznik, mag) mają na razie bryły, z tymi samymi wywołaniami.
+  - **Pierwsza osoba** (`ViewModel`, `FPHand`): klasa z modelem widzi swoje dłonie z tego samego modelu, w tej samej
+    skórce. Z całego modelu widać tylko przedramię i dłoń, bez cienia. Dłoń stoi tak, że jej uchwyt pokrywa się z
+    trzonkiem trzymanej rzeczy, i zamyka palce na nim. Przedramię jest prostopadłe do trzonka, więc gdy trzonek stał
+    pionowo, ręka celowała prosto w kamerę. Dlatego dłoń z przedmiotem jest odchylona (`ViewModel.HAND_TILT`: trzonek
+    nad nadgarstek i do środka ekranu): ręka wchodzi z dolnego rogu, z karwaszem i kolczym rękawem. Ostrze obraca się
+    na własnym trzonku płazem do kamery, co nie zmienia chwytu. Tarcza stoi płasko przodem do wroga. Gołe ręce to dwie
+    pięści. Łucznik i mag mają jeszcze ręce z brył.
+  - **Pięść**: kciuk nie jest szukany jak przy trzonku (tam szukanie dawało kciuk sterczący na bok albo różny w każdej
+    dłoni). Skrypt kieruje go prosto na przód środkowego członu złożonej łapki i zgina o `FIST_THUMB_CURL` (65°), tak
+    samo w obu dłoniach. Z pierwszej osoby, od tyłu, kciuk pięści nadal trochę wygląda jak wskazujący palec; to do
+    poprawy.
   - **Ekran startu** ma scenę 3D (`ShowStage`) między siatką klas a podklasami. Wybrana klasa wchodzi na oświetlone podium,
     robi pokaz i zostaje w gotowości z bronią w rękach. Tylne światło ma kolor klasy, a postać można obracać myszą.
-  - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji, do chowania broni
-    i do obracania o 90°, żeby obejrzeć model z boków i od tyłu. Przycisk „Sprawdź symetrię” mówi, jaka część zbroi ma
-    odbicie po drugiej stronie (punkty siatki w komórkach co ok. 1 cm). Test w sandboxie sprawdza, że miecz jest cały
-    (0,95 m) i trzymany za rękojeść, z ostrzem od dłoni, i że zbroja jest symetryczna (ponad 97%; stary model miał 50%,
-    obecny 100%). Przycisk „Sprawdź zwisające płaty” liczy punkty luźnych pasków szaty za nogami, między kolanem a
-    biodrem (dalej niż 13% wysokości od środka i ponad 5% za środkiem ciała). Płyty i paski samych nóg leżą bliżej albo
-    bardziej z przodu, więc się nie liczą. Sandbox wymaga mniej niż 20; model z paskami miał ich 128, obecny 0.
-    Przycisk „Sprawdź kolor nóg” mówi, jaka część powierzchni goleni i łydek ma w teksturze brąz zamiast stali (liczone
-    po powierzchni trójkątów). Cała stal to ok. 14%, a model z odciętym tyłem łydek, załatanym płaskim brązem, miał 25%;
-    sandbox wymaga mniej niż 18%.
-    Przycisk „Sprawdź tekstury i stal” podaje największą teksturę ciała i jaka część jego powierzchni ma mapę metaliczności
-    (sandbox: co najmniej 2048 px i ponad połowa; model z jednym wypalonym atlasem miał 0% metalu, obecny 100%).
-    Przycisk „Sprawdź rozciąganie przy biodrach” wygina manekina w stanie, chodzie, ciosie i bloku, liczy pozycje
-    wierzchołków na procesorze (te same wagi i kości co karta graficzna) i podaje, jaka część krawędzi między 20% a 45%
-    wysokości rozciąga się ponad 1,6 raza albo zgniata poniżej 0,4. Osobno liczy tylną połę szaty, bo tam rozciąganie
-    nigdy nie jest zgięciem stawu. Sandbox wymaga na tylnej poli mniej niż 9%: stary model miał 14,1%, obecny 6,6%.
+  - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji, do chowania broni,
+    do obracania o 90°, do każdej skórki (także na twoich dłoniach z pierwszej osoby) i do broni w obu rękach.
+    - „Sprawdź symetrię” mówi, jaka część ciała ma odbicie po drugiej stronie, bez rąk i z rękami. Liczy na punktach
+      rozsianych po powierzchni trójkątów co najwyżej co 8 mm, w komórkach co ok. 1 cm. Na samych wierzchołkach gładki
+      model z dużymi trójkątami wychodził niesymetryczny tylko dlatego, że wierzchołki leżą rzadko.
+    - „Sprawdź chwyt dłoni” podaje, co trzyma każda dłoń, jak mocno zgięte są palce (luźna dłoń ok. 16°, chwyt 55–70°) i
+      jak daleko trzonek jest od kości dłoni.
+    - „Sprawdź rozciąganie przy biodrach” wygina manekina w stanie, chodzie, ciosie i bloku. Liczy pozycje wierzchołków
+      na procesorze (te same wagi i kości co karta graficzna) i podaje, jaka część krawędzi między 20% a 45% wysokości
+      rozciąga się ponad 1,6 raza albo zgniata poniżej 0,4. Sandbox wymaga mniej niż 9%; nowy wojownik ma ok. 1%.
     Scena `tests/model_shots.tscn` robi zdjęcia modelu klasy w świecie gry, ze światłem gry, w wybranych klatkach każdej
     animacji, z przodu, z boków, od tyłu i z bliska na biodra i tył barków (`godot --path . res://tests/model_shots.tscn
     -- <folder> [klasa]`). Stoi z dala od artefaktu: jego fioletowe światło barwiło szatę na zrzutach.
+  - **Historia: wojownik z Tripo (do 13.12.2026).** Poniższe punkty opisują poprzedni model, „mroczny realizm” z Tripo:
+    pełna siatka z teksturami, z własnym mieczem i tarczą. Zostają jako zapis prób; skrypty `tools/art/model_*.py` i
+    `tools/art/classes/*.json` nadal działają dla modeli z Tripo.
   - **Poprawki modelu wojownika (12.12.2026)**: zniknął „nóż” wbity w biodro (rękojeść, jelec i głowica miecza z pochwy
     zostały na ciele po wycięciu broni), miecz w dłoni nie jest już odwrócony i połamany, a ciało nie ma dziur.
     Rozdarcia w tabardzie na wylot też są zamknięte. Zostają tylko wąskie szczeliny między warstwami poł, jak w prawdziwym
@@ -195,7 +228,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        klatkach wszystkich animacji: 11 próbek na ok. 1600, a przy chwycie prostym w poprzek dłoni 129.
 
     Źródła (rig, klipy, części) leżą w `art/warrior_src`.
-  - Dalej: modele łucznika i maga, potem skiny dla każdej klasy osobno (podmiana tekstur albo całych modeli w `ClassBody.MODELS`).
+  - Dalej: modele łucznika i maga w stylu wojownika (z tym samym rigiem i dłońmi), więcej skórek i podmiana części na inne siatki.
 
 | Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
 | --- | --- | --- | --- |
@@ -219,9 +252,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   - Prawy klik zakłada broń: jednoręczna idzie do prawej ręki, a do lewej, gdy prawa jest zajęta i lewa wolna. Oburęczna
     odsyła do plecaka to, co było w lewej ręce, a tarcza odsyła broń oburęczną. Przedmioty da się też przeciągać na
     miejsca w ekwipunku i między rękami. Wytworzona broń albo zbroja do pustego miejsca trafia od razu na postać.
-  - Inni gracze widzą, co trzymasz. Topór i wielki miecz są na razie z brył (`ToolProps`), w prawej dłoni w chwycie miecza
-    i w lewej dłoni w odbiciu tego chwytu. **Do zrobienia:** modele Tripo topora, wielkiego miecza i tarcz oraz animacje
-    oburęczne i ciosy lewą ręką.
+  - Inni gracze widzą, co trzymasz. Miecz, topór, wielki miecz i tarcza są na razie z brył (`ToolProps`), każde w uchwycie
+    swojej dłoni (`grip_R` / `grip_L`), z palcami zaciśniętymi na trzonku. **Do zrobienia:** modele broni i tarcz oraz
+    animacje oburęczne i ciosy lewą ręką.
 - **Zbroja z pięciu części (13.12.2026).** Hełm, napierśnik, rękawice, spodnie i buty zakłada się osobno, w pięciu
   rodzajach: podróżny, skórzany, kolczy, zmierzchu, pierwszego strażnika. **Każda część daje tylko pancerz (mniej
   obrażeń) i życie**, bez innych cech. Cały komplet daje 5 / 12 / 22 / 32 / 42% mniej obrażeń i 8 / 15 / 25 / 35 / 50 życia,
@@ -237,10 +270,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   łączna redukcja obrażeń i dopisek „komplet”), na liście drużyny i nad głową innych graczy, nad nickiem (bez pancerza sam
   nick). Pozostałe części mają własne ikony (hełm, rękawice, spodnie, buty). Pierwsza wersja z kolorową ramką paska i
   tarczą z cyfrą wyglądała zbyt zabawkowo, więc odpadła.
-  Skin to po prostu inny model w `ClassBody.MODELS`, a ikona i narzędzia działają na nim same.
-- **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do dłoni w chwyt
-  miecza (`ClassBody.hold`), miecz znika, tarcza zostaje na ramieniu; to samo narzędzie (`ToolProps`) jest w widoku z
-  pierwszej osoby. Na razie z brył. Narzędzie, które ma model `models/tools/<narzędzie>.glb`, używa go zamiast brył.
+  Skórka to inne kolory i części tego samego modelu (`Skins`), a ikona i narzędzia działają na niej same.
+- **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do prawej
+  dłoni w miejsce broni (`ClassBody.hold`), a tarcza albo druga broń zostaje w lewej; to samo narzędzie (`ToolProps`),
+  w tej samej dłoni modelu, jest w widoku z pierwszej osoby. Na razie z brył. Narzędzie, które ma model `models/tools/<narzędzie>.glb`, używa go zamiast brył.
   Model robi `tools/art/tool_prep.py -- tools/art/tools.json` z modelu Tripo: trzonek jest długą osią, głowica jest na
   szerszym końcu, ostrze wskazuje, w którą stronę patrzy głowica, a uchwyt jest w miejscu dłoni.
 - **Pasek życia.** Stonowany: cienka ciemna ramka, lekkie cieniowanie, bez połysku. Kolor zależy od życia: pełne to ciemna krew, przy połowie cieplejsza rdza,

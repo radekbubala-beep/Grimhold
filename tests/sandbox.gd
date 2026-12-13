@@ -6,7 +6,7 @@ extends "res://tests/smoke.gd"
 var _out := ""
 
 
-const STRETCH_LIMIT := 0.09  ## Share of back-panel edges torn or squashed in the worst pose: 0.066 now, 0.141 before the skirt.
+const STRETCH_LIMIT := 0.09  ## Share of hip edges (20-45 % of the height) torn or squashed in the worst pose.
 
 
 func _ready() -> void:
@@ -220,34 +220,40 @@ func _sandbox() -> void:
 	t.set_class("warrior")
 	t.spawn_mannequin()
 	var m: ClassBody = t.mannequin
-	ok(m != null and m.model != null and m._gear.size() == 2, "manekin wojownika: model z mieczem i tarcza w rekach")
-	var grip: Dictionary = t.sword_grip(m)
-	ok(not grip.is_empty() and grip.length > 0.85 and grip.length < 1.05, "miecz wojownika jest caly (%.2f m)" % grip.get("length", 0.0))
-	ok(not grip.is_empty() and grip.near < 0.25 and grip.far > 0.6, "miecz trzymany za rekojesc, ostrzem od dloni (%.2f / %.2f m)" % [grip.get("near", 0.0), grip.get("far", 0.0)])
+	await frames(2)
+	ok(m != null and m.model != null and m.in_hands() == ["sword", "shield"], "manekin wojownika: model z mieczem i tarcza w dloniach (%s)" % [m.in_hands() if m else []])
+	ok(m.model.find_children("*", "BoneAttachment3D", true, false).size() == 2, "model nie ma wlasnej broni, tylko dwa uchwyty dloni")
 	for tool: String in ToolProps.TOOLS:
 		var holder := Node3D.new()
 		ToolProps.build(holder, tool)
-		ok(holder.get_child_count() > 0, "narzedzie %s ma wyglad w dloni (%s)" % [tool, "model" if ToolProps.has_model(tool) else "bryly"])
+		ok(holder.get_child_count() > 0, "przedmiot %s ma wyglad w dloni (%s)" % [tool, "model" if ToolProps.has_model(tool) else "bryly"])
 		holder.free()
 	for cls: String in ClassBody.MODELS:
-		ok(FileAccess.file_exists("res://tools/art/classes/%s.json" % cls), "model klasy %s ma plik ustawien do odtworzenia (tools/art/classes)" % cls)
+		ok(ClassBody.SOURCES.has(cls) and FileAccess.file_exists(ClassBody.SOURCES[cls]), "model klasy %s ma skrypt, ktory go buduje od nowa" % cls)
+	var slots := []
+	for mi: MeshInstance3D in Skins.parts(m.model):
+		slots.append(Skins.slot_of(mi))
+	ok(["body", "helmet", "torso", "hand_L", "hand_R", "forearm_L", "forearm_R"].all(func(x: String) -> bool: return x in slots), "model jest podzielony na czesci pod skorki (%d)" % slots.size())
 	var sym := t.body_symmetry(m)
-	ok(sym > 0.97, "zbroja wojownika jest symetryczna lewo-prawo (%d%% punktow ma odbicie)" % roundi(sym * 100.0))
-	var flaps := t.loose_cloth(m)
-	ok(flaps >= 0 and flaps < 20, "szata wojownika nie zwisa paskami za nogami (%d punktow)" % flaps)
-	var brown := t.leg_brown(m)
-	ok(brown >= 0.0 and brown < 0.18, "nogi wojownika sa stalowe jak reszta zbroi, nie brazowe (%d%% brazu na goleniach)" % roundi(brown * 100.0))
-	var detail := t.armour_detail(m)
-	ok(detail.texture >= 2048 and detail.metal > 0.5, "zbroja wojownika ma ostre tekstury Tripo i lsniaca stal (%d px, %d%% z metalem)" % [detail.texture, roundi(detail.metal * 100.0)])
+	ok(sym > 0.97, "wojownik jest symetryczny lewo-prawo, bez rak (%d%% punktow ma odbicie)" % roundi(sym * 100.0))
 	var stretch := 0.0
 	var stretch_at := ""
 	for c: Array in [["idle", 0.3], ["walk", 0.25], ["attack", 0.5], ["block", 0.5]]:
-		var st := t.hip_stretch(m, c[0], c[1], true)
+		var st := t.hip_stretch(m, c[0], c[1])
 		if st > stretch:
 			stretch = st
 			stretch_at = c[0]
-	print("    rozciaganie tylnej poly: %.2f%% (%s)" % [stretch * 100.0, stretch_at])
-	ok(stretch >= 0.0 and stretch < STRETCH_LIMIT, "tylna pola szaty nie wygina sie ani nie rwie w ruchu (%.1f%% krawedzi, %s)" % [stretch * 100.0, stretch_at])
+	print("    rozciaganie przy biodrach: %.2f%% (%s)" % [stretch * 100.0, stretch_at])
+	ok(stretch >= 0.0 and stretch < STRETCH_LIMIT, "szata przy biodrach nie rwie sie w ruchu (%.1f%% krawedzi, %s)" % [stretch * 100.0, stretch_at])
+	# Skins: a skin recolours its roles and may hide a slot; the first-person hands follow it.
+	var tunic := Skins.shown_color(m.model, "cloth")
+	t.set_skin("watch")
+	ok(not Skins.shown_color(m.model, "cloth").is_equal_approx(tunic), "skorka zmienia kolor szaty")
+	t.set_skin("bare")
+	var helmet: MeshInstance3D = Skins.parts(m.model).filter(func(mi: MeshInstance3D) -> bool: return Skins.slot_of(mi) == "helmet")[0]
+	ok(not helmet.visible, "skorka bez helmu chowa helm")
+	t.set_skin("default")
+	ok(helmet.visible and Skins.shown_color(m.model, "cloth").is_equal_approx(tunic), "domyslna skorka wraca")
 	t.spawn_mannequin()
 	m = t.mannequin
 	await frames(2)
@@ -262,57 +268,68 @@ func _sandbox() -> void:
 	t.mannequin_play("down")
 	await until(func() -> bool: return m.state == "down")
 	ok(m.state == "down", "manekin pada nawet w trakcie ciosu")
-	# Tools in the hand of the model, in the grip of the sword; the shield stays on the arm.
-	var sword: Node3D = m._blades[0]
-	var shield: Node3D = m._offhand[0]
+	t.mannequin_play("idle")
+	# Hands: each prop sits in a hand and the fingers close round its handle.
+	await secs(0.5)
+	var hr: Dictionary = t.hand_report(m, "R")
+	ok(hr.prop == "sword" and hr.curl > 35.0 and hr.gap < 0.12, "palce prawej dloni zaciskaja sie na rekojesci (%d°, %.1f cm)" % [roundi(hr.curl), hr.gap * 100.0])
 	t.mannequin_hold("axe")
-	await frames(2)
-	ok(m.held == "axe" and m._grip.visible and m._grip.get_child_count() > 0, "manekin trzyma siekiere")
+	await secs(0.5)
+	hr = t.hand_report(m, "R")
+	ok(m.held == "axe" and m.in_hands() == ["axe", "shield"] and m._grip.get_child_count() > 0, "manekin trzyma siekiere, tarcza zostaje w lewej")
+	ok(hr.curl > 35.0 and hr.gap < 0.12, "dlon obejmuje trzonek siekiery (%d°, %.1f cm od kosci)" % [roundi(hr.curl), hr.gap * 100.0])
 	if _out != "":
-		t.mannequin_play("idle")
-		await until(func() -> bool: return m.state == "idle")
-		await secs(0.6)
 		t.turn_mannequin(-60.0)
 		await shot("mannequin_axe")
 		t.turn_mannequin(60.0)
-	ok(not sword.is_visible_in_tree() and shield.is_visible_in_tree(), "z narzedziem miecz znika, tarcza zostaje na ramieniu")
-	var hand: Node3D = m._grip.get_parent()
-	ok(m._grip.global_position.distance_to(hand.global_position) < 0.15, "narzedzie lezy w dloni (%.2f m od kosci)" % m._grip.global_position.distance_to(hand.global_position))
 	m.set_armed(false)
-	ok(m._grip.is_visible_in_tree() and not shield.is_visible_in_tree(), "narzedzie dziala tez bez broni")
+	await secs(0.5)
+	ok(m.in_hands() == ["axe", ""], "narzedzie dziala tez bez broni")
+	var hl: Dictionary = t.hand_report(m, "L")
+	ok(hl.curl < 30.0, "pusta lewa dlon jest rozluzniona (%d°)" % roundi(hl.curl))
 	m.set_armed(true)
 	t.mannequin_hold("weapon")
-	ok(sword.is_visible_in_tree() and not m._grip.visible, "z powrotem miecz w dloni")
+	ok(m.in_hands() == ["sword", "shield"], "z powrotem miecz w dloni")
 	# Weapons in both hands: a battle axe in each, a greatsword without the shield.
 	t.mannequin_hands("waraxe", "waraxe")
-	await frames(2)
-	ok(not sword.is_visible_in_tree() and not shield.is_visible_in_tree(), "manekin z dwoma toporami: bez miecza i tarczy")
-	ok(m._in_grip == "waraxe" and m._grip.is_visible_in_tree(), "  topor w prawej dloni")
-	ok(m._left_grip != null and m._left_grip.is_visible_in_tree() and m._left_grip.get_child_count() > 0, "  topor w lewej dloni")
-	var left_hand: Node3D = m._left_grip.get_parent()
-	ok(m._left_grip.global_position.distance_to(left_hand.global_position) < 0.15
-		and m._left_grip.global_position.distance_to(m._grip.global_position) > 0.25, "lewy topor lezy w lewej dloni (%.2f m od kosci)" % m._left_grip.global_position.distance_to(left_hand.global_position))
+	await secs(0.5)
+	ok(m.in_hands() == ["waraxe", "waraxe"], "manekin z dwoma toporami")
+	hl = t.hand_report(m, "L")
+	ok(hl.curl > 35.0 and m._left_grip.global_position.distance_to(m._grip.global_position) > 0.25, "lewy topor w zacisnietej lewej dloni (%d°)" % roundi(hl.curl))
 	if _out != "":
-		t.mannequin_play("idle")
-		await secs(0.6)
 		t.turn_mannequin(-60.0)
 		await shot("mannequin_axes")
 		t.turn_mannequin(60.0)
 	t.mannequin_hands("greatsword", "")
 	await frames(2)
-	ok(m._in_grip == "greatsword" and m._grip.is_visible_in_tree() and not shield.is_visible_in_tree() and not m._left_grip.visible, "manekin z wielkim mieczem")
+	ok(m.in_hands() == ["greatsword", ""], "manekin z wielkim mieczem")
 	if _out != "":
 		t.turn_mannequin(-60.0)
 		await shot("mannequin_greatsword")
 		t.turn_mannequin(60.0)
 	t.mannequin_hands("sword", "shield")
-	ok(sword.is_visible_in_tree() and shield.is_visible_in_tree() and not m._grip.visible, "miecz i tarcza z powrotem")
+	ok(m.in_hands() == ["sword", "shield"], "miecz i tarcza z powrotem")
+	if _out != "":
+		await secs(0.5)
+		t.turn_mannequin(-60.0)
+		await shot("mannequin_sword")
+		t.turn_mannequin(60.0)
 	t.clear_mannequin()
+	# Your own hands in first person come from the same model.
+	var view: ViewModel = p.view
+	ok(view.hands.size() == 2, "wojownik widzi w pierwszej osobie dlonie z modelu")
+	var fp: FPHand = view.hands.R
+	var fp_slots := Skins.parts(fp.model).filter(func(mi: MeshInstance3D) -> bool: return mi.visible).map(func(mi: MeshInstance3D) -> String: return Skins.slot_of(mi))
+	ok(fp_slots == ["forearm_R", "hand_R"], "  z calego modelu widac tylko przedramie i dlon (%s)" % [fp_slots])
+	ok(fp.radius > 0.0 and fp.model.find_child("grip_R", true, false).global_position.distance_to(view._rp.global_position) < 0.04, "  dlon trzyma bron w uchwycie")
+	ok(view._rp.get_child_count() > 0 and fp.is_visible_in_tree(), "  bron w dloni widoczna")
+	if _out != "":
+		await shot("fp_hands")
 	t.set_class("archer")
 	t.spawn_mannequin()
-	ok(t.mannequin.model == null and t.mannequin._gear.size() == 1, "lucznik bez modelu ma bryly z lukiem")
+	ok(t.mannequin.model == null and t.mannequin.in_hands() == ["bow", ""], "lucznik bez modelu ma bryly z lukiem (%s)" % [t.mannequin.in_hands()])
 	t.mannequin_hold("pick")
-	ok(not t.mannequin._gear[0].visible and t.mannequin._grip.visible, "lucznik z bryl odklada luk i bierze kilof")
+	ok(t.mannequin.in_hands() == ["pick", ""], "lucznik z bryl odklada luk i bierze kilof")
 	t.clear_mannequin()
 	t.set_mastery(1)
 	await frames(3)
