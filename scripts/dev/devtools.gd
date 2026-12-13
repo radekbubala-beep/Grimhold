@@ -961,7 +961,11 @@ func _tab_view() -> void:
 	_btn(f, "Sprawdź zwisające płaty", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
-		_game().hud.toast("Płótno obok nóg (między kolanem a biodrem): %d punktów" % loose_cloth(mannequin)))
+		_game().hud.toast("Płaty zwisające za nogami (między kolanem a biodrem): %d punktów" % loose_cloth(mannequin)))
+	_btn(f, "Sprawdź kolor nóg", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		_game().hud.toast("Brązowe zamiast stalowych: %d%% powierzchni goleni i łydek (cała stal to ok. 14%%)" % roundi(leg_brown(mannequin) * 100.0)))
 	_btn(f, "Usuń manekina", clear_mannequin)
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
@@ -1080,18 +1084,12 @@ static func body_symmetry(body: ClassBody) -> float:
 	return float(twins) / cells.size()
 
 
-## Mesh points of the body (rest pose, no weapons) that hang out beside the legs between knee and hip (20-34 % of the
-## height, farther than 13.5 % of it from the middle): Tripo's loose cloth tails and torn side flaps, which flap out of
-## the silhouette in the animations. The trimmed warrior has none.
+## Mesh points of the body (rest pose, no weapons) of the loose tails that hung beside the legs behind them: between
+## knee and hip (20-34 % of the height), farther than 13 % of it from the middle and more than 5 % of it behind the
+## middle of the body there. The plates and straps of the legs themselves lie closer in or further forward, so only the
+## tails count: Tripo's warrior had 128 such points, the trimmed one has none.
 static func loose_cloth(body: ClassBody) -> int:
-	var gear: Array[Node] = []
-	gear.assign(body._gear)
-	var pts := PackedVector3Array()
-	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
-		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
-			continue
-		for i in mi.mesh.get_surface_count():
-			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	var pts := _body_points(body)
 	if pts.is_empty():
 		return -1
 	var lo := pts[0]
@@ -1101,12 +1099,96 @@ static func loose_cloth(body: ClassBody) -> int:
 		hi = hi.max(q)
 	var h := hi.y - lo.y
 	var mid := (lo.x + hi.x) / 2.0
-	var n := 0
+	var band := PackedVector3Array()
 	for q in pts:
 		var up := (q.y - lo.y) / h
-		if up > 0.2 and up < 0.34 and absf(q.x - mid) > 0.135 * h:
+		if up > 0.2 and up < 0.34:
+			band.append(q)
+	if band.is_empty():
+		return 0
+	var front := band[0].z
+	var back := band[0].z
+	for q in band:
+		front = maxf(front, q.z)
+		back = minf(back, q.z)
+	var middle := (front + back) / 2.0  # The model faces +Z: behind is lower z.
+	var n := 0
+	for q in band:
+		if absf(q.x - mid) > 0.13 * h and middle - q.z > 0.05 * h:
 			n += 1
 	return n
+
+
+## Share of the surface of the shins and calves (5-20 % of the height, 3-15 % of it from the middle) whose texture is
+## brown rather than steel, by area. Cutting the backs of the calves off and capping them in one flat colour made the
+## warrior's legs brown (25 %); whole steel legs give about 14 %.
+static func leg_brown(body: ClassBody) -> float:
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var meshes: Array[MeshInstance3D] = []
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if not gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) and mi.mesh != null:
+			meshes.append(mi)
+	var pts := _body_points(body)
+	if pts.is_empty():
+		return -1.0
+	var lo := pts[0]
+	var hi := pts[0]
+	for q in pts:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var h := hi.y - lo.y
+	var mid := (lo.x + hi.x) / 2.0
+	var total := 0.0
+	var brown := 0.0
+	for mi in meshes:
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s) as BaseMaterial3D
+			if mat == null or mat.albedo_texture == null:
+				continue
+			var img := mat.albedo_texture.get_image()
+			if img == null:
+				continue
+			if img.is_compressed():
+				img.decompress()
+			var arr := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			if uvs.is_empty():
+				continue
+			if idx.is_empty():
+				idx = PackedInt32Array(range(verts.size()))
+			var w := img.get_width()
+			var ih := img.get_height()
+			for t in range(0, idx.size() - 2, 3):
+				var a := verts[idx[t]]
+				var b := verts[idx[t + 1]]
+				var c := verts[idx[t + 2]]
+				var centre := (a + b + c) / 3.0
+				var up := (centre.y - lo.y) / h
+				var side := absf(centre.x - mid)
+				if up <= 0.05 or up >= 0.2 or side <= 0.03 * h or side >= 0.15 * h:
+					continue
+				var area := (b - a).cross(c - a).length() / 2.0
+				var uv := (uvs[idx[t]] + uvs[idx[t + 1]] + uvs[idx[t + 2]]) / 3.0
+				var col := img.get_pixel(clampi(int(uv.x * w), 0, w - 1), clampi(int(uv.y * ih), 0, ih - 1))
+				total += area
+				if col.r - col.b > 0.05 and col.r > col.g + 0.02:
+					brown += area
+	return brown / total if total > 0.0 else -1.0
+
+
+static func _body_points(body: ClassBody) -> PackedVector3Array:
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var pts := PackedVector3Array()
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			pts.append_array(mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
+	return pts
 
 
 ## state: idle, walk, run, block, down (kept until changed), attack, show (once).

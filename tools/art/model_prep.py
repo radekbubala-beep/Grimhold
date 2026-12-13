@@ -620,13 +620,20 @@ def fill_pit(bm, spot):
 	return new_bm
 
 
-def plug_holes(bm):
+def plug_holes(bm, ref=None):
 	"""Closes every hole depth_holes finds: a narrow cylinder around it is cut out and patched on both sides of the
-	cloth, a wider one if the narrow one does not close or the ray still passes. Returns the (new) bmesh."""
+	cloth, a wider one if the narrow one does not close or the ray still passes. With ref (a BVHTree of the mesh before
+	decimation), a spot is closed only if the cloth was there before: a gap between the teeth of a torn hem shows the leg
+	behind just like a hole does, and patching it left a lump with a tooth sticking out sideways. Returns the (new) bmesh."""
 	for spot in CFG.get("pits", []):
 		for side in ((1, -1) if KEEP else (1,)):
 			bm = fill_pit(bm, dict(spot, at=[spot["at"][0] * side] + spot["at"][1:], view=[spot["view"][0] * side] + spot["view"][1:]))
 	for x, z, cloth, radius in depth_holes(bm):
+		if ref is not None:
+			was = ref.ray_cast(Vector((x, 1 if cloth > 0 else -1, z)), Vector((0, -1 if cloth > 0 else 1, 0)))
+			if was[0] is None or abs(was[0].y - cloth) > 0.04:
+				print("BODY gap at x %.3f z %.3f was there before decimation: kept" % (x, z))
+				continue
 		for r in (radius + 0.01, radius + 0.02, radius + 0.035):
 			def plug(b, x=x, z=z, cloth=cloth, r=r):
 				return {f for f in b.faces if any((v.co.x - x) ** 2 + (v.co.z - z) ** 2 < r * r and abs(v.co.y - cloth) < 0.04 for v in f.verts)}
@@ -642,22 +649,45 @@ def plug_holes(bm):
 	return bm
 
 
-def trim_box(bm, lo, hi):
-	"""Cuts away everything inside an axis-aligned box: Tripo's cloth ends in saw teeth and loose tails that hang out of
-	the silhouette and flap about in the animations. Each face of the box is first cut as a plane through the faces near
-	it, so the cloth ends in a straight hem, then the inside is deleted. Returns the faces removed (the open cut is
+def trim_box(bm, lo, hi, seeds=()):
+	"""Cuts away loose cloth inside an axis-aligned box: tails of Tripo's cloth that hang out of the silhouette and flap
+	about in the animations. With seeds, only the pieces inside the box reached from the faces nearest the seeds are cut:
+	a leg that passes through the same box is a different piece and stays whole (cutting every face in a box sliced the
+	backs of the calves and the outsides of the knees off the first time). Each face of the box is first cut as a plane
+	through those pieces, so the cut is straight, then they are deleted. Returns the faces removed (the open cut is
 	capped afterwards)."""
 	lo, hi = Vector(lo), Vector(hi)
+	seeds = [Vector(s) for s in seeds]
 
 	def inside(co, eps=0.0):
 		return all(lo[i] - eps <= co[i] <= hi[i] + eps for i in range(3))
 
+	def pieces(eps=0.0):
+		ins = {f for f in bm.faces if inside(f.calc_center_median(), eps)}
+		if not seeds:
+			return ins
+		out = set()
+		for s in seeds:
+			if not ins - out:
+				break
+			start = min(ins - out, key=lambda f: (f.calc_center_median() - s).length)
+			if (start.calc_center_median() - s).length > 0.03:
+				print("BODY trim seed", [round(c, 3) for c in s], "found nothing")
+				continue
+			region, front = {start}, [start]
+			while front:
+				front = [g for f in front for e in f.edges for g in e.link_faces if g in ins and g not in region]
+				region.update(front)
+			out |= region
+		return out
+
 	for co, no in (((0, 0, hi.z), (0, 0, 1)), ((0, 0, lo.z), (0, 0, 1)), ((lo.x, 0, 0), (1, 0, 0)), ((hi.x, 0, 0), (1, 0, 0)),
 			((0, lo.y, 0), (0, 1, 0)), ((0, hi.y, 0), (0, 1, 0))):
-		near = [f for f in bm.faces if any(inside(v.co, 0.01) for v in f.verts)]
-		geom = list(set(near) | {e for f in near for e in f.edges} | {v for f in near for v in f.verts})
+		near = pieces(0.01)
+		near |= {g for f in near for v in f.verts for g in v.link_faces}
+		geom = list(near | {e for f in near for e in f.edges} | {v for f in near for v in f.verts})
 		bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, dist=1e-6)
-	gone = [f for f in bm.faces if inside(f.calc_center_median())]
+	gone = list(pieces())
 	bmesh.ops.delete(bm, geom=gone, context="FACES")
 	bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 	return len(gone)
@@ -669,15 +699,19 @@ if CFG.get("lining"):
 		bm.free()
 		bm = new_bm
 	print("BODY lining in the back tear removed:", new_bm is not None)
-# Straight hems: the class file lists boxes to cut away (torn hem, tails); with a mirrored body each box is cut on
-# both sides.
+# Loose tails: the class file lists boxes and seed points on the pieces to cut away; with a mirrored body each box is
+# cut on both sides. Bits of a cut tail left floating go with it.
 for box in CFG.get("trim", []):
 	lo, hi = box["box"][0], box["box"][1]
-	sides = [(lo, hi)]
+	seeds = box.get("seeds", [])
+	sides = [(lo, hi, seeds)]
 	if KEEP and abs(lo[0] + hi[0]) > 1e-6:
-		sides.append(([-hi[0]] + lo[1:], [-lo[0]] + hi[1:]))
-	n = sum(trim_box(bm, a, b) for a, b in sides)
-	print("BODY trimmed", box.get("what", ""), n, "faces, caps", close_holes(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
+		sides.append(([-hi[0]] + lo[1:], [-lo[0]] + hi[1:], [[-s[0]] + s[1:] for s in seeds]))
+	n = sum(trim_box(bm, a, b, s) for a, b, s in sides)
+	loose = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
+	bmesh.ops.delete(bm, geom=loose, context="FACES")
+	bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+	print("BODY trimmed", box.get("what", ""), n, "faces, loose bits", len(loose), "caps", close_holes(bm, TEX), "open edges", sum(e.is_boundary for e in bm.edges))
 bm = plug_holes(bm)
 bm.to_mesh(body.data)
 bm.free()
@@ -824,10 +858,11 @@ def over_gutter(o, masks):
 	return out
 
 
-def decimate(o, faces):
+def decimate(o, faces, symmetric=False):
 	"""Collapse to the budget. Triangles that then reach across a UV seam (smeared, squashed, or passing over the
 	background of the atlas) take one flat colour: from inside themselves, or from the biggest healthy face next to them.
-	Taking the UVs again from the full mesh smears far more."""
+	Taking the UVs again from the full mesh smears far more. A mirrored body is collapsed alike on both sides of x = 0,
+	else one side kept a thin flap the other lost and the two hips came out different."""
 	n = len(o.data.polygons)
 	if n <= faces:
 		return
@@ -842,6 +877,9 @@ def decimate(o, faces):
 	m = o.modifiers.new("dec", "DECIMATE")
 	m.ratio = faces / len(o.data.polygons)
 	m.use_collapse_triangulate = True
+	if symmetric:
+		m.use_symmetry = True
+		m.symmetry_axis = "X"
 	with bpy.context.temp_override(object=o, active_object=o):
 		bpy.ops.object.modifier_apply(modifier="dec")
 	gutter = over_gutter(o, masks)
@@ -949,14 +987,20 @@ if BAKE:
 	hi.data = body.data.copy()
 	hi.name = "full_body"
 	bpy.context.scene.collection.objects.link(hi)
-decimate(body, BUDGET.get("body", 20000))
+decimate(body, BUDGET.get("body", 20000), symmetric=bool(KEEP))
 for name, o in props.items():
 	decimate(o, BUDGET.get(name, 2000))
 # Decimating can open a small hole through thin cloth again: look once more.
 bm = bmesh.new()
 bm.from_mesh(body.data)
 TEX = textures(body)
-bm = plug_holes(bm)
+ref = None
+if hi:
+	ref_bm = bmesh.new()
+	ref_bm.from_mesh(hi.data)
+	ref = BVHTree.FromBMesh(ref_bm)
+	ref_bm.free()
+bm = plug_holes(bm, ref)
 # Decimating can also cut a thin tip of the hem off into a floating crumb: drop every piece but the body.
 crumbs = [f for comp in islands(bm.faces) if len(comp) < 200 for f in comp]
 bmesh.ops.delete(bm, geom=crumbs, context="FACES")

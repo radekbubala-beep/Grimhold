@@ -227,7 +227,9 @@ func _sandbox() -> void:
 	var sym := t.body_symmetry(m)
 	ok(sym > 0.97, "zbroja wojownika jest symetryczna lewo-prawo (%d%% punktow ma odbicie)" % roundi(sym * 100.0))
 	var flaps := t.loose_cloth(m)
-	ok(flaps >= 0 and flaps < 20, "szata wojownika nie zwisa obok nog (%d punktow plotna poza sylwetka)" % flaps)
+	ok(flaps >= 0 and flaps < 20, "szata wojownika nie zwisa paskami za nogami (%d punktow)" % flaps)
+	var brown := t.leg_brown(m)
+	ok(brown >= 0.0 and brown < 0.18, "nogi wojownika sa stalowe jak reszta zbroi, nie brazowe (%d%% brazu na goleniach)" % roundi(brown * 100.0))
 	var facing := m.global_basis.z
 	t.turn_mannequin(90.0)
 	ok(m.global_basis.z.dot(facing) < 0.01, "manekina da sie obrocic, zeby obejrzec go z boku i od tylu")

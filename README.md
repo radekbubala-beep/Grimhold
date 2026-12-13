@@ -22,7 +22,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 - **Modele klas i scena na ekranie startu.** Kierunek artystyczny: **mroczny realizm** z Tripo (wybrany z konceptów w
   `art/concepts/warrior`, `compare_front.png`, `compare_back.png`). Wszystkie klasy i potwory robimy w tym stylu, tym samym
   opisem stylu w Tripo, żeby gra wyglądała spójnie.
-  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 20 tys. trójkątów, szkielet,
+  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 40 tys. trójkątów, szkielet,
     oddzielny miecz w prawej dłoni i tarczę na lewym przedramieniu. Ma 7 animacji: stoi, idzie, biegnie, blokuje, tnie,
     leży powalony oraz pokaz na ekran startu (unosi miecz).
   - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
@@ -34,8 +34,12 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     i do obracania o 90°, żeby obejrzeć model z boków i od tyłu. Przycisk „Sprawdź symetrię” mówi, jaka część zbroi ma
     odbicie po drugiej stronie (punkty siatki w komórkach co ok. 1 cm). Test w sandboxie sprawdza, że miecz jest cały
     (0,95 m) i trzymany za rękojeść, z ostrzem od dłoni, i że zbroja jest symetryczna (ponad 97%; stary model miał 50%,
-    obecny 100%). Przycisk „Sprawdź zwisające płaty” liczy punkty płótna obok nóg między kolanem a biodrem (dalej niż
-    13,5% wysokości od środka); sandbox wymaga mniej niż 20. Model przed przycięciem miał ich 749, obecny 0.
+    obecny 100%). Przycisk „Sprawdź zwisające płaty” liczy punkty luźnych pasków szaty za nogami, między kolanem a
+    biodrem (dalej niż 13% wysokości od środka i ponad 5% za środkiem ciała). Płyty i paski samych nóg leżą bliżej albo
+    bardziej z przodu, więc się nie liczą. Sandbox wymaga mniej niż 20; model z paskami miał ich 128, obecny 0.
+    Przycisk „Sprawdź kolor nóg” mówi, jaka część powierzchni goleni i łydek ma w teksturze brąz zamiast stali (liczone
+    po powierzchni trójkątów). Cała stal to ok. 14%, a model z odciętym tyłem łydek, załatanym płaskim brązem, miał 25%;
+    sandbox wymaga mniej niż 18%.
   - **Poprawki modelu wojownika (12.12.2026)**: zniknął „nóż” wbity w biodro (rękojeść, jelec i głowica miecza z pochwy
     zostały na ciele po wycięciu broni), miecz w dłoni nie jest już odwrócony i połamany, a ciało nie ma dziur.
     Rozdarcia w tabardzie na wylot też są zamknięte. Zostają tylko wąskie szczeliny między warstwami poł, jak w prawdziwym
@@ -62,6 +66,21 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     - nogi nie gniotą się w wypadzie: płyty uda i kolana idą każda za swoją kością, a przy kolanie nie wystrzeliwują już
       kolce (wcześniej część płyt kolana była przypisana do miednicy i zostawała w miejscu, gdy udo szło w górę);
     - biała kropka na nodze ze zrzutów to celownik na środku ekranu, a nie dziura: siatka ma 0 otwartych krawędzi.
+    Runda naprawcza (13.12.2026), po zrzutach z brązową nogą:
+    - nogi znów są stalowe jak reszta zbroi. Pudełka przycinania z poprzedniej rundy sięgały w nogi: odcięły tył łydek,
+      tył ud pod tylną połą i zewnętrzną stronę kolan, a dziury zostały załatane płaskim brązem. Teraz przycinanie usuwa
+      tylko kawałek połączony ze wskazanym punktem, więc noga, która przechodzi przez to samo pudełko, zostaje cała;
+    - szata ma znów swoje postrzępione końce jak w oryginale z Tripo: tylna poła, przedni tabard i skórzane płaty pod
+      płytami biodrowymi nie są już ścięte na płasko. Usunięte są tylko dwa długie paski na tylnych rogach szaty (przednie
+      brzegi tylnej poły, które zwisały za udami prawie do kolan) i okruchy pod nimi;
+    - krocze: przedni tabard nie rozjeżdża się w odwrócone „V” przy rozkroku. Wyostrzanie wag dzieliło jego dolną część
+      między dwa uda; teraz wyostrzane są tylko kości samej nogi względem siebie, a udział miednicy zostaje, więc tabard
+      wisi z bioder, a góra wewnętrznej strony ud nie łamie się w odłamki;
+    - więcej szczegółu: ciało ma 40 tys. trójkątów zamiast 20 tys., więc krople i rozdarcia tabardu wyglądają jak
+      w oryginale, a nie jak gwiaździste łaty;
+    - lewa i prawa strona są takie same także po uproszczeniu siatki (decymacja lustrzana względem środka), a skórzany
+      płat na udzie nie ma już guza z ząbkiem sterczącym w bok: szczelina między ząbkami, przez którą widać nogę, nie jest
+      łatana jak dziura.
   - **Jak powstaje model** (wspólne skrypty dla wszystkich klas):
     Każda klasa ma plik ustawień `tools/art/classes/<klasa>.json` (wzór: `warrior.json`). Są w nim:
     - folder roboczy i plik segmentów z Tripo;
@@ -71,7 +90,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     - co wyciąć z ciała (miecz u pasa: oś i promienie);
     - którą połowę odbić;
     - jaką podszewkę usunąć;
-    - co przyciąć prosto (`trim`: prostopadłościany, w których materiał jest odcinany, np. postrzępiony brzeg i luźne płaty);
+    - co odciąć (`trim`: prostopadłościan i punkty na kawałku do odcięcia, np. luźne paski szaty);
     - budżety trójkątów;
     - klipy animacji;
     - co postać trzyma w rękach i jak (`blade`: ostrze w pięści, z kątami chwytu; `arm_shield`: tarcza na przedramieniu).
@@ -92,20 +111,26 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
          obok i przedłuża jej mapowanie, więc przy pasku widać skórę, a przy płycie stal (`close_smooth`);
        - podszewka w wycięciu tylnej poły: szukana od ściany, w którą trafia promień z tyłu w środku wycięcia, i rozrastana
          po ścianach za nogami, poniżej góry wycięcia (`lining`). Usuwana, a dziura zamykana gładką łatą;
-       - proste brzegi (`trim`): każdą ścianę prostopadłościanu z pliku klasy tniemy jak płaszczyznę przez pobliskie ściany
-         siatki, usuwamy to, co w środku, i zamykamy przekrój. Postrzępione ząbki i zwisające płaty znikają, a materiał kończy
-         się równym brzegiem. Przy odbitym ciele każde pudełko działa po obu stronach. Granice pudełek wybieramy promieniami:
-         płat boczny wojownika leży ok. 1 cm od uda, więc pudełko zaczyna się tuż za udem;
+       - luźne paski (`trim`): plik klasy podaje prostopadłościan i punkty na pasku. Odcinamy tylko ten kawałek wewnątrz
+         pudełka, do którego da się dojść od ściany najbliższej punktowi, przechodząc po ścianach w środku. Noga, która
+         przechodzi przez to samo pudełko, jest osobnym kawałkiem i zostaje cała. Wcześniej usuwaliśmy wszystko w pudełku
+         i tak odcięliśmy tył łydek i boki kolan. Każdą ścianę pudełka tniemy jak płaszczyznę przez ten kawałek, więc cięcie
+         jest proste, a przekrój zamykamy. Okruchy, które po odcięciu zostają w powietrzu, idą razem z paskiem. Przy odbitym
+         ciele każde pudełko działa po obu stronach. Punkty wybieramy, oglądając kawałki w pudełku na pełnej siatce;
        - dziury na wylot w materiale (`depth_holes`): punkt, w którym promień z przodu albo z tyłu sięga o 3 cm głębiej niż
          wszystko w pierścieniu wokół, bo przeleciał przez dziurę do nóg. Wycinamy wąski walec wokół i łatamy obie strony.
          Oba kroki są próbne: zostają tylko wtedy, gdy siatka zamyka się z powrotem, a promień trafia w materiał.
-         Szukanie dziur powtarzamy po decymacji, bo ta potrafi otworzyć nową. Szczeliny między zachodzącymi na siebie
+         Szukanie dziur powtarzamy po decymacji, bo ta potrafi otworzyć nową. Wtedy łatamy tylko miejsca, w których pełna
+         siatka miała materiał: szczelina między ząbkami postrzępionego brzegu też pokazuje nogę za sobą, a jej łatanie
+         zostawiało guz z ząbkiem sterczącym w bok. Szczeliny między zachodzącymi na siebie
          paskami materiału (po bokach ud wojownika) nie są dziurami: promienie wokół trafiają tam na bardzo różnej
          głębokości, a łatanie tylko by je poszerzyło, więc kontrola końcowa je odrzuca;
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
          promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
-       - decymacja do budżetu (ciało 20 tys., tarcza 2,5 tys., miecz 1,5 tys.). Trójkąty, które po niej sięgają przez szew
+       - decymacja do budżetu (ciało 40 tys., tarcza 2,5 tys., miecz 1,5 tys.). Odbite ciało jest upraszczane lustrzanie
+         względem środka, inaczej jedna strona traciła cienki płat, który druga zachowała. Przy 20 tys. krople i rozdarcia
+         tabardu zamieniały się w gwiaździste łaty; 40 tys. trzyma kształt oryginału. Trójkąty, które po niej sięgają przez szew
          UV (rozmazane albo na czarnym tle atlasu), dostają jeden kolor. Podwójne trójkąty po złożeniu siatki są usuwane,
          a dziury po nich zamykane. Na końcu każda część ma 0 otwartych krawędzi;
        - po decymacji usuwamy oderwane okruchy (końcówki postrzępionego brzegu, które straciły połączenie);
@@ -125,8 +150,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        Luźny materiał (tylna poła) daleko od kości uda traci wagę nogi płynnie na rzecz miednicy, od 15 cm od kości do
        pełnej przy 21 cm (`loose_cloth`), i tylko wyraźnie nad kolanem (`loose_above_knee`, 12 cm), więc przy rozkroku wisi
        z bioder. Bliżej leżą płyty biodrowe i płyty kolana: one idą za udem, bo przypięte do miednicy wystrzeliwały w kolce.
-       Poniżej bioder wagi są wyostrzane (`sharpen_legs`, potęga 6): każdy wierzchołek zostaje przy swojej najsilniejszej
-       kości, więc płyta rusza się jak jedna sztywna całość, a zgięcie zostaje w wąskim pasie przy stawie. Wagi wokół barków
+       Poniżej bioder wagi kości nogi są wyostrzane względem siebie (`sharpen_legs`, potęga 6): każdy wierzchołek zostaje
+       przy swojej najsilniejszej kości nogi, więc płyta rusza się jak jedna sztywna całość, a zgięcie zostaje w wąskim
+       pasie przy stawie. Udział miednicy zostaje bez zmian. Gdy wyostrzanie obejmowało też miednicę, dół przedniego
+       tabardu szedł cały za jednym albo drugim udem i rozjeżdżał się w „V”, a krocze łamało się w odłamki. Wagi wokół barków
        są wygładzane po powierzchni (`shoulder_smooth`), żeby pacha nie łamała się w fałdy i kolce.
        Stopy na ziemi: w każdej klatce każdej animacji biodra idą w górę albo w dół tak, żeby najniższy punkt podeszew był na
        z = 0. Bieg dostaje jedno przesunięcie na cały klip, żeby zostały skoki (`airborne`), a leżenie stawia na ziemi

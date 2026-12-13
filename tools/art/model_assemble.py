@@ -195,20 +195,29 @@ for i, ws in enumerate(weights):
 	loose.add(i)
 print("WEIGHTS loose cloth hung from the pelvis", loosened)
 # Tripo blends two bones over a wide band, which suits skin but not plate: in a lunge the thigh and knee plates are
-# pulled half by one bone and half by the next and crumple into each other. Raising each weight to a power and scaling
-# the set back to its sum leaves a vertex with its strongest bone, so a plate moves as one piece and the bend stays in
-# a narrow band at the joint itself.
+# pulled half by one bone and half by the next and crumple into each other. Raising each leg weight to a power and
+# scaling them back to their sum leaves a vertex with its strongest leg bone, so a plate moves as one piece and the bend
+# stays in a narrow band at the joint itself. Only the leg bones of a vertex are sharpened against each other: its
+# pelvis share stays as it is, else the cloth between the legs went wholly to one thigh or the other and tore apart in
+# a V when the legs parted, and the top of the inner thigh broke into shards at the crotch.
 SHARPEN = CFG.get("sharpen_legs", 6.0)
 SHARP_TOP = (thighs[0][0].z + thighs[1][0].z) / 2 + CFG.get("sharpen_above_hip", 0.08)
 sharpened = 0
 if SHARPEN > 1:
 	for i, ws in enumerate(weights):
-		if (bm_w @ pos[i]).z > SHARP_TOP or len(ws) < 2 or i in loose:
+		if (bm_w @ pos[i]).z > SHARP_TOP or i in loose:
 			continue
-		total = sum(ws.values())
-		raised = {b: w ** SHARPEN for b, w in ws.items()}
+		legs = {b: w for b, w in ws.items() if any(x in b for x in LEGS)}
+		if len(legs) < 2:
+			continue
+		total = sum(legs.values())
+		raised = {b: w ** SHARPEN for b, w in legs.items()}
 		s = sum(raised.values())
-		weights[i] = {b: w * total / s for b, w in raised.items() if w * total / s > 1e-4}
+		for b, w in raised.items():
+			if w * total / s > 1e-4:
+				ws[b] = w * total / s
+			else:
+				del ws[b]
 		sharpened += 1
 print("WEIGHTS sharpened below the hips", sharpened, "power", SHARPEN)
 # Tripo's weights change abruptly around the shoulder, so the armpit crumples into folds and spikes when the arm comes
