@@ -373,12 +373,59 @@ func _sandbox() -> void:
 	ok(view._rp.get_child_count() > 0 and fp.is_visible_in_tree(), "  bron w dloni widoczna")
 	if _out != "":
 		await shot("fp_hands")
+	# The archer and the mage: models in the warrior's style, each holding its own weapon its own way (the bow in the
+	# left hand, the staff in the right), upright beside the body while standing.
+	for c: Array in [["archer", ["", "bow"], "L", "hood"], ["mage", ["staff", ""], "R", "hat"]]:
+		var cls: String = c[0]
+		t.set_class(cls)
+		await frames(3)
+		t.spawn_mannequin()
+		var cm: ClassBody = t.mannequin
+		await secs(0.6)
+		ok(cm.model != null and cm.in_hands() == c[1], "%s: model z bronia w dloni (%s)" % [cls, cm.in_hands()])
+		var cslots := Skins.parts(cm.model).map(func(mi: MeshInstance3D) -> String: return Skins.slot_of(mi))
+		ok([c[3], "torso", "shoulders", "belt", "boots", "hand_L", "hand_R", "forearm_L", "forearm_R"].all(func(x: String) -> bool: return x in cslots),
+			"  podzielony na czesci pod skorki (%d)" % cslots.size())
+		var csym := t.body_symmetry(cm)
+		ok(csym > 0.97, "  symetryczny lewo-prawo bez rak (%d%%)" % roundi(csym * 100.0))
+		ok(["idle", "ready", "walk", "run", "attack", "block", "down", "show"].all(func(a: String) -> bool: return cm.anim.has_animation(a)),
+			"  ma wszystkie animacje")
+		var weapon: String = c[1][0] + c[1][1]
+		var rep: Dictionary = t.hand_report(cm, c[2])
+		ok(rep.prop == weapon and rep.curl > 35.0 and rep.gap < 0.12, "  palce zaciskaja sie na %s (%d°, %.1f cm)" % [weapon, roundi(rep.curl), rep.gap * 100.0])
+		var cg: Node3D = cm._grip if c[2] == "R" else cm._left_grip
+		var upright := cg.global_basis.y.normalized().dot(Vector3.UP)
+		ok(upright > 0.9, "  stojac trzyma bron pionowo (%.2f)" % upright)
+		if _out != "":
+			t.turn_mannequin(-40.0)
+			await shot("mannequin_" + cls)
+			t.turn_mannequin(40.0)
+		t.mannequin_hold("pick")
+		ok(cm.in_hands() == ["pick", ""], "  odklada bron i bierze kilof")
+		t.mannequin_hold("weapon")
+		ok(cm.in_hands() == c[1], "  i wraca do broni")
+		t.set_skin("bare")
+		var cover: MeshInstance3D = Skins.parts(cm.model).filter(func(mi: MeshInstance3D) -> bool: return Skins.slot_of(mi) == c[3])[0]
+		ok(not cover.visible, "  skorka chowa %s" % c[3])
+		t.set_skin("default")
+		ok(cover.visible, "  domyslna skorka wraca")
+		var cview: ViewModel = p.view
+		var cholder: Node3D = cview._lp if c[2] == "L" else cview._rp
+		ok(cview.hands.size() == 2 and cholder.get_child_count() > 0 and cview.hands[c[2]].is_visible_in_tree(),
+			"  w pierwszej osobie dlon z modelu trzyma %s" % weapon)
+		if _out != "":
+			await shot("fp_" + cls)
+		if cls == "archer":
+			ok(cview._arrow != null and not cview.hands.R.visible, "  strzala lezy na luku, prawa dlon schowana do strzalu")
+		t.clear_mannequin()
 	t.set_class("archer")
-	t.spawn_mannequin()
-	ok(t.mannequin.model == null and t.mannequin.in_hands() == ["bow", ""], "lucznik bez modelu ma bryly z lukiem (%s)" % [t.mannequin.in_hands()])
-	t.mannequin_hold("pick")
-	ok(t.mannequin.in_hands() == ["pick", ""], "lucznik z bryl odklada luk i bierze kilof")
+	t.spawn_lineup()
+	await frames(2)
+	ok(get_tree().get_nodes_in_group("lineup").size() == Classes.ORDER.size(), "poligon stawia wszystkie klasy obok siebie")
+	if _out != "":
+		await shot("lineup")
 	t.clear_mannequin()
+	ok(get_tree().get_nodes_in_group("lineup").is_empty(), "  i je sprzata")
 	t.set_mastery(1)
 	await frames(3)
 	ok(p.abil.size() == 1 and g.hud._abil.size() == 1, "maestria 1")

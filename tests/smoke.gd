@@ -1111,7 +1111,7 @@ func at_node(n: String) -> Button:
 ## Start screen with a mage: subclass change, points and keys.
 func _lobby_run() -> void:
 	var stage: ShowStage = get_tree().current_scene._stage
-	ok(stage.body.cls == "mage" and stage.body.model == null, "scena: mag stoi na scenie (jeszcze z bryl)")
+	ok(stage.body.cls == "mage" and stage.body.model != null and stage.body.in_hands() == ["staff", ""], "scena: mag stoi na scenie, model z kosturem")
 	await press(find_button("Wojownik"))
 	await frames(2)
 	ok(stage.body.cls == "warrior" and stage.body.model != null and stage.body.state == "show", "scena: wojownik wchodzi z pokazem")

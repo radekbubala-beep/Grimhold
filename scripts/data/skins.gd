@@ -1,12 +1,12 @@
 class_name Skins
 ## Skins of the class models. Each material of a model is one colour role (skin, hair, eye, steel, mail, cloth, trim,
-## leather, glove, trousers, boot, brass; see tools/art/stylized_warrior.py), so a skin is new colours for some roles,
-## and may hide whole slots (separate meshes on the same skeleton: body, helmet, torso, shoulders, belt, legs, boots,
-## arm_*, forearm_*, hand_*). A slot swapped for a new mesh is the next step; the slots are already apart for it.
+## leather, glove, trousers, boot, brass, feather; see tools/art/stylized*.py), so a skin is new colours for some roles,
+## and may hide whole slots (separate meshes on the same skeleton: body, helmet / hood / hat, torso, shoulders, belt,
+## quiver, legs, boots, arm_*, forearm_*, hand_*). A slot swapped for a new mesh is the next step; the slots are already apart for it.
 ## The same skin paints the model the others see and your own hands in first person.
 
 const ROLES: Array[String] = ["skin", "hair", "eye", "steel", "mail", "cloth", "trim", "leather", "glove", "trousers", "boot",
-	"brass"]
+	"brass", "feather"]
 const DB := {
 	"warrior": [
 		{"id": "default", "name": "Szkarłat", "colors": {}},
@@ -16,6 +16,21 @@ const DB := {
 			"steel": Color("5d6168"), "mail": Color("44474d"), "glove": Color("2f2a26"), "boot": Color("1d1a18"),
 			"hair": Color("151312")}, "hide": []},
 		{"id": "bare", "name": "Bez hełmu", "colors": {}, "hide": ["helmet"]},
+	],
+	"archer": [
+		{"id": "default", "name": "Leśny", "colors": {}},
+		{"id": "autumn", "name": "Jesień", "colors": {"cloth": Color("8a5a2b"), "trim": Color("4f3018"), "hair": Color("2b1b10"),
+			"feather": Color("b0412e")}},
+		{"id": "shadow", "name": "Cień", "colors": {"cloth": Color("34393b"), "trim": Color("1c2022"), "leather": Color("3d2f23"),
+			"glove": Color("272019"), "boot": Color("1b1714"), "feather": Color("222222")}},
+		{"id": "bare", "name": "Bez kaptura", "colors": {}, "hide": ["hood"]},
+	],
+	"mage": [
+		{"id": "default", "name": "Błękit", "colors": {}},
+		{"id": "ember", "name": "Żar", "colors": {"cloth": Color("7c2a20"), "trim": Color("3b1410"), "brass": Color("e0a03c")}},
+		{"id": "night", "name": "Nocny", "colors": {"cloth": Color("2e2944"), "trim": Color("14111f"), "brass": Color("b9c2cc"),
+			"hair": Color("1b1a1d")}},
+		{"id": "bare", "name": "Bez kapelusza", "colors": {}, "hide": ["hat"]},
 	],
 }
 

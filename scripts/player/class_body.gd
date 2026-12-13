@@ -10,10 +10,14 @@ extends Node3D
 
 const MODELS := {
 	"warrior": "res://models/warrior/warrior.glb",
+	"archer": "res://models/archer/archer.glb",
+	"mage": "res://models/mage/mage.glb",
 }
 ## The script that builds each model, so it can be made again (Blender, see its header).
 const SOURCES := {
 	"warrior": "res://tools/art/stylized_warrior.py",
+	"archer": "res://tools/art/stylized_archer.py",
+	"mage": "res://tools/art/stylized_mage.py",
 }
 ## Speed of the feet in each moving animation, so that they do not slide (m/s, measured when the model was made).
 const PACE := {"walk": 1.16, "run": 4.21}
@@ -182,11 +186,14 @@ func in_hands() -> Array[String]:
 	return out
 
 
-## Prop wanted in each hand now: [right, left].
+## Prop wanted in each hand now: [right, left]. A bow is held in the left hand.
 func props() -> Array[String]:
 	var tool := held != "weapon"
 	var right := held if tool else (main_line if _armed else "")
 	var left := off_line if _armed else ""
+	if not tool and right in ToolProps.LEFT_HAND:
+		left = right
+		right = ""
 	return [right, left]
 
 

@@ -1023,6 +1023,7 @@ func _tab_view() -> void:
 		spawn_mannequin()
 		_game().hud.toast("Krawędzie przy biodrach rozciągnięte lub zgniecione (najgorsza poza): %.1f%%, na tylnej poli %.1f%%" % [worst * 100.0, back * 100.0]))
 	_btn(f, "Usuń manekina", clear_mannequin)
+	_btn(f, "Wszystkie klasy obok siebie", spawn_lineup)
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
 		_btn(hands, t[1], mannequin_hold.bind(t[0]))
@@ -1075,6 +1076,24 @@ func spawn_mannequin() -> void:
 	_mannequin_state = "idle"
 
 
+## Every class model in a row in front of you, each with its first weapon, to compare them (cleared with the mannequin).
+func spawn_lineup() -> void:
+	clear_mannequin()
+	var p := _me()
+	var ahead := (-p.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var right := ahead.cross(Vector3.UP)
+	for i in Classes.ORDER.size():
+		var c: String = Classes.ORDER[i]
+		var b := ClassBody.make(c)
+		b.name = "Lineup_" + c
+		b.add_to_group("lineup")
+		_game().add_child(b)
+		b.global_position = p.global_position + ahead * 4.0 + right * (i - (Classes.ORDER.size() - 1) / 2.0) * 1.6
+		b.look_at(Vector3(p.global_position.x, b.global_position.y, p.global_position.z))
+		b.set_armed(true)
+		b.add_child(Nameplate.make(Classes.DB[c].name, Classes.DB[c].color))
+
+
 ## What the mannequin holds: weapon lines for both hands.
 func mannequin_hands(main_line: String, off_line: String) -> void:
 	if not is_instance_valid(mannequin):
@@ -1087,6 +1106,9 @@ func clear_mannequin() -> void:
 	if is_instance_valid(mannequin):
 		mannequin.queue_free()
 	mannequin = null
+	for b in get_tree().get_nodes_in_group("lineup"):
+		b.remove_from_group("lineup")
+		b.queue_free()
 
 
 ## Turns the mannequin in place, to look at its sides and back.
@@ -1193,6 +1215,10 @@ static func hip_stretch(body: ClassBody, clip: String, at: float, back_only := f
 	return float(bad) / maxf(1.0, total)
 
 
+## Slots that are on one side by design (the archer's quiver over the right shoulder), left out of the symmetry check.
+const ONE_SIDED: Array[String] = ["quiver"]
+
+
 ## Points on the surface of the model's own slots at rest (no props), at most 8 mm apart: the corners of every triangle
 ## and points across it, so a smooth model with big triangles is measured by its shape, not by where its vertices fall.
 static func _body_points(body: ClassBody, arms := true) -> PackedVector3Array:
@@ -1200,6 +1226,8 @@ static func _body_points(body: ClassBody, arms := true) -> PackedVector3Array:
 	for mi: MeshInstance3D in Skins.parts(body.model):
 		var slot := Skins.slot_of(mi)
 		if not arms and (slot.begins_with("arm_") or slot.begins_with("forearm_") or slot.begins_with("hand_")):
+			continue
+		if slot in ONE_SIDED:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(i)

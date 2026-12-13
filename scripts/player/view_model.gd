@@ -24,6 +24,7 @@ var _hands_cls := "-"  ## Class the model hands were made for.
 ## Model hands: how the hand and its prop lean in the view (radians, right hand; the left mirrors it).
 const HAND_TILT := Vector3(0.6, 0.0, 0.5)
 const HAND_LIFT := 0.08  ## Model hands sit this much higher in their holder than the primitive ones did (m).
+const ARROW_ON_FIST := 0.075  ## With model hands the arrow lies this high on the bow, over the fist and the wrist (m).
 
 
 func _ready() -> void:
@@ -108,10 +109,7 @@ func show_tool(t: String) -> void:
 						var a := (i - 3) * 0.3
 						var seg := Grey.box(_lp, Vector3(0.024, 0.19, 0.03), Vector3(0, sin(a) * 0.62, -cos(a) * 0.3 + 0.3), wood)
 						seg.rotation.x = a
-					_arrow = Node3D.new()
-					_lp.add_child(_arrow)
-					Grey.box(_arrow, Vector3(0.015, 0.015, 0.75), Vector3(0, 0, 0), Grey.flat(Color("d8ccb0")))
-					Grey.box(_arrow, Vector3(0.04, 0.04, 0.06), Vector3(0, 0, -0.38), metal)
+					_arrow = _make_arrow(_lp)
 				"mage":
 					Grey.cyl(_rp, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
 					Grey.ball(_rp, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
@@ -125,6 +123,8 @@ func _show_model_hands(t: String) -> void:
 			pass
 		"weapon":
 			want = [Items.line_of(player.inv.main()), Items.line_of(player.inv.off())]
+			if want[0] in ToolProps.LEFT_HAND:  # The bow in the left hand, an arrow laid on it.
+				want = ["", want[0]]
 		_:
 			want = [t, ""]
 	for i in 2:
@@ -137,11 +137,22 @@ func _show_model_hands(t: String) -> void:
 		# arm in from the bottom corner instead of pointing at the camera. A shield is held flat towards the enemy.
 		var mirror := 1.0 if i == 0 else -1.0
 		var hand_node: Node3D = _rh if i == 0 else _lh
-		var flat: bool = want[i] == "shield"
+		var flat: bool = want[i] in ["shield", "bow"]
 		hand_node.rotation = Vector3.ZERO if flat else Vector3(HAND_TILT.x, HAND_TILT.y * mirror, HAND_TILT.z * mirror)
 		hand_node.position = Vector3.ZERO if flat else Vector3(0, HAND_LIFT, 0)
 		h.visible = t == "fists" or want[i] != ""
 		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
+	if want[1] == "bow":
+		_arrow = _make_arrow(_lp)
+
+
+## An arrow along -Z (its head forward), laid on the bow above the fist.
+func _make_arrow(parent: Node3D) -> Node3D:
+	var a := Node3D.new()
+	parent.add_child(a)
+	Grey.box(a, Vector3(0.015, 0.015, 0.75), Vector3(0, 0, 0), Grey.flat(Color("d8ccb0")))
+	Grey.box(a, Vector3(0.04, 0.04, 0.06), Vector3(0, 0, -0.38), Grey.flat(Color("aab0b6")))
+	return a
 
 
 ## A warrior weapon in one first-person hand: the sword of primitives, the others as in ToolProps.
@@ -203,7 +214,10 @@ func _process(delta: float) -> void:
 			var c := player.act.charge
 			_left.position = Vector3(-0.22, -0.22 - (1.0 - _raise) * 0.4, -0.7).lerp(Vector3(-0.08, -0.14, -0.62), c) + sway
 			_left.rotation = Vector3(0, 0.0, -0.25 + c * 0.15)
-			_arrow.visible = _swing > 0.8
-			_arrow.position = Vector3(0.02, 0, 0.02 + c * 0.28)
+			if _arrow:
+				_arrow.visible = _swing > 0.8
+				# Over the model's fist (it holds the bow's grip), beside the bow without one.
+				var on_fist := not hands.is_empty()
+				_arrow.position = Vector3(0.035 if on_fist else 0.02, ARROW_ON_FIST if on_fist else 0.0, 0.02 + c * 0.28)
 		"mage":
 			_right.rotation = Vector3(-0.3 - s * 0.7, -0.1, -0.1)

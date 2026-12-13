@@ -90,18 +90,20 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     stal, kolczuga, szata, lamówka, skóra wyprawiona, rękawice, spodnie, buty, mosiądz. Skórka podaje nowe kolory dla
     wybranych ról i może chować całe części. Części to osobne siatki na tym samym szkielecie: ciało, hełm, tors,
     naramienniki, pas, nogi, buty, ramiona, przedramiona i dłonie. Następny krok to podmiana części na inną siatkę.
-    Wojownik ma na razie cztery skórki: Szkarłat (domyślna), Straż północy, Popielna kompania i Bez hełmu.
+    Wojownik ma cztery skórki: Szkarłat (domyślna), Straż północy, Popielna kompania i Bez hełmu.
   - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
     ruchu: spokojne stanie, chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. W prawej dłoni jest broń albo narzędzie, w
     lewej tarcza albo druga broń; pusta dłoń jest luźna, a przy bloku bez niczego w lewej zaciska się w pięść.
-    Klasy bez modelu (łucznik, mag) mają na razie bryły, z tymi samymi wywołaniami.
+    Klasa bez modelu dostaje bryły, z tymi samymi wywołaniami; dziś mają modele wszystkie trzy.
   - **Pierwsza osoba** (`ViewModel`, `FPHand`): klasa z modelem widzi swoje dłonie z tego samego modelu, w tej samej
     skórce. Z całego modelu widać tylko przedramię i dłoń, bez cienia. Dłoń stoi tak, że jej uchwyt pokrywa się z
     trzonkiem trzymanej rzeczy, i zamyka palce na nim. Przedramię jest prostopadłe do trzonka, więc gdy trzonek stał
     pionowo, ręka celowała prosto w kamerę. Dlatego dłoń z przedmiotem jest odchylona (`ViewModel.HAND_TILT`: trzonek
     nad nadgarstek i do środka ekranu): ręka wchodzi z dolnego rogu, z karwaszem i kolczym rękawem. Ostrze obraca się
     na własnym trzonku płazem do kamery, co nie zmienia chwytu. Tarcza stoi płasko przodem do wroga. Gołe ręce to dwie
-    pięści. Łucznik i mag mają jeszcze ręce z brył.
+    pięści. Łucznik trzyma łuk w lewej dłoni (stoi pionowo, jak tarcza), a strzała leży na łuku nad pięścią i
+    nadgarstkiem (`ViewModel.ARROW_ON_FIST`); prawej dłoni przy łuku nie widać. Mag trzyma kostur w prawej, odchylony
+    jak inne trzonki.
   - **Pięść**: kciuk nie jest szukany jak przy trzonku (tam szukanie dawało kciuk sterczący na bok albo różny w każdej
     dłoni). Skrypt kieruje go prosto na przód środkowego członu złożonej łapki i zgina o `FIST_THUMB_CURL` (65°), tak
     samo w obu dłoniach. Z pierwszej osoby, od tyłu, kciuk pięści nadal trochę wygląda jak wskazujący palec; to do
@@ -123,6 +125,39 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     animacji, z przodu, z boków, od tyłu i z bliska na biodra, barki (z przodu i z tyłu), głowę i stopy
     (`godot --path . res://tests/model_shots.tscn -- <folder> [klasa]`). Sama szuka miejsca, gdzie w promieniu 4 m nic
     nie stoi (drzewa i skały zasłaniały model), z dala od artefaktu, którego fioletowe światło barwiło szatę na zrzutach.
+  - **Łucznik i mag (13.12.2026)** w tym samym stylu co wojownik: gładkie bryły w płaskich kolorach na tym samym rigu,
+    dłonie-rękawice, części pod skórki. Budują je `tools/art/stylized_archer.py` i `tools/art/stylized_mage.py`
+    (`blender -b --factory-startup -P tools/art/stylized_mage.py -- <plik.glb> [folder na podglądy]`), a wspólna część
+    (rig, kształty, wagi, dłonie, pozy palców, uchwyty, animacje, eksport) jest w bibliotece `tools/art/stylized.py`.
+    Wojownik ma jeszcze własną kopię tych części w swoim skrypcie.
+    - **Mag** (`models/mage/mage.glb`, ok. 50 tys. trójkątów): długa niebieska szata do łydek z ciemną lamówką i pasem
+      przez środek, szerokie rękawy od łokcia z mankietem, pelerynka na ramionach z mosiężną zapinką, wysoki kołnierz,
+      szarfa, spiczasty kapelusz z szerokim rondem i czubkiem odgiętym do tyłu, siwa szpiczasta broda z wąsami, gołe
+      dłonie. Szata niżej idzie częściowo za łydkami, żeby nogi nie przebijały jej w chodzie.
+    - **Łucznik** (`models/archer/archer.glb`, ok. 57 tys. trójkątów): zielony kaptur z jednej skorupy (otwór na twarz
+      zwęża się nad czołem w szew, z tyłu zwisający szpic), kołnierz-pelerynka z wyciętym brzegiem, tunika do pół uda,
+      skórzany pas z klamrą i pas przez pierś, kołczan na plecach z wylotem nad prawym barkiem i pięcioma strzałami
+      z lotkami, rękawy do łokcia, karwasze (na lewej, łuczniczej ręce długi, prawie do łokcia), wysokie buty.
+      Kołczan to osobna część `quiver`; z założenia jest po jednej stronie, więc sprawdzanie symetrii go pomija
+      (`Devtools.ONE_SIDED`).
+    - **Broń trzymana po swojemu.** Pozy rąk liczy odwrotna kinematyka (`arm_to`): podaje się, gdzie ma być środek
+      trzonka i w którą stronę ma iść trzonek, a skrypt ustawia ramię, łokieć, obrót przedramienia i zgięcie
+      nadgarstka (do 40°). W spoczynku mag trzyma kostur pionowo przy prawym boku, a łucznik łuk pionowo przy lewym
+      (sandbox sprawdza, że trzonek stoi pionowo). Ta sama ręka trzyma broń tak samo w chodzie i biegu, druga
+      macha jak u wojownika.
+    - **Własne animacje** zamiast cięcia mieczem: mag bierze zamach i pcha głowicę kostura w przód (cios przy czarze),
+      na ekranie startu unosi kostur wysoko i wbija go przed sobą, a w gotowości trzyma go skośnie z lewą dłonią
+      uniesioną. Łucznik obraca się bokiem, wyciąga łuk, zakłada strzałę, naciąga do brody i puszcza; na ekranie
+      startu robi pełne naciągnięcie, a w gotowości trzyma łuk nisko ze strzałą na cięciwie. Chód, bieg, blok i leżenie
+      są z rigu, jak u wojownika.
+    - **Łuk i kostur to przedmioty w dłoni** (`ToolProps`): łuk w kształcie litery D (grzbiet do celu, cięciwa od strony
+      łucznika), kostur z żelaznym okuciem, rozwidloną głowicą i świecącą kulą w kolorze maga. Łuk zawsze idzie do lewej
+      dłoni (`ToolProps.LEFT_HAND`), także w pierwszej osobie.
+    - **Skórki**: łucznik Leśny, Jesień, Cień, Bez kaptura; mag Błękit, Żar, Nocny, Bez kapelusza. Doszła rola koloru
+      lotki (`feather`). Pelerynki są przypięte w spokojnym staniu z obiema rękami w dół, więc ich kształt zostaje
+      symetryczny.
+    - **Poligon**: przycisk „Wszystkie klasy obok siebie” stawia trzy modele w rzędzie przed tobą, każdy z pierwszą
+      bronią, do porównania (znikają z manekinem).
   - **Historia: wojownik z Tripo (do 13.12.2026).** Poniższe punkty opisują poprzedni model, „mroczny realizm” z Tripo:
     pełna siatka z teksturami, z własnym mieczem i tarczą. Zostają jako zapis prób; skrypty `tools/art/model_*.py` i
     `tools/art/classes/*.json` nadal działają dla modeli z Tripo.
