@@ -23,5 +23,5 @@ static func _gear(cls: String, night: int) -> String:
 		r = 3
 	if luck > 1.5:
 		r = 4
-	var line := "armor" if randf() < 0.4 else Items.weapon_line(cls)
+	var line: String = Items.ARMOR_SLOTS.pick_random() if randf() < 0.4 else Items.lines_of(cls).pick_random()
 	return "%s_%d" % [line, r]

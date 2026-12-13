@@ -290,7 +290,7 @@ func _class_run(cls: String) -> void:
 	var p := g.me()
 	ok(g.started and g.phase == Game.Phase.SETUP, "mecz startuje w fazie umieszczania artefaktu")
 	ok(p.cls == cls and p.abil == mine, "klasa i wybrane umiejetnosci przechodza z lobby")
-	ok(p.hp == Classes.DB[cls].hp and p.inv.weapon.ends_with("_0"), "zycie i bron startowa")
+	ok(p.hp == Classes.DB[cls].hp and p.inv.main().ends_with("_0"), "zycie i bron startowa")
 	ok(not g.structures.check("wall", Transform3D(Basis(), Vector3(3, 0, 3)), p).ok, "nie mozna budowac przed artefaktem")
 	g.structures.req_place.rpc_id(1, "heart", p.global_position + Vector3(0, 0, -4), 0.0)
 	await frames(3)
@@ -511,7 +511,8 @@ func _mastery_run() -> void:
 func _bare_run(cls: String) -> void:
 	var g := await start(cls, Classes.default_abilities(cls, Mastery.path_nodes(cls, 0)), false)
 	var p := g.me()
-	ok(p.inv.weapon == "" and p.inv.box.slots.all(func(s: Variant) -> bool: return s == null), cls + ": pusty ekwipunek")
+	ok(p.act.unarmed() and p.inv.gear.values().all(func(id: String) -> bool: return id == "")
+		and p.inv.box.slots.all(func(s: Variant) -> bool: return s == null), cls + ": pusty ekwipunek")
 	for i in [1, 2, 3]:
 		p.act.select(i)
 	ok(p.act.tool == 0 and p.view.held() == "fists", "bez narzedzi zostaja piesci")
@@ -570,7 +571,7 @@ func _bare_run(cls: String) -> void:
 		p.inv.req_craft.rpc_id(1, id)
 	await frames(2)
 	ok(p.inv.has_tool("axe") and p.inv.has_tool("pick") and p.inv.has_tool("hammer"), "narzedzia z rzeczy z ziemi")
-	ok(p.inv.weapon == line and p.view.held() == "weapon", "pierwsza bron trafia do reki")
+	ok(p.inv.main() == line and p.view.held() == "weapon", "pierwsza bron trafia do reki")
 	p.act.select(1)
 	ok(p.act.tool_name() == "axe", "siekiera da sie wybrac")
 	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
@@ -668,7 +669,7 @@ func _night_run() -> void:
 		if s != null and s.id == "sword_1":
 			p.inv.req_use.rpc_id(1, i)
 			break
-	ok(p.inv.weapon == "sword_1" and p.inv.box.count("sword_0") == 1, "zalozenie broni zamienia stara")
+	ok(p.inv.main() == "sword_1" and p.inv.box.count("sword_0") == 1, "zalozenie broni zamienia stara")
 
 	# A full night without defenders against the clock: the raid must come, hit things and end.
 	g.start_night()
@@ -1225,18 +1226,38 @@ func _ui_run() -> void:
 	var make: Button = null
 	for b: Button in g.hud._inventory._recipes.find_children("*", "Button", true, false):
 		for l: Label in b.get_parent().find_children("*", "Label", true, false):
-			if l.text == Items.get_name_of("armor_1"):
+			if l.text == Items.get_name_of("chest_1"):
 				make = b
 	(g.hud._inventory._recipes.get_parent() as ScrollContainer).ensure_control_visible(make)
 	await frames(3)
 	ok(make != null and not make.disabled, "przepis dostepny przy warsztacie")
+	var hp0 := p.max_hp
 	await press(make)
-	ok(p.inv.box.count("armor_1") == 1, "przycisk Wytworz tworzy pancerz")
+	ok(p.inv.gear.chest == "chest_1" and p.max_hp == hp0 + Items.hp_of("chest", 1), "napiersnik do pustego miejsca od razu na siebie, z zyciem")
+	await press(make)
+	ok(p.inv.box.count("chest_1") == 1, "drugi trafia do plecaka")
 	var slots: GridContainer = g.hud._inventory._slots
-	var i := p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "armor_1")
+	var worn: Array[ItemSlot] = g.hud._inventory._gear_slots
+	var chest_slot := worn[Items.GEAR_SLOTS.find("chest")]
+	await press(chest_slot, MOUSE_BUTTON_RIGHT)
+	ok(p.inv.gear.chest == "" and p.inv.box.count("chest_1") == 2 and p.max_hp == hp0, "prawy klik na miejscu zbroi zdejmuje ja")
+	var i := p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "chest_1")
 	await press(slots.get_child(i), MOUSE_BUTTON_RIGHT)
-	ok(p.inv.armor == "armor_1", "prawy klik zaklada pancerz")
-	await secs(0.3)  # The gear list refreshes and shifts the window.
+	ok(p.inv.gear.chest == "chest_1", "prawy klik zaklada pancerz")
+	p.inv.give("helm_2", 1)
+	await frames(2)
+	i = p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "helm_2")
+	await drag(slots.get_child(i), worn[Items.GEAR_SLOTS.find("helm")].get_global_rect().get_center())
+	ok(p.inv.gear.helm == "helm_2", "przeciagniecie na miejsce helmu zaklada helm")
+	i = p.inv.box.slots.find_custom(func(s: Variant) -> bool: return s != null and s.id == "chest_1")
+	await drag(slots.get_child(i), worn[Items.GEAR_SLOTS.find("helm")].get_global_rect().get_center())
+	ok(p.inv.gear.helm == "helm_2" and p.inv.box.count("chest_1") == 1, "napiersnik nie wejdzie na glowe")
+	await drag(worn[Items.GEAR_SLOTS.find("helm")], slots.get_child(p.inv.box.slots.find(null)).get_global_rect().get_center())
+	ok(p.inv.gear.helm == "" and p.inv.box.count("helm_2") == 1, "helm przeciagniety do plecaka")
+	p.inv.box.take("helm_2", 1)
+	p.inv.box.take("chest_1", 1)
+	p.inv.push()
+	await secs(0.3)
 	await drag(slots.get_child(0), slots.get_child(17).get_global_rect().get_center())
 	ok(p.inv.box.slots[17] != null and p.inv.box.slots[0] == null, "przeciaganie przenosi przedmiot")
 	await drag(slots.get_child(17), Vector2(20, 500))

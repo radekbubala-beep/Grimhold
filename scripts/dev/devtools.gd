@@ -33,6 +33,7 @@ var _tabs := TabContainer.new()
 var _info: Label
 var _kind := "ghoul"
 var _count := 1
+var _gear_r := 0  ## Rarity of the weapons the hand buttons give.
 var _dummy := false
 var _night: SpinBox
 var _event: OptionButton
@@ -45,7 +46,7 @@ var _node_btns := {}  ## progression node -> Button
 var _bal_table: OptionButton
 var _bal_entry: OptionButton
 var _bal_grid: GridContainer
-var _tables := {"Potwory": Bestiary.DB, "Klasy": Classes.DB, "Umiejętności": Classes.ABIL, "Przedmioty": Items.DB, "Budowle": Parts.DB}
+var _tables := {"Potwory": Bestiary.DB, "Klasy": Classes.DB, "Umiejętności": Classes.ABIL, "Bronie": Items.LINES, "Przedmioty": Items.DB, "Budowle": Parts.DB}
 var _originals := {}
 var _hits: Array = []  ## [[time in ms, amount]]
 var _draw := MeshInstance3D.new()
@@ -208,7 +209,8 @@ func teleport(to: Vector3) -> void:
 func set_class(cls: String, abil: Array = []) -> void:
 	var g := _game()
 	var p := _me()
-	var rarity := Items.rarity_of(p.inv.weapon)
+	var rarity := Items.rarity_of(p.inv.main())
+	var armed := not p.act.unarmed()
 	if cls != p.cls:
 		p.perks = Settings.perks(cls).duplicate()
 	p.cls = cls
@@ -222,8 +224,9 @@ func set_class(cls: String, abil: Array = []) -> void:
 	p.slow_walk = false
 	p.act.cds.clear()
 	p.act.charge = 0.0
-	if p.inv.weapon != "":
-		p.inv.weapon = "%s_%d" % [Items.weapon_line(cls), rarity]
+	# Weapons of the old class do not fit the new one: its first weapon (and a shield) of the same rarity instead.
+	p.inv.gear.main = "%s_%d" % [Items.weapon_line(cls), rarity] if armed else ""
+	p.inv.gear.off = "shield_%d" % rarity if armed and "shield" in Items.hands_of(cls).off else ""
 	p.inv.push()
 	p.restore(p.max_hp)
 	p.view.show_tool(p.act.tool_name())
@@ -245,20 +248,37 @@ func give_materials(n: int) -> void:
 			_me().inv.give(id, n)
 
 
+## Weapons of your class and armour go straight on (what they replace is gone), anything else into the bag.
 func give(id: String) -> void:
 	var p := _me()
 	var d: Dictionary = Items.DB[id]
-	match str(d.kind):
-		"weapon":
-			if d.cls == p.cls:
-				p.inv.weapon = id
-				p.inv.push()
-				return
-		"armor":
-			p.inv.armor = id
-			p.inv.push()
-			return
+	if d.kind in ["weapon", "armor"] and p.inv.put_on(id):
+		return
 	p.inv.give(id, d.stack)
+
+
+## Both hands at once: lines from Items.LINES ("" = empty hand), in the given rarity.
+func arm(main_line: String, off_line: String, r: int) -> void:
+	var inv := _me().inv
+	inv.gear.main = "%s_%d" % [main_line, r] if main_line != "" else ""
+	inv.gear.off = "%s_%d" % [off_line, r] if off_line != "" else ""
+	inv.push()
+
+
+## All five armour pieces of one tier, -1 takes the armour off.
+func wear_set(r: int) -> void:
+	var inv := _me().inv
+	for slot: String in Items.ARMOR_SLOTS:
+		inv.gear[slot] = "%s_%d" % [slot, r] if r >= 0 else ""
+	inv.push()
+
+
+## Hand sets a class can hold, for the buttons: [label, main line, off line].
+static func hand_sets(cls: String) -> Array:
+	if cls == "warrior":
+		return [["Miecz + tarcza", "sword", "shield"], ["Topór + tarcza", "waraxe", "shield"], ["Dwa topory", "waraxe", "waraxe"],
+			["Wielki miecz", "greatsword", ""], ["Miecz bez tarczy", "sword", ""]]
+	return [[Items.LINES[Items.weapon_line(cls)].names[0], Items.weapon_line(cls), ""]]
 
 
 func clear_inventory() -> void:
@@ -542,10 +562,17 @@ func _tab_player() -> void:
 		_btn(f, "Życie %d%%" % roundi(share * 100.0), set_hp.bind(share))
 	_btn(f, "Cios −15 (mimo nieśmiertelności)", func() -> void: set_hp(maxf(0.01, (_me().hp - 15.0) / _me().max_hp)))
 	_btn(f, "Pokaż / ukryj wiersz drużyny", func() -> void: _game().hud.preview_mate = not _game().hud.preview_mate)
-	_head(v, "Pancerz (ikona przy pasku, w drużynie i nad głową manekina)")
+	_head(v, "Broń w rękach (rzadkość jak niżej)")
+	f = _flow(v)
+	for hs: Array in hand_sets(_me().cls):
+		_btn(f, hs[0], func() -> void: arm(hs[1], hs[2], _gear_r))
+	_btn(f, "Puste ręce", arm.bind("", "", 0))
+	_choice(v, [0, 1, 2, 3, 4], Items.RARITY_NAMES, _gear_r, func(r: int) -> void: _gear_r = r)
+	_head(v, "Pancerz: cały komplet (ikona napierśnika przy pasku, w drużynie i nad głową manekina)")
 	f = _flow(v)
 	for r in 5:
-		_btn(f, "%d  %s" % [r, Items.get_name_of("armor_%d" % r)], give.bind("armor_%d" % r)).add_theme_color_override("font_color", ArmorBadge.tint(r).lightened(0.2))
+		_btn(f, "%d  %s" % [r, Items.SET_NAMES[r]], wear_set.bind(r)).add_theme_color_override("font_color", ArmorBadge.tint(r).lightened(0.2))
+	_btn(f, "Zdejmij pancerz", wear_set.bind(-1))
 	_btn(f, "Do celownika  [F12]", func() -> void: teleport(aim_point()))
 	_btn(f, "Do artefaktu", func() -> void: teleport(_game().structures.heart().position + Vector3(0, 0, 2.5)))
 
@@ -831,7 +858,7 @@ func _tab_items() -> void:
 	_btn(f, "+30 wszystkich surowców  [F7]", func() -> void: give_materials(30))
 	_btn(f, "Opróżnij plecak", clear_inventory)
 	_btn(f, "Komplet klasy", func() -> void: _me().inv.full_kit())
-	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz (od razu zakładasz)", "armor"]]:
+	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:
 		_head(v, group[0])
 		f = _flow(v)
 		for id: String in Items.DB:
@@ -893,7 +920,7 @@ func _fill_entries() -> void:
 	_bal_entry.clear()
 	var table: Dictionary = _tables[_bal_table.get_item_text(_bal_table.selected)]
 	for k: String in table:
-		_bal_entry.add_item(table[k].name)
+		_bal_entry.add_item(str(table[k].get("name", k)))
 		_bal_entry.set_item_metadata(-1, k)
 	_bal_entry.select(0)
 	_fill_values()
@@ -984,6 +1011,9 @@ func _tab_view() -> void:
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
 		_btn(hands, t[1], mannequin_hold.bind(t[0]))
+	var weapons := _flow(v)
+	for hs: Array in hand_sets(_me().cls):
+		_btn(weapons, "Manekin: " + hs[0], mannequin_hands.bind(hs[1], hs[2]))
 	var anims := _flow(v)
 	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
 			["down", "Powalony"], ["show", "Pokaz (ekran startu)"]]:
@@ -1025,6 +1055,14 @@ func spawn_mannequin() -> void:
 	mannequin.set_armed(true)
 	mannequin.add_child(Nameplate.make("Manekin", p.info().color))
 	_mannequin_state = "idle"
+
+
+## What the mannequin holds: weapon lines for both hands.
+func mannequin_hands(main_line: String, off_line: String) -> void:
+	if not is_instance_valid(mannequin):
+		spawn_mannequin()
+	mannequin.set_hands(main_line, off_line)
+	mannequin.hold("weapon")
 
 
 func clear_mannequin() -> void:
@@ -1328,7 +1366,7 @@ func _drive_mannequin() -> void:
 	var st := _mannequin_state
 	var plate := mannequin.get_node_or_null("Nameplate") as Nameplate
 	if plate:
-		plate.set_armor(Items.rarity_of(_me().inv.armor))  # Wears your armour icon, as a team mate would see it.
+		plate.set_armor(_me().inv.badge_rarity())  # Wears your armour icon, as a team mate would see it.
 	mannequin.play_state(st in ["walk", "run"], st == "block", st == "down", 4.5 if st == "run" else 1.2)
 
 

@@ -21,7 +21,12 @@ var _gear: Array[Node3D] = []  ## Weapons, hidden while the hands are empty.
 var _offhand: Array[Node3D] = []  ## Part of _gear that stays when a tool is in the hand (the shield on the arm).
 var _blades: Array[Node3D] = []  ## What a tool replaces in the weapon hand.
 var _grip: Node3D  ## Where a tool goes: the weapon hand, handle along +Y, head to -Z (see ToolProps).
+var _left_grip: Node3D  ## The same in the left hand, for a second weapon (made when first needed).
+var _in_grip := ""  ## What ToolProps built in _grip.
 var held := "weapon"  ## weapon, axe, pick or hammer.
+## Weapon lines in the hands (Items.LINES). The class's own weapon is part of the model; other weapons are props.
+var main_line := ""
+var off_line := ""
 var _arm: Node3D  ## Greybox: the arm that swings.
 var _busy := 0.0  ## Seconds left of a one-off animation (attack, show).
 var _armed := true
@@ -31,6 +36,9 @@ static func make(c: String) -> ClassBody:
 	var b := ClassBody.new()
 	b.cls = c
 	b.name = "Body"
+	# What the class holds on the start screen and on the test range mannequin: its first weapon (and a shield).
+	b.main_line = Items.weapon_line(c)
+	b.off_line = "shield" if "shield" in Items.hands_of(c).off else ""
 	b._build()
 	return b
 
@@ -136,31 +144,87 @@ func set_armed(on: bool) -> void:
 	_show_gear()
 
 
-## What the weapon hand holds: the class weapon ("weapon") or a tool (axe, pick, hammer). With a tool the weapon is
+## What the weapon hand holds: the weapons ("weapon") or a tool (axe, pick, hammer). With a tool the weapon is
 ## put away and the shield stays on the arm.
 func hold(t: String) -> void:
 	if t == held:
 		return
 	held = t
-	if _grip:
-		for c in _grip.get_children():
-			c.queue_free()
-		ToolProps.build(_grip, t)
+	_show_gear()
+
+
+## The weapons in both hands, "" for an empty hand. The class's own weapon (the warrior's sword) is the one in the model;
+## a battle axe or a greatsword is a prop in the grip, the shield shows only when worn.
+func set_hands(main: String, off: String) -> void:
+	main_line = main
+	off_line = off
 	_show_gear()
 
 
 func _show_gear() -> void:
 	var tool := held != "weapon"
+	var own := Items.weapon_line(cls)
+	var own_out := not tool and main_line == own
 	for g in _gear:
-		g.visible = _armed and not (tool and g in _blades)
+		var shown := own_out if g in _blades else (off_line == "shield" if g in _offhand else main_line == own)
+		g.visible = _armed and shown
 	for b in _blades:
 		if b not in _gear:
-			b.visible = not tool
+			b.visible = own_out
+	# The right-hand grip: a tool, or a weapon that is not the model's own.
+	var want := held if tool else (main_line if main_line not in ["", own] else "")
 	if _grip:
-		_grip.visible = tool
+		if want != _in_grip:
+			_in_grip = want
+			for c in _grip.get_children():
+				c.queue_free()
+			ToolProps.build(_grip, want)
+		_grip.visible = want != "" and (_armed or tool)  # A tool shows even on an unarmed body.
 		var hand := _grip.get_parent() as Node3D
-		if tool and hand in _gear:
-			hand.visible = true  # Tools work without a weapon too.
+		if _grip.visible and hand in _gear:
+			hand.visible = true  # Tools and props work without the model's own weapon too.
+	# A second weapon in the left hand.
+	var second := off_line != "" and off_line != "shield"
+	if second and _left_grip == null:
+		_make_left_grip()
+	if _left_grip:
+		if _left_grip.get_meta("line", "") != off_line and second:
+			for c in _left_grip.get_children():
+				c.queue_free()
+			ToolProps.build(_left_grip, off_line)
+			_left_grip.set_meta("line", off_line)
+		_left_grip.visible = second and _armed
+
+
+## The left grip mirrors the right one across the body: under the left hand bone of a model, or on the other side of a
+## greybox.
+func _make_left_grip() -> void:
+	if _grip == null:
+		return
+	var flip := Basis.from_scale(Vector3(-1, 1, 1))
+	var right := _grip.get_parent() as Node3D
+	var parent: Node3D = null
+	if right is BoneAttachment3D:
+		var bone := (right as BoneAttachment3D).bone_name.replace("R_", "L_")
+		var skel := right.get_parent() as Skeleton3D
+		if skel == null or skel.find_bone(bone) < 0:
+			return
+		var a := BoneAttachment3D.new()
+		a.name = "LeftGrip_" + bone
+		a.bone_name = bone
+		skel.add_child(a)
+		parent = a
+	else:
+		parent = Node3D.new()
+		parent.position = right.position * Vector3(-1, 1, 1)
+		right.get_parent().add_child(parent)
+	_left_grip = Node3D.new()
+	_left_grip.name = "LeftGrip"
+	# The right grip relative to its hand, mirrored: flip * t * flip keeps it a rotation. The rig's hands mirror each
+	# other the same way.
+	var t := _grip.transform
+	_left_grip.transform = Transform3D(flip * t.basis * flip, flip * t.origin)
+	parent.add_child(_left_grip)
 
 
 ## Called every frame with what the player does; picks the matching loop. speed in m/s on the ground.

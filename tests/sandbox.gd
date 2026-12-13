@@ -137,7 +137,7 @@ func _sandbox() -> void:
 	for cls: String in ["mage", "archer", "warrior"]:
 		t.set_class(cls)
 		await frames(6)
-		ok(p.cls == cls and p.hp == Classes.DB[cls].hp and g.hud.is_inside_tree() and p.inv.weapon.begins_with(Items.weapon_line(cls)), "zmiana klasy: " + cls)
+		ok(p.cls == cls and p.hp == Classes.DB[cls].hp and g.hud.is_inside_tree() and p.inv.main().begins_with(Items.weapon_line(cls)), "zmiana klasy: " + cls)
 		t.set_class(cls, [Classes.DB[cls].pool[3]])
 		p.stamina = 100.0
 		await frames(6)
@@ -155,18 +155,22 @@ func _sandbox() -> void:
 	for id: String in Items.DB:
 		t.clear_inventory()
 		t.give(id)
-	ok(p.inv.weapon == "sword_4" and p.inv.armor == "armor_4", "rozdawanie przedmiotow")
+	# The shield came last: it pushed the greatsword out of the hands.
+	ok(p.inv.off() == "shield_4" and p.inv.main() == "" and p.inv.set_tier() == 4, "rozdawanie przedmiotow: zbroja 4 i tarcza (zdjela wielki miecz)")
 	t.clear_inventory()
+	await _hands(g, t, p)
+	t.wear_set(4)
 
 	# Health bar and armour in the HUD.
 	var hud := g.hud
 	await frames(2)
 	ok(hud._armor_badge.rarity == 4 and p.armor_r == 4, "pancerz 4: ikona przy pasku i stan u wszystkich")
-	ok(ArmorBadge.icon_of(4) == "armor_4" and Items.DB.armor_4.icon == "armor_4", "kazdy pancerz ma wlasna ikone")
-	t.give("armor_0")
+	ok(ArmorBadge.icon_of(4) == "armor_4" and Items.DB.chest_4.icon == "armor_4", "kazdy napiersnik ma wlasna ikone")
+	ok(hud._armor_name.text == "pancerz −47% (komplet)", "przy pasku pancerz razem z kompletem: " + hud._armor_name.text)
+	t.wear_set(-1)
 	await frames(2)
 	ok(hud._armor_badge.rarity == 0 and p.armor_r == 0 and hud._armor_name.text == "bez pancerza", "bez pancerza: ikona zwyklego stroju")
-	t.give("armor_2")
+	t.wear_set(2)
 	t.set_hp(1.0)
 	await frames(2)
 	var full: Color = hud._hp.fill_color()
@@ -197,10 +201,10 @@ func _sandbox() -> void:
 	var plate: Nameplate = t.mannequin.get_node("Nameplate")
 	ok(plate.rarity == 2 and plate.badge.visible, "ikona pancerza nad glowa (manekin nosi twoj pancerz)")
 	if _out != "":
-		t.give("armor_4")
+		t.wear_set(4)
 		await secs(0.3)
 		await shot("nameplate")
-	t.give("armor_0")
+	t.wear_set(-1)
 	await frames(2)
 	ok(not plate.badge.visible, "bez pancerza nad glowa sam nick")
 	t.clear_mannequin()
@@ -279,6 +283,30 @@ func _sandbox() -> void:
 	m.set_armed(true)
 	t.mannequin_hold("weapon")
 	ok(sword.is_visible_in_tree() and not m._grip.visible, "z powrotem miecz w dloni")
+	# Weapons in both hands: a battle axe in each, a greatsword without the shield.
+	t.mannequin_hands("waraxe", "waraxe")
+	await frames(2)
+	ok(not sword.is_visible_in_tree() and not shield.is_visible_in_tree(), "manekin z dwoma toporami: bez miecza i tarczy")
+	ok(m._in_grip == "waraxe" and m._grip.is_visible_in_tree(), "  topor w prawej dloni")
+	ok(m._left_grip != null and m._left_grip.is_visible_in_tree() and m._left_grip.get_child_count() > 0, "  topor w lewej dloni")
+	var left_hand: Node3D = m._left_grip.get_parent()
+	ok(m._left_grip.global_position.distance_to(left_hand.global_position) < 0.15
+		and m._left_grip.global_position.distance_to(m._grip.global_position) > 0.25, "lewy topor lezy w lewej dloni (%.2f m od kosci)" % m._left_grip.global_position.distance_to(left_hand.global_position))
+	if _out != "":
+		t.mannequin_play("idle")
+		await secs(0.6)
+		t.turn_mannequin(-60.0)
+		await shot("mannequin_axes")
+		t.turn_mannequin(60.0)
+	t.mannequin_hands("greatsword", "")
+	await frames(2)
+	ok(m._in_grip == "greatsword" and m._grip.is_visible_in_tree() and not shield.is_visible_in_tree() and not m._left_grip.visible, "manekin z wielkim mieczem")
+	if _out != "":
+		t.turn_mannequin(-60.0)
+		await shot("mannequin_greatsword")
+		t.turn_mannequin(60.0)
+	t.mannequin_hands("sword", "shield")
+	ok(sword.is_visible_in_tree() and shield.is_visible_in_tree() and not m._grip.visible, "miecz i tarcza z powrotem")
 	t.clear_mannequin()
 	t.set_class("archer")
 	t.spawn_mannequin()
@@ -377,6 +405,87 @@ func _sandbox() -> void:
 
 
 ## The test profile: normal rules, saved apart from the real one.
+## Hands and armour pieces on the test range: the buttons, two axes, the greatsword, block and parry, the set.
+func _hands(g: Game, t: Devtools, p: Player) -> void:
+	t.set_class("warrior")
+	t.wear_set(-1)
+	t.arm("sword", "shield", 0)
+	await frames(2)
+	ok(p.inv.has_shield() and not p.inv.dual() and p.view.built_for == ["sword_0", "shield_0"], "przycisk: miecz i tarcza w rekach")
+	var made := Recipes.for_player(p).map(func(r: Dictionary) -> String: return r.id)
+	ok(["waraxe_0", "shield_0", "greatsword_0", "helm_0", "boots_3"].all(func(id: String) -> bool: return id in made),
+		"wojownik ma przepisy na topor, tarcze, wielki miecz i kazda czesc zbroi")
+	# Two axes: the hands take turns, each swing quicker than one axe.
+	t.arm("waraxe", "waraxe", 0)
+	await frames(2)
+	ok(p.inv.dual() and not p.inv.has_shield(), "dwa topory")
+	var e := await _dummy(g, p, 1.5)
+	t._hits.clear()  # Towers of the sample fort may shoot the dummy too: count only the axe blows.
+	p.stamina = 100.0
+	p.act._cd = 0.0
+	p.act.melee()
+	ok(p.act._left_next and is_equal_approx(p.act._cd, 0.66 * Items.DUAL_PACE), "pierwszy cios prawa reka, szybciej niz jednym toporem")
+	await secs(0.4)
+	p.act.melee()
+	ok(not p.act._left_next, "drugi cios lewa reka")
+	await secs(0.4)
+	var blows := t._hits.filter(func(h: Array) -> bool: return is_equal_approx(h[1], 40.0)).size()
+	ok(blows == 2, "kazdy topor rani za 40 (%d takich ciosow)" % blows)
+	t.clear_enemies()
+	# Right click on a greatsword: both hands, the shield goes to the bag; a shield then pushes the greatsword out.
+	t.arm("sword", "shield", 0)
+	p.inv.box.add("greatsword_1", 1)
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "greatsword_1"))
+	ok(p.inv.main() == "greatsword_1" and p.inv.off() == "" and p.inv.box.count("shield_0") == 1 and p.inv.box.count("sword_0") == 1, "wielki miecz zajmuje obie rece, tarcza wraca do plecaka")
+	ok(not p.inv.fits("greatsword_0", "off") and p.inv.slot_for("greatsword_0") == "main", "wielki miecz tylko w prawej rece")
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "shield_0"))
+	ok(p.inv.off() == "shield_0" and p.inv.main() == "" and p.inv.box.count("greatsword_1") == 1, "tarcza zdejmuje wielki miecz")
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "sword_0"))
+	p.inv.box.add("waraxe_2", 1)
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "waraxe_2"))
+	ok(p.inv.main() == "waraxe_2" and p.inv.off() == "shield_0", "topor zastepuje miecz, gdy lewa reka ma tarcze")
+	p.inv.req_move(PlayerInventory.GEAR, 1, -1, p.inv.box.slots.find(null))
+	p.inv.box.add("waraxe_0", 1)
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "waraxe_0"))
+	ok(p.inv.off() == "waraxe_0" and p.inv.dual(), "drugi topor sam idzie do wolnej lewej reki")
+	p.inv.req_move(PlayerInventory.GEAR, 0, PlayerInventory.GEAR, 1)
+	ok(p.inv.main() == "waraxe_0" and p.inv.off() == "waraxe_2", "topory da sie zamienic rekami")
+	t.clear_inventory()
+	# Block with a shield, parry without one (god mode off for a moment).
+	t.flags.god = false
+	var front := p.global_position + Basis(Vector3.UP, p.yaw) * Vector3.FORWARD * 2.0
+	for c: Array in [["sword", "shield", 100.0 * 0.8 * 0.2, "tarcza zatrzymuje 80%"], ["greatsword", "", 100.0 * 0.8 * 0.5, "parowanie wielkim mieczem zatrzymuje polowe"]]:
+		t.arm(c[0], c[1], 0)
+		p.restore(p.max_hp)
+		p.blocking = true
+		p.hurt(100.0, front)
+		ok(is_equal_approx(p.max_hp - p.hp, c[2]), "%s (%.0f)" % [c[3], p.max_hp - p.hp])
+	p.blocking = false
+	t.flags.god = true
+	# Armour: health and damage reduction from each piece, the set bonus for the warrior only.
+	t.arm("sword", "shield", 0)
+	t.wear_set(4)
+	await frames(2)
+	var hp4 := 0
+	for slot: String in Items.ARMOR_SLOTS:
+		hp4 += Items.hp_of(slot, 4)
+	ok(p.max_hp == Classes.DB.warrior.hp + hp4 and is_equal_approx(p.inv.armor_cut(), 0.42 + Items.SET_BONUS) and p.inv.set_bonus(),
+		"komplet 4: zycie +%d, obrazenia −%d%% z bonusem kompletu" % [hp4, roundi(p.inv.armor_cut() * 100.0)])
+	p.restore(p.max_hp)
+	p.inv.req_unequip(Items.GEAR_SLOTS.find("helm"))
+	ok(not p.inv.set_bonus() and p.max_hp == Classes.DB.warrior.hp + hp4 - Items.hp_of("helm", 4) and p.hp == p.max_hp and p.inv.box.count("helm_4") == 1,
+		"bez helmu: nie ma kompletu, zycia ubywa")
+	t.clear_inventory()
+	t.set_class("mage")
+	await frames(4)
+	ok(not p.inv.set_bonus() and is_equal_approx(p.inv.armor_cut(), 0.42 - Items.armor_of("helm", 4)) and not p.inv.fits("shield_0", "off") and p.inv.slot_for("staff_1") == "main",
+		"mag nosi zbroje bez bonusu kompletu, tarczy nie zalozy")
+	t.set_class("warrior")
+	await frames(4)
+	t.wear_set(-1)
+	t.arm("sword", "shield", 0)
+
+
 func _natural(saved: Dictionary) -> void:
 	Net.sandbox_profile = "test"
 	Net.start_sandbox(7)
@@ -385,7 +494,7 @@ func _natural(saved: Dictionary) -> void:
 	var t := g.tools
 	var p := g.me()
 	t.reset_profile()
-	ok(p.tree.is_empty() and p.abil.size() == 1 and p.inv.weapon == "" and not p.inv.has_tool("axe"), "profil testowy zaczyna od zera")
+	ok(p.tree.is_empty() and p.abil.size() == 1 and p.act.unarmed() and not p.inv.has_tool("axe"), "profil testowy zaczyna od zera")
 	ok(not Devtools.on("god") and not Devtools.on("clock") and p.act.arrows() == 0, "i bez ulatwien")
 	g.gain_mastery(Progress.MASTERY[1])
 	await frames(2)

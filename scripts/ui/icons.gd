@@ -80,13 +80,43 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			line.call([0.5, 0.25, 0.5, 0.85], dark)
 			line.call([0.3, 0.66, 0.7, 0.66], dark)
 			arc.call(0.5, 0.42, 0.08, 100, 260, dark, 0.9)  # A sinking moon.
-		"armor_4":  # Armour of the first guardian: crowned great helm.
-			poly.call([0.24, 0.9, 0.22, 0.32, 0.32, 0.17, 0.68, 0.17, 0.78, 0.32, 0.76, 0.9])
-			poly.call([0.28, 0.19, 0.33, 0.04, 0.41, 0.15, 0.5, 0.02, 0.59, 0.15, 0.67, 0.04, 0.72, 0.19], dark)
-			poly.call([0.28, 0.44, 0.72, 0.44, 0.72, 0.51, 0.28, 0.51], dark)
-			poly.call([0.465, 0.44, 0.535, 0.44, 0.535, 0.8, 0.465, 0.8], dark)
-			for p: Vector2 in [Vector2(0.32, 0.66), Vector2(0.68, 0.66), Vector2(0.32, 0.8), Vector2(0.68, 0.8)]:
-				dot.call(p.x, p.y, 0.025, dark)
+		"armor_4":  # Breastplate of the first guardian: broad pauldrons, a crown on the chest.
+			poly.call([0.27, 0.2, 0.73, 0.2, 0.8, 0.5, 0.68, 0.9, 0.32, 0.9, 0.2, 0.5])
+			poly.call([0.04, 0.46, 0.08, 0.24, 0.3, 0.14, 0.38, 0.34, 0.2, 0.5], dark)
+			poly.call([0.96, 0.46, 0.92, 0.24, 0.7, 0.14, 0.62, 0.34, 0.8, 0.5], dark)
+			poly.call([0.37, 0.54, 0.39, 0.36, 0.45, 0.45, 0.5, 0.32, 0.55, 0.45, 0.61, 0.36, 0.63, 0.54], dark)
+			line.call([0.3, 0.72, 0.7, 0.72], dark)
+		"helm":  # Rounded helm with a nasal and cheek guards.
+			poly.call([0.2, 0.62, 0.21, 0.36, 0.32, 0.19, 0.5, 0.12, 0.68, 0.19, 0.79, 0.36, 0.8, 0.62])
+			poly.call([0.2, 0.56, 0.4, 0.56, 0.38, 0.88, 0.24, 0.82], dark)
+			poly.call([0.8, 0.56, 0.6, 0.56, 0.62, 0.88, 0.76, 0.82], dark)
+			poly.call([0.46, 0.3, 0.54, 0.3, 0.54, 0.72, 0.46, 0.72], dark)
+			line.call([0.22, 0.44, 0.78, 0.44], dark)
+		"hands":  # Gauntlet: cuff, back of the hand, fingers, thumb.
+			poly.call([0.28, 0.7, 0.72, 0.7, 0.75, 0.92, 0.25, 0.92], dark)
+			poly.call([0.3, 0.72, 0.3, 0.42, 0.7, 0.42, 0.7, 0.72])
+			for i in 4:
+				var x := 0.35 + i * 0.1
+				line.call([x, 0.44, x, 0.16 + absf(i - 1.5) * 0.05], c, 1.2)
+			line.call([0.31, 0.62, 0.14, 0.42], c, 1.3)
+		"legs":  # Trousers with a belt.
+			poly.call([0.26, 0.12, 0.74, 0.12, 0.8, 0.9, 0.56, 0.9, 0.5, 0.42, 0.44, 0.9, 0.2, 0.9])
+			line.call([0.26, 0.21, 0.74, 0.21], dark, 1.2)
+			line.call([0.24, 0.8, 0.44, 0.8], dark, 0.8)
+			line.call([0.56, 0.8, 0.76, 0.8], dark, 0.8)
+		"boots":  # A tall boot.
+			poly.call([0.3, 0.12, 0.56, 0.12, 0.56, 0.6, 0.84, 0.7, 0.88, 0.86, 0.3, 0.86])
+			poly.call([0.27, 0.1, 0.59, 0.1, 0.59, 0.24, 0.27, 0.24], dark)
+			line.call([0.28, 0.88, 0.9, 0.88], dark, 1.3)
+		"waraxe":  # Bearded battle axe with a spike behind.
+			line.call([0.2, 0.9, 0.66, 0.14], dark, 1.4)
+			poly.call([0.54, 0.3, 0.68, 0.12, 0.9, 0.22, 0.94, 0.58, 0.74, 0.64, 0.62, 0.46])
+			poly.call([0.5, 0.36, 0.34, 0.3, 0.44, 0.44], dark)
+		"greatsword":  # A long two-handed blade.
+			poly.call([0.94, 0.04, 0.92, 0.14, 0.38, 0.68, 0.32, 0.62, 0.84, 0.06])
+			line.call([0.16, 0.54, 0.46, 0.84], dark, 1.4)
+			line.call([0.31, 0.69, 0.12, 0.88], dark, 1.5)
+			dot.call(0.1, 0.9, 0.05, dark)
 		"armor", "shield":
 			poly.call([0.18, 0.18, 0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9, 0.2, 0.55])
 			poly.call([0.5, 0.1, 0.82, 0.18, 0.8, 0.55, 0.5, 0.9], dark)

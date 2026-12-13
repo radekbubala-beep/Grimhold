@@ -10,8 +10,8 @@ const ABILITY_SLOTS := 3
 static var DB: Dictionary = {
 	"warrior": {
 		"name": "Wojownik", "tag": "Trzyma linię tam, gdzie mur już nie trzyma.",
-		"icon": "sword", "color": Color("b5503c"), "hp": 200, "mana": 0, "speed": 5.0, "tough": 0.2, "melee": 36, "swing": 8, "block": 9, "reach": 3.0, "pace": 0.55,
-		"primary": "Cięcie mieczem", "secondary": "Blok tarczą",
+		"icon": "sword", "color": Color("b5503c"), "hp": 200, "mana": 0, "speed": 5.0, "tough": 0.2, "block": 9,
+		"primary": "Cios bronią", "secondary": "Blok tarczą albo parowanie",
 		"bars": {"Życie": 1.0, "Obrażenia": 0.8, "Zasięg": 0.15},
 		"level": "Łatwa",
 		"pool": ["charge", "warcry", "slam", "whirl", "frenzy"],
@@ -34,7 +34,8 @@ static var DB: Dictionary = {
 	},
 }
 
-## Class extras: tough = part of damage ignored, melee / reach / pace = damage, metres and seconds of a swing, swing / block = stamina they cost,
+## Class extras: tough = part of damage ignored, block = stamina a shield block costs (a warrior's swing comes from the
+## weapon in hand, see Items.LINES),
 ## regen = mana per second (low on purpose: a mage lives off mana potions).
 ## cost: "sta" = stamina, "mana" = mana.
 static var ABIL: Dictionary = {

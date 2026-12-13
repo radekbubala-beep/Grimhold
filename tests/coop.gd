@@ -65,7 +65,7 @@ func _host() -> void:
 	other.inv.full_kit()
 	await secs(0.1)
 	ok(other._body._gear[0].visible, "postac klienta z bronia")
-	g.me().inv.armor = "armor_3"
+	g.me().inv.gear.chest = "chest_3"
 	g.me().inv.push()
 	ok(await until(func() -> bool: return g.phase == Game.Phase.DAY), "klient umieszcza artefakt")
 	ok(await until(func() -> bool: return other.inv.box.count("wood") >= ResNode.KINDS.tree.n), "klient scina drzewo")
@@ -119,7 +119,7 @@ func _client() -> void:
 	var host: Player = g.players[1]
 	ok(host._body.model != null and host._body.state == "idle", "klient widzi model wojownika hosta")
 	ok(await until(func() -> bool: return host.armor_r == 3 and host.plate.badge.visible), "klient widzi pancerz hosta nad jego glowa")
-	ok(await until(func() -> bool: return me.inv.has_tool("axe") and me.inv.weapon == "staff_0"), "narzedzia u klienta")
+	ok(await until(func() -> bool: return me.inv.has_tool("axe") and me.inv.main() == "staff_0"), "narzedzia u klienta")
 	g.structures.req_place.rpc_id(1, "heart", me.global_position + Vector3(0, 0, -4), 0.0)
 	ok(await until(func() -> bool: return g.phase == Game.Phase.DAY), "dzien u klienta")
 	me.act.select(1)

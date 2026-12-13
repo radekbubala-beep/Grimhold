@@ -7,6 +7,8 @@ var _right := Node3D.new()
 var _left := Node3D.new()
 var _arrow: Node3D
 var _swing := 1.0  ## 0..1 progress, 1 = idle
+var _swing_left := false  ## Two weapons: this swing is the left hand's.
+var built_for := []  ## The hands the weapons were built for (main, off), so a change in the bag rebuilds them.
 var _raise := 0.0  ## 0..1 equip animation
 var _tool := "weapon"
 var _bob := 0.0
@@ -24,14 +26,16 @@ func held() -> String:
 	return _tool
 
 
-func swing() -> void:
+func swing(left := false) -> void:
 	_swing = 0.0
+	_swing_left = left
 
 
 func show_tool(t: String) -> void:
-	if t == "weapon" and player.inv.weapon == "":
+	if t == "weapon" and player.act.unarmed():
 		t = "fists"
 	_tool = t
+	built_for = [player.inv.main(), player.inv.off()]
 	_raise = 0.0
 	for side: Node3D in [_right, _left]:
 		for c in side.get_children():
@@ -49,11 +53,13 @@ func show_tool(t: String) -> void:
 		"weapon":
 			match player.cls:
 				"warrior":
-					Grey.box(_right, Vector3(0.05, 0.75, 0.02), Vector3(0, 0.5, 0), metal)
-					Grey.box(_right, Vector3(0.22, 0.04, 0.05), Vector3(0, 0.12, 0), wood)
-					Grey.cyl(_right, 0.025, 0.025, 0.2, Vector3.ZERO, wood)
-					Grey.box(_left, Vector3(0.38, 0.5, 0.05), Vector3.ZERO, Grey.flat(player.info().color.darkened(0.45)))
-					Grey.ball(_left, 0.07, Vector3.ZERO, metal)
+					_hand_weapon(_right, Items.line_of(player.inv.main()), wood, metal)
+					var off := Items.line_of(player.inv.off())
+					if off == "shield":
+						Grey.box(_left, Vector3(0.38, 0.5, 0.05), Vector3.ZERO, Grey.flat(player.info().color.darkened(0.45)))
+						Grey.ball(_left, 0.07, Vector3.ZERO, metal)
+					else:
+						_hand_weapon(_left, off, wood, metal)
 				"archer":
 					for i in 7:
 						var a := (i - 3) * 0.3
@@ -68,6 +74,20 @@ func show_tool(t: String) -> void:
 					Grey.ball(_right, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
 
 
+## A warrior weapon in one first-person hand: the sword of primitives, the others as in ToolProps.
+func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: StandardMaterial3D) -> void:
+	match line:
+		"sword":
+			Grey.box(side, Vector3(0.05, 0.75, 0.02), Vector3(0, 0.5, 0), metal)
+			Grey.box(side, Vector3(0.22, 0.04, 0.05), Vector3(0, 0.12, 0), wood)
+			Grey.cyl(side, 0.025, 0.025, 0.2, Vector3.ZERO, wood)
+		"waraxe", "greatsword":
+			var holder := Node3D.new()
+			holder.rotation.y = PI * 0.5  # The edge to the side, as the sword's.
+			side.add_child(holder)
+			ToolProps.build(holder, line)
+
+
 func _process(delta: float) -> void:
 	_swing = minf(1.0, _swing + delta / 0.38)
 	_raise = minf(1.0, _raise + delta / 0.22)
@@ -75,8 +95,9 @@ func _process(delta: float) -> void:
 	_bob += delta * speed * 1.7
 	var sway := Vector3(sin(_bob) * 0.012, -absf(cos(_bob)) * 0.014, 0) * clampf(speed / 4.0, 0.0, 1.0)
 	var s := sin(_swing * PI)  # out and back
-	_right.position = Vector3(0.36, -0.36 - (1.0 - _raise) * 0.4, -0.62) + sway + Vector3(-0.22, 0.12, -0.15) * s
-	_right.rotation = Vector3(-0.35 - s * 1.35, -0.15, -0.12 + s * 0.5)
+	var r := 0.0 if _swing_left else s
+	_right.position = Vector3(0.36, -0.36 - (1.0 - _raise) * 0.4, -0.62) + sway + Vector3(-0.22, 0.12, -0.15) * r
+	_right.rotation = Vector3(-0.35 - r * 1.35, -0.15, -0.12 + r * 0.5)
 	_left.position = Vector3(-0.4, -0.4 - (1.0 - _raise) * 0.4, -0.65) + sway
 	_left.rotation = Vector3(0, 0.25, 0)
 	if _tool == "fists":
@@ -90,9 +111,24 @@ func _process(delta: float) -> void:
 		return
 	match player.cls:
 		"warrior":
-			if player.blocking:
+			var off := Items.line_of(player.inv.off())
+			var two := Items.line_of(player.inv.main()) == "greatsword"
+			if off == "waraxe" and _swing_left:
+				# The left axe swings mirrored.
+				_left.position += Vector3(0.22, 0.12, -0.15) * s
+				_left.rotation = Vector3(-0.35 - s * 1.35, 0.15, 0.12 - s * 0.5)
+			elif off == "waraxe":
+				_left.rotation = Vector3(-0.35, 0.15, 0.12)
+			if two:
+				# Both hands on the long grip: the left one follows the right.
+				_right.position += Vector3(-0.08, -0.04, 0)
+			if player.blocking and off == "shield":
 				_left.position = Vector3(-0.1, -0.17, -0.5)
 				_left.rotation = Vector3(0, 0.0, 0.08)
+			elif player.blocking:
+				# Parry: the blade across the body.
+				_right.position = Vector3(0.12, -0.2, -0.55)
+				_right.rotation = Vector3(0.0, 0.0, 1.35)
 		"archer":
 			var c := player.act.charge
 			_left.position = Vector3(-0.22, -0.22 - (1.0 - _raise) * 0.4, -0.7).lerp(Vector3(-0.08, -0.14, -0.62), c) + sway

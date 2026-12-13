@@ -16,6 +16,7 @@ var prompt_text := ""
 var hold := 0.0  ## Revive progress 0..1
 var _cd := 0.0
 var _alt_cd := 0.0
+var _left_next := false  ## Two weapons: the next swing comes from the left hand.
 var _focus: Node
 
 # Host
@@ -33,9 +34,35 @@ func tool_name() -> String:
 	return TOOLS[tool]
 
 
-## Bare hands instead of a class weapon.
+## Fists for a swing without a weapon (and for an archer out of arrows).
+const FISTS := {"melee": 8.0, "pace": 0.7, "swing": 12.0, "reach": 2.5, "cone": 0.5, "push": 4.0}
+
+
+## Bare hands: nothing to hit with in either hand (a shield alone does not count).
 func unarmed() -> bool:
-	return player.inv.weapon == ""
+	return player.inv.main() == "" and _off_weapon() == ""
+
+
+## A weapon in the left hand that also strikes (an axe), "" for a shield or an empty hand.
+func _off_weapon() -> String:
+	var off := player.inv.off()
+	return off if Items.line_of(off) in Items.hands_of(player.cls).main else ""
+
+
+## The weapon a hand swings: 0 = right, 1 = left. A left hand without a weapon falls back to the right one and the
+## other way round.
+func hand_weapon(hand: int) -> String:
+	var main := player.inv.main()
+	var off := _off_weapon()
+	if hand == 1 and off != "":
+		return off
+	return main if main != "" else off
+
+
+## Damage, pace, stamina, reach, width and push of one swing with this weapon (Items.LINES), fists without one.
+static func swing_of(id: String) -> Dictionary:
+	var line: Dictionary = Items.LINES.get(Items.line_of(id), {})
+	return line if line.has("melee") else FISTS
 
 
 ## Arrows this archer can still shoot.
@@ -62,7 +89,7 @@ func has_slot(i: int) -> bool:
 func _on_inventory() -> void:
 	if not has_slot(tool):
 		select(0)
-	elif tool == 0 and unarmed() != (player.view.held() == "fists"):
+	elif tool == 0 and player.view.built_for != [player.inv.main(), player.inv.off()]:
 		charge = 0.0
 		player.view.show_tool("weapon")
 
@@ -200,24 +227,34 @@ func _mana(amount: float) -> bool:
 	return true
 
 
-func _swing() -> void:
-	player.view.swing()
+func _swing(left := false) -> void:
+	player.view.swing(left)
 	if tool != 0 or player.cls == "warrior" or unarmed():
 		Sfx.play("swing", -6.0 if tool != 0 else 0.0)
 	player.swing_fx.rpc()
 
 
+## One swing. With two weapons the hands take turns, each swing quicker than either weapon alone.
 func melee() -> void:
 	var rage := player.frenzy_t > 0.0 and not unarmed()
-	if not rage and not player.spend(float(player.info().get("swing", 12.0))):
+	var fists := unarmed() or player.cls != "warrior"
+	var hand := 0
+	if not fists and player.inv.dual():
+		hand = 1 if _left_next else 0
+	elif not fists and player.inv.main() == "":
+		hand = 1
+	var w := FISTS if fists else swing_of(hand_weapon(hand))
+	if not rage and not player.spend(float(w.swing)):
 		Game.inst.hud.warn("Za mało kondycji")
 		_cd = 0.3
 		return
-	_cd = float(player.info().get("pace", 0.7)) * (0.5 if rage else 1.0)
-	_swing()
+	if not fists and player.inv.dual():
+		_left_next = not _left_next
+	_cd = float(w.pace) * (Items.DUAL_PACE if not fists and player.inv.dual() else 1.0) * (0.5 if rage else 1.0)
+	_swing(hand == 1)
 	await get_tree().create_timer(0.2, false).timeout
 	if not player.downed:
-		req_melee.rpc_id(1, player.aim_dir())
+		req_melee.rpc_id(1, player.aim_dir(), hand)
 
 
 func release_arrow() -> void:
@@ -369,23 +406,27 @@ func _allowed() -> bool:
 	return id == player.pid or id == 0
 
 
-func _power() -> float:
-	return Items.WEAPON_POWER[Items.rarity_of(player.inv.weapon)]
+## Rarity multiplier of a weapon; abilities use the one in the right hand (the left one when the right is empty).
+func _power(id := "") -> float:
+	return Items.WEAPON_POWER[Items.rarity_of(id if id != "" else hand_weapon(0))]
 
 
+## hand: 0 = right, 1 = left (two weapons take turns).
 @rpc("any_peer", "call_local", "reliable")
-func req_melee(dir: Vector3) -> void:
+func req_melee(dir: Vector3, hand := 0) -> void:
 	var fists := unarmed() or (player.cls == "archer" and arrows() == 0)
 	if not _allowed() or (player.cls != "warrior" and not fists):
 		return
+	var id := "" if fists else hand_weapon(clampi(hand, 0, 1))
+	var w := swing_of(id)
 	var flat := (dir * Vector3(1, 0, 1)).normalized()
-	for e: Enemy in Game.inst.raid.within(player.global_position, float(player.info().get("reach", 2.5))):
+	for e: Enemy in Game.inst.raid.within(player.global_position, float(w.reach)):
 		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
-		if to.length() < 0.9 or flat.dot(to.normalized()) > 0.5:
-			var dmg: float = 8.0 if fists else float(player.info().melee) * _power()
+		if to.length() < 0.9 or flat.dot(to.normalized()) > float(w.cone):
+			var dmg: float = float(w.melee) * (1.0 if fists else _power(id))
 			if not fists and player.perk("execute") and not e.def().get("boss", false) and e.hp < e.max_hp * 0.25:
 				dmg = maxf(dmg, e.hp + 1.0)
-			e.take(dmg, player.pid, flat * 4.0)
+			e.take(dmg, player.pid, flat * float(w.push))
 
 
 @rpc("any_peer", "call_local", "reliable")

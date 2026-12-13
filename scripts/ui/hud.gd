@@ -388,10 +388,11 @@ func _process(delta: float) -> void:
 	_wait.visible = not g.started
 
 	_hp.put(me.hp, me.max_hp)
-	var ar := Items.rarity_of(me.inv.armor)
+	var ar := me.inv.badge_rarity()
+	var cut := me.inv.armor_cut()
 	_armor_badge.rarity = ar
-	_armor_name.text = "%s   −%d%%" % [Items.get_name_of(me.inv.armor), roundi(Items.ARMOR_POWER[ar] * 100.0)] if ar > 0 else "bez pancerza"
-	_armor_name.add_theme_color_override("font_color", ArmorBadge.tint(ar).lightened(0.15) if ar > 0 else Color(UI.DIM, 0.7))
+	_armor_name.text = armor_text(me.inv)
+	_armor_name.add_theme_color_override("font_color", ArmorBadge.tint(ar).lightened(0.15) if cut > 0.0 else Color(UI.DIM, 0.7))
 	_sta.put(me.stamina, 100.0)
 	_mp.put(me.mana, me.max_mana)
 	_vignette.modulate.a = clampf(me.hurt_flash + (0.5 if me.hp < me.max_hp * 0.25 else 0.0), 0.0, 1.0)
@@ -493,6 +494,14 @@ func _objective_text(g: Game, me: Player) -> String:
 
 
 ## Guides through the first tools: what to pick up, or that it is time to craft.
+## Above the health bar: what the worn armour stops, and whether the warrior's set is complete.
+static func armor_text(inv: PlayerInventory) -> String:
+	var cut := inv.armor_cut()
+	if cut <= 0.0:
+		return "bez pancerza"
+	return "pancerz −%d%%%s" % [roundi(cut * 100.0), " (komplet)" if inv.set_bonus() else ""]
+
+
 func _gather_text(me: Player, id: String) -> String:
 	var cost: Dictionary = Recipes.find(id).cost
 	var src := me.inv.sources()
@@ -535,7 +544,7 @@ func _update_team(g: Game, me: Player) -> void:
 		row[0].text = nick + ("   rozłączony" if p.offline else ("   leży!" if p.downed else ""))
 		row[0].add_theme_color_override("font_color", UI.BLOOD.lightened(0.3) if p.downed else p.info().color.lightened(0.35))
 		row[1].put(p.hp, p.max_hp)
-		var r := Items.rarity_of(p.inv.armor) if p == me else p.armor_r
+		var r := p.inv.badge_rarity() if p == me else p.armor_r
 		row[2].rarity = r
 	for key: int in _team_rows.keys():
 		if not keep.has(key):

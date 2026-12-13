@@ -5,9 +5,59 @@ const RARITY_NAMES: Array[String] = ["Zwykły", "Niezwykły", "Rzadki", "Epicki"
 const RARITY_COLORS: Array[Color] = [
 	Color("b9b3a6"), Color("7fae5c"), Color("5b8fd6"), Color("a56be0"), Color("e0912f"),
 ]
-## Damage multiplier of a weapon / damage reduction of armour, per rarity.
+## Damage multiplier of a weapon per rarity.
 const WEAPON_POWER: Array[float] = [1.0, 1.25, 1.55, 1.9, 2.3]
-const ARMOR_POWER: Array[float] = [0.0, 0.12, 0.22, 0.32, 0.42]
+
+## Hands. A weapon is "one" (either hand the class allows), "two" (both hands) or "off" (the left hand only).
+## HANDS says which weapon lines a class may put in each hand.
+const HANDS := {
+	"warrior": {"main": ["sword", "waraxe", "greatsword"], "off": ["shield", "waraxe"]},
+	"archer": {"main": ["bow"], "off": []},
+	"mage": {"main": ["staff"], "off": []},
+}
+## Weapon lines: class, hand, icon, names per rarity. Melee lines carry their own swing (see PlayerActions.melee):
+## melee = damage, pace = seconds per swing, swing = stamina per swing, reach = metres, cone = how wide it cuts
+## (dot product with the aim, lower is wider), push = knockback. Not a constant: the test range tunes it.
+static var LINES := {
+	"sword": {"cls": "warrior", "hand": "one", "icon": "sword", "melee": 36.0, "pace": 0.55, "swing": 8.0, "reach": 3.0,
+		"cone": 0.5, "push": 4.0, "names": ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]},
+	"waraxe": {"cls": "warrior", "hand": "one", "icon": "waraxe", "melee": 40.0, "pace": 0.66, "swing": 9.0, "reach": 2.8,
+		"cone": 0.5, "push": 5.0, "names": ["Wyszczerbiony topór", "Hartowany topór", "Topór strażnika", "Topór zmierzchu", "Rozłupywacz klątw"]},
+	"greatsword": {"cls": "warrior", "hand": "two", "icon": "greatsword", "melee": 64.0, "pace": 0.95, "swing": 14.0, "reach": 3.6,
+		"cone": 0.2, "push": 7.0, "names": ["Ciężki miecz", "Hartowany dwuręcznik", "Wielki miecz strażnika", "Dwuręcznik zmierzchu", "Kat klątwy"]},
+	"shield": {"cls": "warrior", "hand": "off", "icon": "shield",
+		"names": ["Deskowa tarcza", "Okuta tarcza", "Tarcza strażnika", "Tarcza zmierzchu", "Puklerz pierwszego strażnika"]},
+	"bow": {"cls": "archer", "hand": "two", "icon": "bow", "names": ["Krótki łuk", "Łuk myśliwski", "Łuk strażnika", "Łuk zmierzchu", "Cięciwa losu"]},
+	"staff": {"cls": "mage", "hand": "two", "icon": "staff", "names": ["Kij adepta", "Kostur runiczny", "Kostur strażnika", "Kostur zmierzchu", "Berło otchłani"]},
+}
+## Two weapons: each swing comes from the other hand, this much quicker than either weapon alone.
+const DUAL_PACE := 0.75
+## Share of a blocked blow that a shield stops, per rarity. Parrying with a weapon (no shield) stops PARRY and costs
+## PARRY_COST times the stamina of a shield block.
+const SHIELD_BLOCK: Array[float] = [0.8, 0.84, 0.87, 0.9, 0.92]
+const PARRY := 0.5
+const PARRY_COST := 1.5
+
+## Armour: five pieces, each worn on its own. A piece gives only damage reduction and health. A full set gives
+## ARMOR_POWER and ARMOR_HP of its tier, split between the pieces by SHARE; pieces of different tiers simply add up.
+const ARMOR_SLOTS: Array[String] = ["helm", "chest", "hands", "legs", "boots"]
+## Everything a player wears, in the order of the equipment slots on the [Tab] screen.
+const GEAR_SLOTS: Array[String] = ["main", "off", "helm", "chest", "hands", "legs", "boots"]
+const SLOT_NAMES := {"main": "Prawa ręka", "off": "Lewa ręka", "helm": "Hełm", "chest": "Napierśnik", "hands": "Rękawice",
+	"legs": "Spodnie", "boots": "Buty"}
+const SHARE := {"helm": 0.15, "chest": 0.35, "hands": 0.12, "legs": 0.25, "boots": 0.13}
+const ARMOR_POWER: Array[float] = [0.05, 0.12, 0.22, 0.32, 0.42]
+const ARMOR_HP: Array[float] = [8.0, 15.0, 25.0, 35.0, 50.0]
+## Warrior only: all five pieces of one tier (from Skórzany up) stop this much more.
+const SET_BONUS := 0.05
+const SET_NAMES: Array[String] = ["Podróżny", "Skórzany", "Kolczy", "Zmierzchu", "Pierwszego strażnika"]
+const ARMOR_NAMES := {
+	"helm": ["Kaptur podróżny", "Skórzany kaptur", "Kolczy czepiec", "Hełm zmierzchu", "Koronowany hełm strażnika"],
+	"chest": ["Kaftan podróżny", "Skórzany kaftan", "Kolczuga", "Napierśnik zmierzchu", "Napierśnik pierwszego strażnika"],
+	"hands": ["Rękawice podróżne", "Skórzane rękawice", "Kolcze rękawice", "Rękawice zmierzchu", "Rękawice pierwszego strażnika"],
+	"legs": ["Spodnie podróżne", "Skórzane spodnie", "Kolcze nogawice", "Nagolenniki zmierzchu", "Nagolenniki pierwszego strażnika"],
+	"boots": ["Buty podróżne", "Skórzane buty", "Okute buty", "Trzewiki zmierzchu", "Trzewiki pierwszego strażnika"],
+}
 
 static var DB: Dictionary = _build()
 
@@ -43,20 +93,18 @@ static func _build() -> Dictionary:
 		"phoenix": {"name": "Pióro feniksa", "kind": "charm", "stack": 1, "icon": "feather", "color": Color("ffb35a"),
 			"desc": "Noszone ratuje przed śmiercią."},
 	}
-	var lines := {
-		"sword": ["warrior", "sword", ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]],
-		"bow": ["archer", "bow", ["Krótki łuk", "Łuk myśliwski", "Łuk strażnika", "Łuk zmierzchu", "Cięciwa losu"]],
-		"staff": ["mage", "staff", ["Kij adepta", "Kostur runiczny", "Kostur strażnika", "Kostur zmierzchu", "Berło otchłani"]],
-	}
-	for line: String in lines:
+	for line: String in LINES:
+		var l: Dictionary = LINES[line]
 		for r in 5:
-			db["%s_%d" % [line, r]] = {"name": lines[line][2][r], "kind": "weapon", "cls": lines[line][0],
-				"stack": 1, "icon": lines[line][1], "rarity": r, "color": RARITY_COLORS[r],
-				"desc": "Obrażenia +%d%%." % roundi((WEAPON_POWER[r] - 1.0) * 100.0) if r > 0 else ""}
-	var armors := ["Podróżny strój", "Skórzany pancerz", "Kolczuga", "Zbroja zmierzchu", "Zbroja pierwszego strażnika"]
-	for r in 5:
-		db["armor_%d" % r] = {"name": armors[r], "kind": "armor", "stack": 1, "icon": "armor_%d" % r, "rarity": r,
-			"color": RARITY_COLORS[r], "desc": "Otrzymywane obrażenia −%d%%." % roundi(ARMOR_POWER[r] * 100.0) if r > 0 else ""}
+			db["%s_%d" % [line, r]] = {"name": l.names[r], "kind": "weapon", "cls": l.cls, "line": line, "hand": l.hand,
+				"stack": 1, "icon": l.icon, "rarity": r, "color": RARITY_COLORS[r], "desc": _weapon_desc(line, r)}
+	for slot: String in ARMOR_SLOTS:
+		for r in 5:
+			var cut := armor_of(slot, r)
+			var hp := hp_of(slot, r)
+			db["%s_%d" % [slot, r]] = {"name": ARMOR_NAMES[slot][r], "kind": "armor", "slot": slot, "stack": 1,
+				"icon": "armor_%d" % r if slot == "chest" else slot, "rarity": r, "color": RARITY_COLORS[r],
+				"armor": cut, "hp": hp, "desc": "Obrażenia −%s%%, życie +%d." % [_pct(cut), hp]}
 	return db
 
 
@@ -72,6 +120,52 @@ static func rarity_of(id: String) -> int:
 	return DB[id].get("rarity", 0) if DB.has(id) else 0
 
 
-## Weapon line used by a class, e.g. "warrior" -> "sword".
+## Weapon lines for each hand of a class; none for a class without weapons yet (tests add such classes).
+static func hands_of(cls: String) -> Dictionary:
+	return HANDS.get(cls, {"main": [], "off": []})
+
+
+## The first weapon line of a class (the one its starting weapon comes from), e.g. "warrior" -> "sword".
 static func weapon_line(cls: String) -> String:
-	return {"warrior": "sword", "archer": "bow", "mage": "staff"}[cls]
+	var main: Array = hands_of(cls).main
+	return main[0] if not main.is_empty() else ""
+
+
+## Every weapon line a class can use.
+static func lines_of(cls: String) -> Array:
+	var out: Array = []
+	for line: String in hands_of(cls).main + hands_of(cls).off:
+		if line not in out:
+			out.append(line)
+	return out
+
+
+static func line_of(id: String) -> String:
+	return DB[id].get("line", "") if DB.has(id) else ""
+
+
+## Damage reduction and health of one armour piece.
+static func armor_of(slot: String, r: int) -> float:
+	return ARMOR_POWER[r] * SHARE[slot]
+
+
+static func hp_of(slot: String, r: int) -> int:
+	return roundi(ARMOR_HP[r] * SHARE[slot])
+
+
+static func _pct(x: float) -> String:
+	var p := x * 100.0
+	return str(roundi(p)) if absf(p - roundf(p)) < 0.05 or p >= 10.0 else String.num(p, 1).replace(".", ",")
+
+
+static func _weapon_desc(line: String, r: int) -> String:
+	var l: Dictionary = LINES[line]
+	var hand: String = {"one": "Jednoręczna", "two": "Oburęczna", "off": "Tylko lewa ręka"}[l.hand]
+	if line == "shield":
+		return "%s. Blok zatrzymuje %d%% obrażeń." % [hand, roundi(SHIELD_BLOCK[r] * 100.0)]
+	var out: String = hand + "."
+	if l.has("melee"):
+		out += " Cios %d co %s s." % [roundi(l.melee * WEAPON_POWER[r]), String.num(l.pace, 2).replace(".", ",")]
+	elif r > 0:
+		out += " Obrażenia +%d%%." % roundi((WEAPON_POWER[r] - 1.0) * 100.0)
+	return out

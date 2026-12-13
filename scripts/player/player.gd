@@ -62,7 +62,8 @@ var _net_pos := Vector3.ZERO
 var _net_pitch := 0.0
 var _body: ClassBody  ## What the other players see (model or greybox), see ClassBody.
 var plate: Nameplate  ## Nick and armour badge above the head, for the other players.
-var armor_r := 0  ## Rarity of the worn armour, on every peer.
+var armor_r := 0  ## Rarity of the worn chest piece (the armour badge), on every peer.
+var _hands := ["", ""]  ## Weapon lines in the hands, on every peer.
 var _seen_from := Vector3.ZERO  ## Last position, for the speed of the walk animation.
 var _seen_speed := 0.0
 var _shape: CollisionShape3D
@@ -163,12 +164,14 @@ func _build_body() -> void:
 	plate = Nameplate.make(nick, info().color)
 	add_child(plate)
 	plate.set_armor(armor_r)
-	show_armed(false)
+	show_hands(_hands[0], _hands[1])
 
 
-func show_armed(on: bool) -> void:
+## Every peer sees what is in the hands of every player: weapon lines (Items.LINES), "" for an empty hand.
+func show_hands(main_line: String, off_line: String) -> void:
+	_hands = [main_line, off_line]
 	if _body:
-		_body.set_armed(on)
+		_body.set_hands(main_line, off_line)
 
 
 ## Every peer knows the armour rarity of every player: the HUD team list and the badge above the head show it.
@@ -399,24 +402,26 @@ func hurt(amount: float, from: Vector3) -> void:
 	if immune_t > 0.0:
 		_hurt_fx.rpc_id(pid, true, 0.0)
 		return
-	amount *= 1.0 - Items.ARMOR_POWER[Items.rarity_of(inv.armor)]
+	amount *= 1.0 - inv.armor_cut()
 	amount *= 1.0 - float(info().get("tough", 0.0))
 	if guard_t > 0.0:
 		amount *= 0.6
 	if frenzy_t > 0.0:
 		amount *= 1.3
 	for p: Player in Game.inst.players.values():
-		if p != self and p.blocking and not p.downed and p.perk("bulwark") and p.global_position.distance_to(global_position) < 5.0:
+		if p != self and p.blocking and not p.downed and p.perk("bulwark") and p.inv.has_shield() and p.global_position.distance_to(global_position) < 5.0:
 			amount *= 0.5
 			break
 	var blocked := false
 	if blocking:
+		# A shield stops most of a blow, a parry with the weapon half; the shield perks need a shield.
+		var shield := inv.has_shield()
 		var to := (from - global_position) * Vector3(1, 0, 1)
 		var fwd := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-		if perk("bulwark") or to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
-			amount *= 0.2
+		if (shield and perk("bulwark")) or to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
+			amount *= 1.0 - (Items.SHIELD_BLOCK[Items.rarity_of(inv.off())] if shield else Items.PARRY)
 			blocked = true
-			if perk("riposte"):
+			if shield and perk("riposte"):
 				_riposte(from)
 	if ward > 0.0:
 		var eaten := minf(ward, amount)
@@ -537,7 +542,7 @@ func _hurt_fx(blocked: bool, cost := -1.0) -> void:
 	if blocked:
 		Sfx.play("block")
 		if cost < 0.0:
-			cost = float(info().get("block", 9.0))
+			cost = float(info().get("block", 9.0)) * (1.0 if inv.has_shield() else Items.PARRY_COST)
 			_sta_wait = 0.8
 		stamina = maxf(0.0, stamina - cost)
 		if stamina <= 0.0:

@@ -206,12 +206,37 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | Mag (Lodowa nova) | **Niszczyciel**, obrażenia obszarowe | Łańcuch błyskawic, Meteor | Żar, Zapłon, Deszcz meteorów |
 | | **Kriomanta**, kontrola pola bitwy | Zamieć, Lodowy grobowiec | Wieczna zmarzlina, Roztrzaskanie, Oko zamieci |
 
+- **Dwie ręce (13.12.2026).** Ekwipunek ma miejsce na prawą i lewą rękę. Broń jest jednoręczna (w każdą rękę, na którą
+  pozwala klasa), oburęczna (zajmuje obie) albo tylko do lewej ręki (tarcza). Co klasa może trzymać w której ręce, mówi
+  `Items.HANDS`, a statystyki ciosu ma każda broń osobno (`Items.LINES`; Poligon stroi je w zakładce balansu „Bronie”).
+  - **Wojownik:** miecz (36 co 0,55 s), topór (40 co 0,66 s), tarcza i wielki miecz (64 co 0,95 s, dalszy zasięg, szerszy
+    łuk cięcia, więcej kondycji). Topór pasuje też do lewej ręki, więc **dwa topory jak prawdziwy berserker**: ciosy idą na
+    zmianę z obu rąk, każdy o 25% szybciej niż jednym toporem. Miecz trzyma się tylko w prawej.
+  - **Tarcza** blokuje 80–92% ciosu (zależnie od rzadkości). Bez tarczy prawy przycisk to **parowanie bronią**: zatrzymuje
+    połowę ciosu i kosztuje 1,5 raza więcej kondycji. Cechy Odbicie i Mur tarcz działają tylko z tarczą.
+  - **Łucznik i mag** trzymają łuk i kostur oburącz (wybrane domyślnie, bo w pytaniu o łucznika nie było decyzji; łatwo to
+    zmienić w `Items.HANDS` i `Items.LINES`).
+  - Prawy klik zakłada broń: jednoręczna idzie do prawej ręki, a do lewej, gdy prawa jest zajęta i lewa wolna. Oburęczna
+    odsyła do plecaka to, co było w lewej ręce, a tarcza odsyła broń oburęczną. Przedmioty da się też przeciągać na
+    miejsca w ekwipunku i między rękami. Wytworzona broń albo zbroja do pustego miejsca trafia od razu na postać.
+  - Inni gracze widzą, co trzymasz. Topór i wielki miecz są na razie z brył (`ToolProps`), w prawej dłoni w chwycie miecza
+    i w lewej dłoni w odbiciu tego chwytu. **Do zrobienia:** modele Tripo topora, wielkiego miecza i tarcz oraz animacje
+    oburęczne i ciosy lewą ręką.
+- **Zbroja z pięciu części (13.12.2026).** Hełm, napierśnik, rękawice, spodnie i buty zakłada się osobno, w pięciu
+  rodzajach: podróżny, skórzany, kolczy, zmierzchu, pierwszego strażnika. **Każda część daje tylko pancerz (mniej
+  obrażeń) i życie**, bez innych cech. Cały komplet daje 5 / 12 / 22 / 32 / 42% mniej obrażeń i 8 / 15 / 25 / 35 / 50 życia,
+  a części dzielą to tak: napierśnik 35%, spodnie 25%, hełm 15%, buty 13%, rękawice 12%. Części różnych rodzajów po prostu
+  się sumują. **Bonus kompletu ma tylko wojownik i jest mały:** pięć części jednego rodzaju (od skórzanego w górę) to
+  dodatkowe 5% mniej obrażeń. Podróżne części robi się ręcznie z włókna, skórzane w warsztacie, kolcze i zmierzchu w
+  kuźni; komplet kosztuje około ćwierć więcej niż dawny pancerz z jednej sztuki. Części pierwszego strażnika są tylko w
+  nagrodach o świcie.
 - **Pancerz widać w interfejsie, a nie na modelu (12.12.2026).** Osobny model postaci na każdy pancerz to za dużo pracy, a
   dodatki na ciele (hełm, naramienniki) gryzłyby się ze skinami. Dlatego model klasy zostaje zawsze ten sam, a pancerz to
-  **ikona tej konkretnej zbroi w kolorze jej rzadkości**: płaszcz z kapturem (strój podróżny), skórzany kaftan, kolczuga,
-  napierśnik zmierzchu z naramiennikami i koronowany hełm pierwszego strażnika. Ikona stoi przy pasku życia (nad paskiem
-  nazwa i redukcja obrażeń), na liście drużyny i nad głową innych graczy, nad nickiem (bez pancerza sam nick). Te same
-  ikony są w ekwipunku. Pierwsza wersja z kolorową ramką paska i tarczą z cyfrą wyglądała zbyt zabawkowo, więc odpadła.
+  **ikona noszonego napierśnika w kolorze jego rzadkości**: płaszcz z kapturem (strój podróżny), skórzany kaftan, kolczuga,
+  napierśnik zmierzchu z naramiennikami i napierśnik pierwszego strażnika z koroną. Ikona stoi przy pasku życia (nad paskiem
+  łączna redukcja obrażeń i dopisek „komplet”), na liście drużyny i nad głową innych graczy, nad nickiem (bez pancerza sam
+  nick). Pozostałe części mają własne ikony (hełm, rękawice, spodnie, buty). Pierwsza wersja z kolorową ramką paska i
+  tarczą z cyfrą wyglądała zbyt zabawkowo, więc odpadła.
   Skin to po prostu inny model w `ClassBody.MODELS`, a ikona i narzędzia działają na nim same.
 - **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do dłoni w chwyt
   miecza (`ClassBody.hold`), miecz znika, tarcza zostaje na ramieniu; to samo narzędzie (`ToolProps`) jest w widoku z
@@ -233,10 +258,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 | 1 / 2 / 3 / 4 / 5 | weapon / axe / pickaxe / hammer / drink a health potion |
 | C | mage: drink a mana potion |
 | 6, 7 | throw a fire bomb, grappling hook (once unlocked in the tree) |
-| LMB, RMB | attack (or use the tool), class secondary: block / aim / fireball |
+| LMB, RMB | attack (or use the tool; two weapons take turns), class secondary: block with a shield or parry / aim / fireball |
 | Q, R, F | abilities (R rotates while placing a piece) |
 | E | interact, pick up; hold to revive a team mate |
-| Tab | inventory and crafting |
+| Tab | inventory, worn equipment (two hands, five armour pieces) and crafting |
 | K | mastery tree of your class: spend points earned during the run |
 | Hammer: LMB / RMB | place / build menu. R or wheel turns by 90°, Alt places freely (wheel: 15°), X dismantles |
 | Esc | close a screen, pause (solo) |
@@ -248,7 +273,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
 live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes, the free subclass change of the start screen) and
 progression tree, a console. The "Gracz" tab sets your health to any share (works while immortal), shows a team list row
-of yourself and puts on each armour (its icon shows next to the bar); the mannequin in "Podgląd" holds any tool and wears your armour icon above its head.
+of yourself, puts any weapons in your hands (sword and shield, axe and shield, two axes, greatsword, in any rarity) and
+puts on a whole armour set of each tier or takes it off (the chest piece icon shows next to the bar); single armour pieces
+are in "Przedmioty". The mannequin in "Podgląd" holds any tool or any of those weapon sets and wears your armour icon above its head.
 Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:

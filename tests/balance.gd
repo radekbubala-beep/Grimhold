@@ -33,7 +33,9 @@ func _play(cls: String, fort: bool, tempo: int) -> bool:
 	await frames(10)
 	var g := Game.inst
 	_bot = g.me()
-	_bot.inv.weapon = Items.weapon_line(cls) + "_0"
+	_bot.inv.gear.main = Items.weapon_line(cls) + "_0"
+	if cls == "warrior":
+		_bot.inv.gear.off = "shield_0"
 	# What a player can make in a day.
 	_bot.inv.box.add("arrow", 75)
 	_bot.inv.box.add("potion_mana", 4)

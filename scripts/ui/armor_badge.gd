@@ -1,6 +1,6 @@
 class_name ArmorBadge
 extends Control
-## The armour a player wears: the armour's own icon (Items "icon", armor_0..armor_4) in its rarity colour.
+## The armour a player wears, shown by the chest piece: its own icon (Items "icon", armor_0..armor_4) in its rarity colour.
 ## Armour is never shown on the body (skins stay free): this icon sits next to the health bar, in the team list and
 ## above the head of the other players (Nameplate).
 
@@ -25,7 +25,7 @@ static func tint(r: int) -> Color:
 
 
 static func icon_of(r: int) -> String:
-	return Items.DB["armor_%d" % clampi(r, 0, 4)].icon
+	return Items.DB["chest_%d" % clampi(r, 0, 4)].icon
 
 
 func _process(delta: float) -> void:

@@ -214,7 +214,7 @@ func kill(e: Enemy, by: int) -> void:
 	if e.kind == "boss":
 		g.drops.spawn("crystal", 6, pos)
 		var p: Player = g.players.values().pick_random()
-		g.drops.spawn("%s_3" % Items.weapon_line(p.cls), 1, pos + Vector3(0.8, 0, 0))
+		g.drops.spawn("%s_3" % Items.lines_of(p.cls).pick_random(), 1, pos + Vector3(0.8, 0, 0))
 	elif randf() < 0.2:
 		var loot: String = ["fiber", "herb", "fiber", "iron", "crystal"].pick_random()
 		g.drops.spawn(loot, 1, pos)
