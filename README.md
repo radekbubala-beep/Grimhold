@@ -27,10 +27,45 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   - **Wojownik** (`models/warrior/warrior.glb`, ok. 43 tys. trójkątów) powstaje w całości ze skryptu
     `tools/art/stylized_warrior.py` (Blender: `blender -b --factory-startup -P tools/art/stylized_warrior.py -- <plik.glb>
     [folder na podglądy]`). Skrypt buduje bryły z gładkich przekrojów (głowa, broda, wąsy, hełm z grzbietem, szata z
-    lamówką, kolczy kołnierz i rękawy, pas z klamrą i sakiewką, naramienniki, karwasze, spodnie, buty), wygładza je
+    lamówką, kolczy kołnierz i rękawy, pas z klamrą, naramienniki, karwasze, spodnie, buty), wygładza je
     (podział powierzchni, 1 poziom), daje wagi kości i zakłada szkielet ze starego riga Tripo (`art/warrior_src/rigged.glb`,
-    z kośćmi palców), więc animacje stoi, idzie, biegnie, blokuje, tnie, leży i pokaz zostają te same. Bez miecza i
+    z kośćmi palców), więc animacje idzie, biegnie, blokuje, tnie, leży i pokaz zostają te same. Bez miecza i
     tarczy na plecach.
+  - **Stanie (13.12.2026).** Stanie z Tripo to postawa do walki (szeroki rozkrok, broń przed sobą). W grze wojownik
+    **stoi spokojnie**: ręce opuszczone wzdłuż ciała, łokcie lekko zgięte, stopy pod biodrami, powolny oddech i lekkie
+    kołysanie. Ten klip (`idle`) skrypt robi sam (`make_idle`, ramiona opuszczone o `IDLE_ARM_DROP` = 78° z pozy T).
+    Postawa do walki zostaje jako `ready` i jest tylko na ekranie startu: po pokazie klasa zostaje w gotowości
+    (`ClassBody.stance`). Sandbox sprawdza, że w spokojnym staniu dłoń jest poniżej 1,05 m (jest 0,99, w gotowości
+    1,24), a stopy są bliżej siebie niż w gotowości (0,34 m wobec 0,92).
+  - **Poprawki ciała (13.12.2026):**
+    - **Ramiona połączone z tułowiem.** Rig stoi w pozie T, a ręce w grze wiszą. Naramienniki szły więc za ramieniem
+      i przy opuszczonej ręce odjeżdżały w bok jak osobne kule; potem, rozdzielone między obojczyk i ramię, wyginały się
+      i od tyłu wyglądały dziwnie. Teraz naramiennik (czasza na barku i płyta niżej, na zewnątrz ramienia) jest
+      **zaprojektowany dla ręki opuszczonej** i w tej pozie przypięty do kości (`bind_idle`: każdy punkt przechodzi przez
+      odwrotność swojego wygięcia w spokojnym staniu). W grze stoi więc dokładnie tak, jak go narysowano, a w ruchach idzie
+      za ramieniem w części (czasza 45%, płyta 75%). Czasza i płyta są płaskie, nie jak kule. Od szyi do ramienia biegnie
+      kolcza narzuta, więc tułów i rękaw są jednym kawałkiem kolczugi. Przycisk Poligonu „Sprawdź naramienniki”
+      (`ModelChecks.pauldron_fit`) mierzy, jak daleko środek naramienników jest od barku. Sandbox wymaga mniej niż 6 cm w
+      każdym ruchu (jest najwyżej ok. 4,4 cm, w gotowości).
+    - **Szata obejmuje nogi.** Najpierw były to dwie płaskie poły, przód i tył, otwarte po bokach. Każda połowa poły szła
+      sztywno za swoim udem, więc w ruchu poły łamały się w kanciaste płyty, a nogi wychodziły bokami. Teraz szata to
+      **jedna okrągła spódnica** dookoła nóg, rozszerzająca się ku dołowi, z lamówką na dole. Od pasa do 84 cm idzie z
+      miednicą, niżej za udami: każdy punkt dzieli się między uda według cosinusa kąta wokół ciała. Boki idą więc za
+      swoją nogą, przód i tył po połowie za obiema, płynnie, bez sztywnych pół i bez rogów. Uda są szczuplejsze.
+      Przycisk Poligonu „Sprawdź spodnie pod szatą” (`ModelChecks.skirt_clip`) wygina ciało na procesorze w klatkach
+      animacji i liczy punkty spodni, które wychodzą przez szatę. Szata jest próbkowana co 1,5 cm, wokół miednicy w
+      komórkach 2 cm × 5°. Pierwszy gładki model: stanie 161, chód 33, blok 95, bieg 121, cios 299. Dwie poły po poprawce:
+      stanie i chód 0, blok 12, bieg 107, cios 246. Okrągła szata: stanie i chód 0, blok 26, bieg 70, cios 123,
+      gotowość (szeroki rozkrok) 132. Szata nie ma fizyki tkaniny, więc przy dużym kroku noga trochę ją przebija. Sandbox
+      wymaga 0 w staniu i chodzie, mniej niż 40 w bloku i mniej niż 200 w najgorszej klatce.
+    - **Bez sakiewki.** Sakiewka wisiała z pasa pod szatą i z tyłu wystawała przez materiał. Usunięta; sandbox sprawdza,
+      że nic nie wisi z pasa niżej niż 98 cm.
+    - **Stopy.** But szedł prosto do przodu, a kości stopy rigu idą o ok. 19° na zewnątrz, więc przy chodzie wyginał się
+      dziwnie. Był też zlepkiem dwóch brył. Teraz stopa to jedna bryła od pięty do zaokrąglonego czubka, wzdłuż kości
+      stopy, z płaską podeszwą pod spodem, zginająca się w śródstopiu.
+    - **Broda** wyrasta z twarzy: najgrubsza na brodzie, cienieje do zera na górnym brzegu i na końcach, gdzie chowa się
+      3 mm pod skórę, więc nie ma rantu. Górny brzeg biegnie pod ustami, a po policzkach wznosi się w baki, które
+      dochodzą do włosów przed uszami. Wcześniej broda siedziała na twarzy jak kubek z grubym brzegiem.
   - **Dłonie.** Rękawica to dłoń, jedna łapka na cztery palce (kości palca środkowego, serdecznego i małego idą razem z
     wskazującym) i kciuk. Skrypt liczy pozy palców do chwytu: w przekroju przez trzonek szuka kątów trzech stawów
     łapki, które owiną trzonek bez wchodzenia w niego (rękawica może się wcisnąć na 6 mm), a kciuk dobiera siatką kątów
@@ -50,7 +85,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     naramienniki, pas, nogi, buty, ramiona, przedramiona i dłonie. Następny krok to podmiana części na inną siatkę.
     Wojownik ma na razie cztery skórki: Szkarłat (domyślna), Straż północy, Popielna kompania i Bez hełmu.
   - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
-    ruchu: chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. W prawej dłoni jest broń albo narzędzie, w
+    ruchu: spokojne stanie, chód albo bieg w tempie kroków, blok, cios, leżenie po powaleniu. W prawej dłoni jest broń albo narzędzie, w
     lewej tarcza albo druga broń; pusta dłoń jest luźna, a przy bloku bez niczego w lewej zaciska się w pięść.
     Klasy bez modelu (łucznik, mag) mają na razie bryły, z tymi samymi wywołaniami.
   - **Pierwsza osoba** (`ViewModel`, `FPHand`): klasa z modelem widzi swoje dłonie z tego samego modelu, w tej samej
@@ -65,9 +100,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     samo w obu dłoniach. Z pierwszej osoby, od tyłu, kciuk pięści nadal trochę wygląda jak wskazujący palec; to do
     poprawy.
   - **Ekran startu** ma scenę 3D (`ShowStage`) między siatką klas a podklasami. Wybrana klasa wchodzi na oświetlone podium,
-    robi pokaz i zostaje w gotowości z bronią w rękach. Tylne światło ma kolor klasy, a postać można obracać myszą.
+    robi pokaz i zostaje w gotowości do walki z bronią w rękach (animacja `ready`; w grze ta sama postać stoi spokojnie). Tylne światło ma kolor klasy, a postać można obracać myszą.
   - **Poligon, zakładka Podgląd**: manekin twojej klasy przed tobą, z przyciskami do każdej animacji, do chowania broni,
     do obracania o 90°, do każdej skórki (także na twoich dłoniach z pierwszej osoby) i do broni w obu rękach.
+    Animacje: stoi (spokojnie, jak w grze), gotowość (ekran startu), idzie, biegnie, blok, cios, powalony, pokaz.
     - „Sprawdź symetrię” mówi, jaka część ciała ma odbicie po drugiej stronie, bez rąk i z rękami. Liczy na punktach
       rozsianych po powierzchni trójkątów co najwyżej co 8 mm, w komórkach co ok. 1 cm. Na samych wierzchołkach gładki
       model z dużymi trójkątami wychodził niesymetryczny tylko dlatego, że wierzchołki leżą rzadko.
@@ -77,8 +113,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       na procesorze (te same wagi i kości co karta graficzna) i podaje, jaka część krawędzi między 20% a 45% wysokości
       rozciąga się ponad 1,6 raza albo zgniata poniżej 0,4. Sandbox wymaga mniej niż 9%; nowy wojownik ma ok. 1%.
     Scena `tests/model_shots.tscn` robi zdjęcia modelu klasy w świecie gry, ze światłem gry, w wybranych klatkach każdej
-    animacji, z przodu, z boków, od tyłu i z bliska na biodra i tył barków (`godot --path . res://tests/model_shots.tscn
-    -- <folder> [klasa]`). Stoi z dala od artefaktu: jego fioletowe światło barwiło szatę na zrzutach.
+    animacji, z przodu, z boków, od tyłu i z bliska na biodra, barki (z przodu i z tyłu), głowę i stopy
+    (`godot --path . res://tests/model_shots.tscn -- <folder> [klasa]`). Sama szuka miejsca, gdzie w promieniu 4 m nic
+    nie stoi (drzewa i skały zasłaniały model), z dala od artefaktu, którego fioletowe światło barwiło szatę na zrzutach.
   - **Historia: wojownik z Tripo (do 13.12.2026).** Poniższe punkty opisują poprzedni model, „mroczny realizm” z Tripo:
     pełna siatka z teksturami, z własnym mieczem i tarczą. Zostają jako zapis prób; skrypty `tools/art/model_*.py` i
     `tools/art/classes/*.json` nadal działają dla modeli z Tripo.

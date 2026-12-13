@@ -986,6 +986,24 @@ func _tab_view() -> void:
 			spawn_mannequin()
 		_game().hud.toast("Symetria (bez rąk): %d%% punktów ma odbicie po drugiej stronie, z rękami %d%%" % [
 			roundi(body_symmetry(mannequin) * 100.0), roundi(body_symmetry(mannequin, true) * 100.0)]))
+	_btn(f, "Sprawdź spodnie pod szatą", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		var walk := 0
+		for at: float in [0.0, 0.25, 0.5, 0.75]:
+			walk = maxi(walk, ModelChecks.skirt_clip(mannequin, "idle", at) + ModelChecks.skirt_clip(mannequin, "walk", at))
+		var w: Array = ModelChecks.worst_skirt_clip(mannequin)
+		spawn_mannequin()
+		_game().hud.toast("Punkty spodni przebijające szatę: stanie i chód %d, najgorzej %d (%s)" % [walk, w[0], w[1]]))
+	_btn(f, "Sprawdź naramienniki", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		var parts := []
+		for c: Array in [["idle", "stoi"], ["ready", "gotowość"], ["attack", "cios"], ["block", "blok"]]:
+			var fit := ModelChecks.pauldron_fit(mannequin, c[0], 0.5)
+			parts.append("%s %.1f cm" % [c[1], fit.x * 100.0])
+		spawn_mannequin()
+		_game().hud.toast("Środek naramienników od barku: " + ", ".join(parts)))
 	_btn(f, "Sprawdź chwyt dłoni", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
@@ -1015,7 +1033,7 @@ func _tab_view() -> void:
 	for hs: Array in hand_sets(_me().cls):
 		_btn(weapons, "Manekin: " + hs[0], mannequin_hands.bind(hs[1], hs[2]))
 	var anims := _flow(v)
-	for st: Array in [["idle", "Stoi"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
+	for st: Array in [["idle", "Stoi"], ["ready", "Gotowość (ekran startu)"], ["walk", "Idzie"], ["run", "Biegnie"], ["block", "Blok"], ["attack", "Cios"],
 			["down", "Powalony"], ["show", "Pokaz (ekran startu)"]]:
 		_btn(anims, st[1], mannequin_play.bind(st[0]))
 
@@ -1255,6 +1273,7 @@ func _drive_mannequin() -> void:
 	var plate := mannequin.get_node_or_null("Nameplate") as Nameplate
 	if plate:
 		plate.set_armor(_me().inv.badge_rarity())  # Wears your armour icon, as a team mate would see it.
+	mannequin.stance = "ready" if st == "ready" else "idle"
 	mannequin.play_state(st in ["walk", "run"], st == "block", st == "down", 4.5 if st == "run" else 1.2)
 
 

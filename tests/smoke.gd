@@ -1115,6 +1115,7 @@ func _lobby_run() -> void:
 	await press(find_button("Wojownik"))
 	await frames(2)
 	ok(stage.body.cls == "warrior" and stage.body.model != null and stage.body.state == "show", "scena: wojownik wchodzi z pokazem")
+	ok(stage.body.stance == "ready", "scena: po pokazie zostaje w gotowosci do walki (w grze stoi spokojnie)")
 	ok(stage.body.in_hands() == ["sword", "shield"], "scena: miecz i tarcza w rekach")
 	var r := stage.get_global_rect()
 	ok(r.size.x >= 400 and r.size.y >= 500, "scena jest duza: %s" % r.size)

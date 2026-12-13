@@ -2,7 +2,8 @@ class_name ClassBody
 extends Node3D
 ## A class seen from outside: by the other players in the world and on the start screen.
 ## A class listed in MODELS gets its animated model; the others keep a greybox until they have one, with the same calls.
-## A model needs the animations idle, walk, run, attack, block, down and show (start screen), the hand poses for
+## A model needs the animations idle (standing at ease, in the game), ready (the fighting stance the start screen keeps
+## after its show), walk, run, attack, block, down and show (start screen), the hand poses for
 ## HandGrip and the grip frames grip_L / grip_R on its hands (see tools/art/stylized_warrior.py). It holds nothing of
 ## its own: weapons, the shield and tools are props (ToolProps) put into a hand's grip, and the fingers close round
 ## them. Its colours come from the skin (Skins). Models face +Z, the body turns them to -Z.
@@ -16,7 +17,7 @@ const SOURCES := {
 }
 ## Speed of the feet in each moving animation, so that they do not slide (m/s, measured when the model was made).
 const PACE := {"walk": 1.16, "run": 4.21}
-const LOOPS: Array[String] = ["idle", "walk", "run", "block", "show_loop"]
+const LOOPS: Array[String] = ["idle", "ready", "walk", "run", "block"]
 const BLEND := 0.2
 
 var cls := ""
@@ -24,6 +25,7 @@ var model: Node3D  ## null for a greybox
 var anim: AnimationPlayer
 var hands: HandGrip  ## The model's fingers; null for a greybox.
 var state := ""  ## Animation running now (or greybox pose).
+var stance := "idle"  ## Loop while standing still: idle in the game, ready (fighting stance) on the start screen.
 var _gear: Array[Node3D] = []  ## Greybox weapons, hidden while the hands are empty.
 var _offhand: Array[Node3D] = []  ## Greybox: part of _gear that stays when a tool is in the hand (the shield).
 var _blades: Array[Node3D] = []  ## Greybox: what a tool replaces in the weapon hand.
@@ -257,7 +259,7 @@ func _make_left_grip() -> void:
 
 ## Called every frame with what the player does; picks the matching loop. speed in m/s on the ground.
 func play_state(moving: bool, blocking: bool, downed: bool, speed := 0.0) -> void:
-	var want := "idle"
+	var want := stance if model == null or anim.has_animation(stance) else "idle"
 	if downed:
 		want = "down"
 	elif blocking:
@@ -303,9 +305,11 @@ func show_off() -> void:
 		attack()
 		return
 	state = "show"
+	if anim.has_animation("ready"):
+		stance = "ready"  # The start screen: after the show the class stays ready to fight.
 	anim.speed_scale = 1.0
 	anim.play("show", BLEND)
-	anim.queue("idle")
+	anim.queue(stance)
 	_busy = anim.get_animation("show").length
 
 

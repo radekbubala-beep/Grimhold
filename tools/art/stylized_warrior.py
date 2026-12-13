@@ -26,13 +26,20 @@ OUT = ARGS[0]
 PREVIEW = ARGS[1] if len(ARGS) > 1 else ""
 WORK = "art/warrior_src"
 HEIGHT = 1.8
-CLIPS = ["idle", "walk", "run", "attack", "block", "down", "show"]
-LOOPS = ["idle", "walk", "run", "block"]
-SOURCE = {"walk": "walk_plain"}
+CLIPS = ["ready", "walk", "run", "attack", "block", "down", "show"]  # Imported from art/warrior_src/clips.
+LOOPS = ["idle", "ready", "walk", "run", "block"]
+SOURCE = {"walk": "walk_plain", "ready": "idle"}  # Clip file of each animation, where the names differ.
+IDLE_ARM_DROP = 78  # Degrees the arms come down from the T-pose in the calm idle.
 GRIPS = [16, 24, 32]
 FIST_THUMB_CURL = -65  ## Degrees the two outer thumb joints bend in a fist.
 LEVEL = 1  # Subdivision levels at most (2 is smoother, four times the triangles).  # Handle radii (mm) with a pose of their own.
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+
+
+def arm_hang(sg, drop=IDLE_ARM_DROP):
+	"""World rotation that brings an arm from the T-pose down to the side (about the front axis) and then a little
+	forward, so the hands clear the skirt: the calm idle's arm. sg = 1 for the left arm, -1 for the right."""
+	return Matrix.Rotation(-math.radians(8) * sg, 3, Z) @ Matrix.Rotation(math.radians(drop) * sg, 3, Y)
 
 # sRGB colour, metallic, roughness. The names are the skin roles.
 PALETTE = {
@@ -243,14 +250,18 @@ def dome(name, c, axis, prof, thick, mat, weights, slot, n=20, level=2, squash=1
 	return loft(name, outer + inner[::-1], mat, weights, slot, level)
 
 
-def arc_shell(name, c, prof, a0, a1, thick, mat, weights, slot, segs=14, level=2):
+def arc_shell(name, c, prof, a0, a1, thick, mat, weights, slot, segs=14, level=2, lift=None):
 	"""Part of a column: the arc a0..a1 (degrees, 0 = +X, -90 = front) of egg rings (z, rx, ry_front, ry_back), `thick`
-	thick outward. Used for skirt panels and the beard."""
+	thick outward. Used for skirt panels and the hair. lift(degrees along the arc, z) -> metres raises points (a hem
+	that curves up at the panel's sides)."""
 	rings = []
 	for i in range(segs + 1):
-		ang = math.radians(a0 + (a1 - a0) * i / segs)
+		deg = a0 + (a1 - a0) * i / segs
+		ang = math.radians(deg)
 		ring = []
 		for z, rx, rf, rb in prof:
+			if lift:
+				z = z + lift(min(deg - a0, a1 - deg), z)
 			ry = rf if math.sin(ang) < 0 else rb
 			d = Vector((rx * math.cos(ang), ry * math.sin(ang), 0))
 			nrm = Vector((math.cos(ang) / rx, math.sin(ang) / ry, 0)).normalized()
@@ -313,10 +324,12 @@ def zchain(levels, zone=0.05):
 	return w
 
 
-def skirt_weights(p, z_top=1.0, z_full=0.74, half=0.13):
-	"""Cloth over both legs: the top on the pelvis, lower down each side with its own thigh and the middle with both."""
+def skirt_weights(p, z_top=1.0, z_full=0.84):
+	"""Cloth round both legs: the top on the pelvis; lower down each thigh by the cosine of the angle round the body, so
+	each side goes with its own leg and the front and back halfway with both, smoothly (no rigid panels)."""
 	t = smooth((z_top - p.z) / (z_top - z_full))
-	u = smooth(0.5 + (p.x - MID) / (2 * half))
+	ang = math.atan2(p.y - cy, p.x - MID)
+	u = 0.5 + 0.5 * math.cos(ang)
 	w = {"Pelvis": 1 - t, "L_Thigh": t * u, "R_Thigh": t * (1 - u)}
 	return {b: v for b, v in w.items() if v > 1e-4}
 
@@ -326,9 +339,51 @@ NECK_W = zchain([("Spine02", 1.53), ("NeckTwist01", 1.6), ("Head", None)], 0.04)
 
 # --- Head ----------------------------------------------------------------------------------
 hc = Vector((MID, -0.035, 1.70))
-column("head", hc, [(1.578, 0.042, 0.05, 0.042, -0.012), (1.6, 0.07, 0.085, 0.07, -0.008), (1.635, 0.086, 0.1, 0.086, -0.004),
-	(1.685, 0.095, 0.106, 0.098), (1.735, 0.096, 0.103, 0.1), (1.78, 0.084, 0.088, 0.089), (1.812, 0.055, 0.057, 0.06)],
-	"skin", "Head", "body", top=1.83, bottom=1.568)
+HEAD = [(1.578, 0.042, 0.05, 0.042, -0.012), (1.6, 0.07, 0.085, 0.07, -0.008), (1.635, 0.086, 0.1, 0.086, -0.004),
+	(1.685, 0.095, 0.106, 0.098), (1.735, 0.096, 0.103, 0.1), (1.78, 0.084, 0.088, 0.089), (1.812, 0.055, 0.057, 0.06)]
+column("head", hc, HEAD, "skin", "Head", "body", top=1.83, bottom=1.568)
+
+
+def head_point(z, ang, out=0.0):
+	"""A point on the head's surface at height z and angle ang (radians, 0 = +X, -pi/2 = front), `out` metres outside it."""
+	z = max(HEAD[0][0], min(HEAD[-1][0], z))
+	for lo, hi in zip(HEAD, HEAD[1:]):
+		if lo[0] <= z <= hi[0]:
+			t = (z - lo[0]) / (hi[0] - lo[0])
+			r = [lo[k] + (hi[k] - lo[k]) * t for k in (1, 2, 3)]
+			dy = (lo[4] if len(lo) > 4 else 0) * (1 - t) + (hi[4] if len(hi) > 4 else 0) * t
+			break
+	ry = r[1] if math.sin(ang) < 0 else r[2]
+	nrm = Vector((math.cos(ang) / r[0], math.sin(ang) / ry, 0)).normalized()
+	return Vector((hc.x + r[0] * math.cos(ang), hc.y + dy + ry * math.sin(ang), z)) + nrm * out
+
+
+def beard(a0=-174, a1=-6, segs=28, rows=7):
+	"""A full beard grown on the face: thickest at the chin, thinning to nothing at its top edge and at its ends, where
+	it sinks 3 mm under the skin, so it has no rim. The edge runs under the mouth at the front and rises along the cheeks
+	into sideburns that meet the hair in front of the ears."""
+	rings = []
+	for i in range(segs + 1):
+		a = a0 + (a1 - a0) * i / segs
+		ang = math.radians(a)
+		s = abs(math.sin(ang))  # 1 at the front, 0 at the sides.
+		end = smooth(min(a - a0, a1 - a) / 14.0)
+		z_top = 1.643 + (1 - s) * 0.068
+		z_bot = 1.566 + (1 - s) * 0.05
+		outer, inner = [], []
+		for k in range(rows + 1):
+			t = k / rows
+			z = z_bot + (z_top - z_bot) * t
+			th = (0.006 + 0.013 * s * s) * (1 - t) ** 0.8 * end
+			outer.append(head_point(z, ang, th - 0.003 + 0.004 * (1 - t) * end))
+			inner.append(head_point(z, ang, -0.003))
+		# Under the chin the beard closes on itself a little below the jaw.
+		chin = head_point(z_bot - 0.01 * s, ang, -0.01) + Vector((0, 0, -0.006 * s * end))
+		rings.append([chin] + outer + inner[::-1])
+	return loft("beard", rings, "hair", "Head", "body")
+
+
+beard()
 sweep("nose", [Vector((MID, hc.y - 0.094, 1.69)), Vector((MID, hc.y - 0.118, 1.672))], [(0.017, 0.014), (0.015, 0.012)],
 	"skin", "Head", "body", hint=Y, n=12)
 for s in (-1, 1):
@@ -336,9 +391,7 @@ for s in (-1, 1):
 	sweep("eye", [e + Y * 0.004, e - Y * 0.006], [(0.011, 0.013), (0.011, 0.013)], "eye", "Head", "body", hint=Z, n=12)
 	sweep("ear", [Vector((MID + s * 0.094, hc.y + 0.005, 1.7)), Vector((MID + s * 0.104, hc.y + 0.008, 1.7))],
 		[(0.03, 0.02), (0.026, 0.017)], "skin", "Head", "body", hint=Z, n=12)
-# A short full beard round the jaw, and a moustache.
-arc_shell("beard", hc + Vector((0, -0.004, 0)), [(1.565, 0.03, 0.05, 0.03), (1.585, 0.066, 0.084, 0.058), (1.615, 0.085, 0.1, 0.075),
-	(1.642, 0.093, 0.104, 0.085)], -172, -8, 0.012, "hair", "Head", "body", segs=16)
+# A moustache over the beard.
 sweep("moustache", [Vector((MID + 0.04, hc.y - 0.096, 1.645)), Vector((MID + 0.018, hc.y - 0.108, 1.657)), Vector((MID, hc.y - 0.11, 1.655)),
 	Vector((MID - 0.018, hc.y - 0.108, 1.657)), Vector((MID - 0.04, hc.y - 0.096, 1.645))], [(0.009, 0.008), (0.011, 0.009), (0.01, 0.008),
 	(0.011, 0.009), (0.009, 0.008)], "hair", "Head", "body", hint=Z, n=12)
@@ -373,24 +426,36 @@ TUNIC = [(0.985, 0.166, 0.126, 0.13), (1.06, 0.158, 0.118, 0.122), (1.16, 0.168,
 column("tunic", C, TUNIC, "cloth", TORSO_W, "torso", bottom=0.97)
 loft("collar", [egg(Vector((MID, -0.015, 0)), rx, ry, ry, z, 20) for z, rx, ry in ((1.5, 0.062, 0.062), (1.52, 0.084, 0.082),
 	(1.555, 0.078, 0.076), (1.57, 0.058, 0.058))], "mail", NECK_W, "torso")
-# Skirt panels front and back, open at the sides, with a dark hem.
-SKIRT = [(1.03, 0.168, 0.131, 0.135), (0.86, 0.186, 0.146, 0.152), (0.7, 0.2, 0.16, 0.168), (0.575, 0.21, 0.17, 0.18)]
-HEM = [(0.62, 0.206, 0.166, 0.176), (0.575, 0.21, 0.17, 0.18), (0.555, 0.211, 0.171, 0.181)]
-for nm, a0, a1 in (("skirt_front", -163, -17), ("skirt_back", 17, 163)):
-	arc_shell(nm, C, SKIRT, a0, a1, 0.012, "cloth", skirt_weights, "torso", segs=16)
-	arc_shell(nm + "_hem", C, HEM, a0 - 0.5, a1 + 0.5, 0.016, "trim", skirt_weights, "torso", segs=16)
+# Skirt: one round piece all the way round the legs, flaring to a dark hem. It blends smoothly between the thighs
+# (skirt_weights), so it swings with the legs and has no flat panels or corners.
+SKIRT = [(1.03, 0.17, 0.133, 0.137), (0.9, 0.205, 0.155, 0.16), (0.76, 0.232, 0.172, 0.178), (0.54, 0.251, 0.187, 0.195)]
+SKIRT_T = 0.012  # Cloth thickness.
 
-# --- Belt with a buckle and a pouch ----------------------------------------------------------------------
+
+def skirt_ring(z, grow, n=40):
+	"""Ring of the skirt at height z (interpolated in SKIRT), `grow` metres outside its outer surface."""
+	for (z0, *r0), (z1, *r1) in zip(SKIRT, SKIRT[1:]):
+		if z1 <= z <= z0:
+			t = (z0 - z) / (z0 - z1)
+			rx, rf, rb = [a + (b - a) * t for a, b in zip(r0, r1)]
+			return egg(C, rx + grow, rf + grow, rb + grow, z, n)
+	raise ValueError(z)
+
+
+HEM_TOP, HEM_LOW = 0.6, 0.555
+outer = [skirt_ring(z, 0.0) for z, *_ in SKIRT[:-1]] + [skirt_ring(HEM_LOW, 0.0)]
+inner = [skirt_ring(z, -SKIRT_T) for z, *_ in SKIRT[:-1]] + [skirt_ring(HEM_LOW, -SKIRT_T)]
+loft("skirt", outer + inner[::-1], "cloth", skirt_weights, "torso", loop=True)
+loft("skirt_hem", [skirt_ring(HEM_TOP + 0.006, 0.002), skirt_ring(HEM_TOP, 0.007), skirt_ring(HEM_LOW + 0.004, 0.007),
+	skirt_ring(HEM_LOW - 0.004, -SKIRT_T * 0.5), skirt_ring(HEM_LOW + 0.004, -SKIRT_T - 0.003), skirt_ring(HEM_TOP, -SKIRT_T - 0.003)],
+	"trim", skirt_weights, "torso", loop=True)
+
+# --- Belt with a buckle ----------------------------------------------------------------------
 BELT_W = zchain([("Pelvis", 1.06), ("Waist", None)], 0.04)
 loft("belt", [egg(C, 0.17, 0.132, 0.136, 0.995), egg(C, 0.181, 0.143, 0.147, 1.0), egg(C, 0.179, 0.141, 0.145, 1.052),
 	egg(C, 0.168, 0.13, 0.134, 1.056)], "leather", BELT_W, "belt", loop=True)
 bk = Vector((MID, cy - 0.147, 1.026))
 sweep("buckle", [bk + Y * 0.004, bk - Y * 0.01], [(0.028, 0.036), (0.026, 0.034)], "brass", BELT_W, "belt", hint=Z, n=16, p=3.0)
-pc = Vector((MID - 0.15, cy + 0.07, 0.96))
-sweep("pouch", [pc + Z * 0.05, pc - Z * 0.04], [(0.04, 0.026), (0.042, 0.028)], "leather", "Pelvis", "belt",
-	hint=Vector((1, -0.6, 0)), n=16, p=3.0)
-sweep("pouch_flap", [pc + Z * 0.052 + Vector((0.008, 0.012, 0)), pc + Z * 0.005 + Vector((0.008, 0.012, 0))],
-	[(0.044, 0.008), (0.042, 0.007)], "leather", "Pelvis", "belt", hint=Vector((1, -0.6, 0)), n=12, p=3.0)
 sweep("hips", [Vector((MID, cy, 1.0)), Vector((MID, cy - 0.005, 0.86))], [(0.15, 0.11), (0.135, 0.095)], "trousers", "Pelvis", "legs",
 	hint=X, n=20)
 
@@ -441,16 +506,26 @@ def build_arm(side):
 	sh, el, wr = jr(side + "_Upperarm"), jr(side + "_Forearm"), jr(side + "_Hand")
 	ad = (el - sh).normalized()
 	ub, fb = side + "_Upperarm", side + "_Forearm"
-	# Pauldron: a round cap over the shoulder and a second lame below it, sloping outward.
-	pc = sh + Vector((0.012 * sg, -0.002, 0.03))
-	dome("pauldron", pc, Vector((0.45 * sg, 0, 1)), [(0.07, 0), (0.062, 0.05), (0.042, 0.09), (0.012, 0.118), (-0.022, 0.128), (-0.05, 0.124)],
-		0.012, "steel", ub, "shoulders", squash=0.95)
-	dome("pauldron_lame", pc + Vector((0.07 * sg, 0, -0.045)), Vector((sg, 0, 0.55)), [(0.05, 0), (0.044, 0.045), (0.028, 0.08), (0.0, 0.1),
-		(-0.025, 0.104)], 0.01, "steel", ub, "shoulders", squash=0.95)
-	# Mail sleeve from inside the tunic to below the elbow.
+	# Pauldron: a round cap over the shoulder and a lame below it on the outside of the arm. Both are drawn for the arm
+	# hanging at the side (the idle) and bound in that pose (bind_idle), so standing in the game they sit exactly as
+	# drawn; the rig's T-pose rest would otherwise bend them between collarbone and arm. In moves they follow the arm
+	# part of the way.
+	cb = side + "_Clavicle"
+	hang = arm_hang(sg) @ ad
+	out = Vector((sg, 0, 0))
+	dome("pauldron", sh + Vector((0.006 * sg, 0.004, 0.012)), Vector((0.42 * sg, 0, 1)),
+		[(0.056, 0), (0.053, 0.035), (0.044, 0.062), (0.026, 0.082), (0.0, 0.093), (-0.03, 0.097), (-0.05, 0.096)],
+		0.01, "steel", lambda p: {cb: 0.55, ub: 0.45}, "shoulders", squash=0.86)
+	dome("pauldron_lame", sh + hang * 0.085 + out * 0.004, (out * 1.0 + Z * 0.3), [(0.074, 0), (0.071, 0.035), (0.062, 0.06),
+		(0.045, 0.08), (0.02, 0.09), (-0.01, 0.092)], 0.008, "steel", lambda p: {cb: 0.25, ub: 0.75}, "shoulders", squash=0.9, hint=Y)
+	# Mail over the shoulder from the neck to the arm, so the torso and the sleeve are one piece of mail at any angle.
+	cl = jr(cb)
+	sweep("shoulder_mail", [cl + Vector((0, -0.008, 0.0)), cl.lerp(sh, 0.55) + Vector((0, -0.004, 0.004)), sh + Vector((0.01 * sg, 0, 0))],
+		[(0.05, 0.062), (0.062, 0.07), (0.066, 0.066)], "mail", chain([cb, ub], zone=0.09, raw=True), "torso", hint=Z)
+	# Mail sleeve from inside the shoulder mail to below the elbow; its top bends with the collarbone.
 	sweep("sleeve", [sh - ad * 0.07, sh, sh.lerp(el, 0.5), el, el + (wr - el).normalized() * 0.06],
-		[(0.066, 0.066), (0.064, 0.064), (0.058, 0.058), (0.054, 0.054), (0.051, 0.051)], "mail",
-		chain([ub, fb], zone=0.06, raw=True), "arm_" + side, hint=Y)
+		[(0.066, 0.066), (0.065, 0.065), (0.058, 0.058), (0.054, 0.054), (0.051, 0.051)], "mail",
+		chain([cb, ub, fb], zone=0.08, raw=True), "arm_" + side, hint=Y)
 	# Forearm: mail to the wrist, a leather bracer flaring at the cuff.
 	fd = (wr - el).normalized()
 	sweep("forearm_mail", [el + fd * 0.02, wr - fd * 0.01], [(0.05, 0.05), (0.042, 0.042)], "mail", fb, "forearm_" + side, hint=Y)
@@ -477,27 +552,39 @@ def build_left():
 		w["Pelvis"] = w.get("Pelvis", 0) + t
 		return w
 	sweep("trouser", [hp + Vector((-0.012, 0, 0.07)), hp, hp.lerp(kn, 0.5), kn, kn.lerp(an, 0.5), an + Z * 0.07],
-		[(0.094, 0.094), (0.092, 0.092), (0.082, 0.084), (0.066, 0.068), (0.06, 0.062), (0.052, 0.054)], "trousers", leg_w, "legs", hint=X)
+		[(0.084, 0.084), (0.082, 0.082), (0.075, 0.077), (0.064, 0.066), (0.06, 0.062), (0.052, 0.054)], "trousers", leg_w, "legs", hint=X)
 	# Boot: a shaft to mid-calf with a turned-down cuff, a rounded foot.
 	sd = (kn - an).normalized()
 	top = an + sd * 0.22
 	sweep("boot_shaft", [an - sd * 0.02, an + sd * 0.12, top], [(0.064, 0.066), (0.066, 0.068), (0.068, 0.07)], "boot", "L_Calf", "boots",
 		hint=X, cap=True)
 	sweep("boot_cuff", [top - sd * 0.035, top + sd * 0.012], [(0.073, 0.075), (0.074, 0.076)], "leather", "L_Calf", "boots", hint=X, n=18)
-	ball = j("L_ToeBase")
-	fx = an.x
-	heel_y, toe_y = an.y + 0.07, ball.y - 0.1
+	# Foot: one piece from the heel to a rounded toe along the foot's own bones (they point out from the body), a flat
+	# sole under it, bending at the ball.
+	ball, toe_end = j("L_ToeBase"), j("L_ToeBase", True)
+	fwd = Vector((toe_end.x - an.x, toe_end.y - an.y, 0)).normalized()
+	side_v = Vector((-fwd.y, fwd.x, 0))
+	base = Vector((an.x, an.y, 0))
+	foot_w = chain(["L_Foot", "L_ToeBase"], zone=0.035)
+	# (distance along the foot from the ankle, half width, height of the top, roundness of the top)
+	FOOT = [(-0.085, 0.0, 0.045, 0), (-0.078, 0.034, 0.08, 1), (-0.055, 0.045, 0.12, 1), (-0.01, 0.05, 0.15, 1), (0.04, 0.052, 0.115, 1),
+		(0.095, 0.056, 0.082, 1), (0.14, 0.055, 0.068, 1), (0.175, 0.048, 0.058, 1), (0.198, 0.034, 0.048, 1), (0.21, 0.0, 0.035, 0)]
 
-	def sole_ring(y, w, h, z0=0.0, k=12):
-		pts = [Vector((fx - w, y, z0)), Vector((fx + w, y, z0))]
-		for i in range(k - 2):
-			a = 0.15 + (math.pi - 0.3) * i / (k - 3)
-			pts.append(Vector((fx + w * math.cos(a), y, z0 + h * (0.3 + 0.75 * math.sin(a)))))
+	def foot_ring(d, hw, h, z0, k=14):
+		c = base + fwd * d
+		if hw == 0.0:
+			return [c + Z * (z0 + h * 0.45)]
+		pts = []
+		for i in range(k):
+			a = 2 * math.pi * i / k
+			ca, sa = math.cos(a), math.sin(a)
+			x = math.copysign(abs(ca) ** 0.7, ca)
+			# Flat underneath, a rounded top.
+			zz = z0 + (h * 0.45 + h * 0.55 * sa if sa > 0 else h * 0.45 * (1 - abs(sa) ** 0.4))
+			pts.append(c + side_v * (hw * x) + Z * zz)
 		return pts
-	loft("boot_foot", [[Vector((fx, heel_y + 0.012, 0.05))], sole_ring(heel_y, 0.05, 0.1), sole_ring(an.y + 0.02, 0.06, 0.16),
-		sole_ring(an.y - 0.04, 0.062, 0.13), sole_ring(ball.y + 0.01, 0.062, 0.085)], "boot", "L_Foot", "boots")
-	loft("boot_toe", [sole_ring(ball.y + 0.03, 0.061, 0.088), sole_ring(ball.y - 0.03, 0.06, 0.075), sole_ring(toe_y + 0.035, 0.054, 0.062),
-		sole_ring(toe_y + 0.008, 0.04, 0.05), [Vector((fx, toe_y - 0.004, 0.028))]], "boot", "L_ToeBase", "boots")
+	loft("boot_foot", [foot_ring(d, hw, h, 0.016) for d, hw, h, _ in FOOT], "boot", foot_w, "boots")
+	loft("boot_sole", [foot_ring(d, hw + (0.004 if hw else 0), 0.024, 0.0) for d, hw, h, _ in FOOT if True], "leather", foot_w, "boots")
 
 
 n0 = len(PARTS)
@@ -776,6 +863,23 @@ def hand_pose(side, r, amount=1.0):
 	return pose
 
 
+def idle_pose(ph=0.0):
+	"""Bone rotations of the calm idle at phase ph (radians round the breathing cycle)."""
+	breath = math.sin(ph)
+	pose = {}
+	for side, sg in (("L", 1), ("R", -1)):
+		R = arm_hang(sg, IDLE_ARM_DROP + 1.2 * math.sin(ph + 0.6))
+		M = bone_rot(side + "_Upperarm")
+		pose[side + "_Upperarm"] = (M.inverted() @ R @ M).to_quaternion()
+		pose[side + "_Forearm"] = local_axis_rot(side + "_Forearm", Z, -math.radians(14) * sg)
+		pose[side + "_Thigh"] = local_axis_rot(side + "_Thigh", Y, math.radians(3) * sg)
+		pose[side + "_Foot"] = local_axis_rot(side + "_Foot", Y, -math.radians(3) * sg)
+	pose["Spine01"] = local_axis_rot("Spine01", X, math.radians(1.0) * breath)
+	pose["Spine02"] = local_axis_rot("Spine02", X, math.radians(0.8) * breath)
+	pose["Head"] = local_axis_rot("Head", X, -math.radians(1.2) * breath)
+	return pose
+
+
 def apply_pose(pose):
 	for pb in arm.pose.bones:
 		pb.rotation_mode = "QUATERNION"
@@ -805,6 +909,30 @@ for side in ("L", "R"):
 	POSES.setdefault("hand_relax", {}).update(hand_pose(side, 0.024, 0.3))
 	print("CURL", side, check_curl(POSES["hand_grip_24"], side))
 
+
+# --- Bind in the idle ---------------------------------------------------------------------------
+def bind_idle(o):
+	"""Moves the rest shape of a skinned object so that the idle (phase 0) poses it exactly as it was built: each vertex
+	goes through the inverse of its blended bone transform in that pose."""
+	arm.data.pose_position = "POSE"
+	apply_pose(idle_pose(0.0))
+	bpy.context.view_layer.update()
+	D = {pb.name: pb.matrix @ pb.bone.matrix_local.inverted() for pb in arm.pose.bones}
+	names = {g.index: g.name for g in o.vertex_groups}
+	for v in o.data.vertices:
+		M = Matrix(((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0)))
+		tot = 0.0
+		for g in v.groups:
+			if g.weight > 0:
+				M = M + D[names[g.group]] * g.weight
+				tot += g.weight
+		v.co = (M * (1.0 / tot)).inverted() @ v.co
+	apply_pose({})
+	arm.data.pose_position = "REST"
+	bpy.context.view_layer.update()
+
+
+bind_idle(next(o for o in slot_objs if o.name == "shoulders"))
 
 # --- Grip frames --------------------------------------------------------------------------------
 grips = {}
@@ -863,6 +991,15 @@ def render_previews(folder):
 	for nm, d in (("front", (0, -1, 0.1)), ("fl", (0.7, -0.75, 0.15)), ("side", (1, 0, 0.1)), ("back", (-0.3, 1, 0.15))):
 		shot("t_" + nm, body, d, 4.2)
 	shot("head", Vector((MID, -0.03, 1.66)), (0.5, -1, 0.15), 1.0, 60, 900, 900)
+	# Standing as in the game (the idle).
+	apply_pose({**idle_pose(0.0), **POSES["hand_relax"]})
+	bpy.context.view_layer.update()
+	for nm, d in (("front", (0, -1, 0.1)), ("fl", (0.7, -0.75, 0.15)), ("side", (1, 0, 0.1)), ("back", (-0.3, 1, 0.15))):
+		shot("i_" + nm, body, d, 4.2)
+	for nm, d in (("shf", (0.35, -1, 0.35)), ("shb", (-0.35, 1, 0.45)), ("shs", (1, 0.15, 0.2))):
+		shot("i_" + nm, Vector((MID, 0, 1.38)), d, 1.5, 50, 900, 900)
+	apply_pose(POSES["hand_relax"])
+	bpy.context.view_layer.update()
 	# Grip close ups: a handle of each radius in the right hand, the fist, the relaxed hand.
 	for name, r in [("grip_%d" % g, g / 1000.0) for g in GRIPS] + [("fist", 0.0), ("relax", -1)]:
 		apply_pose(POSES["hand_" + name] if r >= 0 and name != "fist" else POSES["hand_fist" if name == "fist" else "hand_relax"])
@@ -922,6 +1059,33 @@ def channels(act):
 	return out
 
 
+def make_idle(frames=72):
+	"""The calm idle of the game: standing at ease, arms down at the sides with the elbows a little bent, feet under the
+	hips, slow breathing and a slight sway. (The Tripo idle is a fighting stance; it stays as "ready" for the start
+	screen.)"""
+	act = bpy.data.actions.new("idle")
+	act.use_fake_user = True
+	arm.animation_data.action = act
+	if act.slots:
+		arm.animation_data.action_slot = act.slots[0]
+	for pb in arm.pose.bones:
+		pb.rotation_mode = "QUATERNION"
+		pb.rotation_quaternion = Quaternion()
+		pb.location = (0, 0, 0)
+		for f in (0, frames):
+			pb.keyframe_insert("rotation_quaternion", frame=f)
+			pb.keyframe_insert("location", frame=f)
+	for f in range(0, frames + 1, 4):
+		pose = idle_pose(2 * math.pi * f / frames)
+		for bn, q in pose.items():
+			pb = arm.pose.bones[bn]
+			pb.rotation_quaternion = q
+			pb.keyframe_insert("rotation_quaternion", frame=f)
+	arm.animation_data.action = None
+
+
+make_idle()
+CLIPS.insert(0, "idle")
 for name in LOOPS:
 	act = bpy.data.actions[name]
 	for fc in channels(act):

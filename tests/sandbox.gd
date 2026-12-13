@@ -6,6 +6,7 @@ extends "res://tests/smoke.gd"
 var _out := ""
 
 
+const SKIRT_LIMIT := 200  ## Trouser points through the tabard in the worst frame of any move: 132 now (wide stance).
 const STRETCH_LIMIT := 0.09  ## Share of hip edges (20-45 % of the height) torn or squashed in the worst pose.
 
 
@@ -245,6 +246,48 @@ func _sandbox() -> void:
 			stretch_at = c[0]
 	print("    rozciaganie przy biodrach: %.2f%% (%s)" % [stretch * 100.0, stretch_at])
 	ok(stretch >= 0.0 and stretch < STRETCH_LIMIT, "szata przy biodrach nie rwie sie w ruchu (%.1f%% krawedzi, %s)" % [stretch * 100.0, stretch_at])
+	# Trousers under the tabard (one round skirt): none through it standing or walking, little in the block (the first
+	# smooth model, with two flat panels: 161 / 33 / 95).
+	var calm := 0
+	var guard := 0
+	for frac: float in [0.0, 0.25, 0.5, 0.75]:
+		calm = maxi(calm, ModelChecks.skirt_clip(m, "idle", frac) + ModelChecks.skirt_clip(m, "walk", frac))
+		guard = maxi(guard, ModelChecks.skirt_clip(m, "block", frac))
+	var worst: Array = ModelChecks.worst_skirt_clip(m)
+	print("    spodnie przez szate: stanie i chod %d, blok %d, najgorzej %d (%s)" % [calm, guard, worst[0], worst[1]])
+	ok(calm == 0, "spodnie nie przechodza przez szate, gdy wojownik stoi i idzie (%d punktow)" % calm)
+	ok(guard < 40, "  ani w bloku (%d punktow)" % guard)
+	ok(worst[0] < SKIRT_LIMIT, "  w biegu, ciosie i gotowosci najwyzej %d punktow (%d, %s)" % [SKIRT_LIMIT, worst[0], worst[1]])
+	# Nothing hangs from the belt into the skirt (a pouch there stuck out through the back of the tabard).
+	var belt_low := 9.0
+	for mi: MeshInstance3D in Skins.parts(m.model):
+		if Skins.slot_of(mi) == "belt":
+			belt_low = mi.get_aabb().position.y
+	ok(belt_low > 0.98, "nic nie wisi z pasa pod szata (dol pasa na %.2f m)" % belt_low)
+	# Pauldrons on the shoulders in every move (they used to slide off to the side as two balls).
+	var paul := Vector2(0, 9)
+	var paul_at := ""
+	for c: String in ["idle", "ready", "walk", "run", "attack", "block"]:
+		for frac: float in [0.0, 0.5]:
+			var f := ModelChecks.pauldron_fit(m, c, frac)
+			if f.x > paul.x:
+				paul_at = "%s %d%%" % [c, roundi(frac * 100.0)]
+			paul = Vector2(maxf(paul.x, f.x), minf(paul.y, f.y))
+	print("    naramienniki: najdalej %.1f cm od barku (%s), najnizej %.1f cm nad nim" % [paul.x * 100.0, paul_at, paul.y * 100.0])
+	ok(paul.x < 0.06 and paul.y > -0.04, "naramienniki siedza na barkach w kazdym ruchu (%.1f cm w bok, %.1f cm w pionie)" % [paul.x * 100.0, paul.y * 100.0])
+	# Standing at ease in the game, the fighting stance only on the start screen.
+	var skel: Skeleton3D = m.hands.get_skeleton()
+	ok(m.anim.has_animation("idle") and m.anim.has_animation("ready") and m.stance == "idle", "w grze wojownik stoi spokojnie (idle), gotowosc do walki to osobna animacja")
+	var hand_y := {}
+	var feet := {}
+	for c: String in ["idle", "ready"]:
+		m.anim.play(c)
+		m.anim.seek(m.anim.current_animation_length * 0.3, true)
+		m.anim.pause()
+		hand_y[c] = skel.get_bone_global_pose(skel.find_bone("R_Hand")).origin.y
+		feet[c] = absf(skel.get_bone_global_pose(skel.find_bone("L_Foot")).origin.x - skel.get_bone_global_pose(skel.find_bone("R_Foot")).origin.x)
+	ok(hand_y.idle < 1.05 and hand_y.ready > hand_y.idle + 0.1, "  rece opuszczone wzdluz ciala (dlon na %.2f m, w gotowosci %.2f m)" % [hand_y.idle, hand_y.ready])
+	ok(feet.idle < 0.4 and feet.idle < feet.ready, "  stopy pod biodrami (%.2f m, w gotowosci %.2f m)" % [feet.idle, feet.ready])
 	# Skins: a skin recolours its roles and may hide a slot; the first-person hands follow it.
 	var tunic := Skins.shown_color(m.model, "cloth")
 	t.set_skin("watch")
