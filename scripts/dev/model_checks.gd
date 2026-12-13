@@ -1,4 +1,6 @@
 class_name ModelChecks
+
+const BELT_LOW := 0.995  ## Bottom of the belt at rest (m): above it the belt hides the cloth and the trousers.
 ## Measurements of a class model in its animations, for the test range and the tests. The body is skinned on the CPU
 ## (the same bones and weights as the graphics card), at one frame of a clip.
 
@@ -48,7 +50,7 @@ static func posed(body: ClassBody, clip: String, at: float) -> Dictionary:
 
 
 ## How many points of the trousers stick out through the skirt at `at` of `clip`. The skirt (cloth and hem of the
-## torso slot below 95 cm at rest) is sampled every 1.5 cm over its triangles; round the pelvis each 2 cm x 5° cell
+## torso slot below the belt at rest) is sampled every 1.5 cm over its triangles; round the pelvis each 2 cm x 5° cell
 ## keeps the skirt's nearest distance, and a trouser point inside a panel (skirt in its cell and the cells either side)
 ## that lies further out than that by more than 5 mm pokes through. Angles in skeleton space: +90° is the front.
 static func skirt_clip(body: ClassBody, clip: String, at: float, where: Dictionary = {}) -> int:
@@ -58,6 +60,7 @@ static func skirt_clip(body: ClassBody, clip: String, at: float, where: Dictiona
 	var skel := body.hands.get_skeleton() if body.hands else body.model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var pelvis := skel.find_bone("Pelvis")
 	var axis := skel.get_bone_global_pose(pelvis).origin
+	var rest_axis := skel.get_bone_global_rest(pelvis).origin
 	var near := {}
 	var t: Dictionary = p.torso
 	for s in t.rest.size():
@@ -67,7 +70,14 @@ static func skirt_clip(body: ClassBody, clip: String, at: float, where: Dictiona
 		var pos: PackedVector3Array = t.posed[s]
 		var idx: PackedInt32Array = t.index[s]
 		for k in range(0, idx.size() - 2, 3):
-			if maxf(rest[idx[k]].y, maxf(rest[idx[k + 1]].y, rest[idx[k + 2]].y)) > 0.95:
+			if maxf(rest[idx[k]].y, maxf(rest[idx[k + 1]].y, rest[idx[k + 2]].y)) > BELT_LOW:
+				continue
+			# Not the tunic's rounded bottom inside the body under the belt: only cloth out round the hips.
+			var inside := false
+			for e in 3:
+				var rp := rest[idx[k + e]]
+				inside = inside or Vector2(rp.x - rest_axis.x, rp.z - rest_axis.z).length() < 0.12
+			if inside:
 				continue
 			var a := pos[idx[k]]
 			var b := pos[idx[k + 1]]
@@ -87,7 +97,7 @@ static func skirt_clip(body: ClassBody, clip: String, at: float, where: Dictiona
 		var rest: PackedVector3Array = l.rest[s]
 		var pos: PackedVector3Array = l.posed[s]
 		for k in pos.size():
-			if rest[k].y > 0.95:
+			if rest[k].y > BELT_LOW:
 				continue
 			var key := _cell(pos[k], axis)
 			# Inside a panel only (skirt on both sides of the cell too): beside a panel's edge the leg is in the slit
@@ -140,3 +150,29 @@ static func pauldron_fit(body: ClassBody, clip: String, at: float) -> Vector2:
 		off = maxf(off, Vector2(c.x - joints[i].x, c.z - joints[i].z).length())
 		up = minf(up, c.y - joints[i].y)
 	return Vector2(off, up)
+
+
+## How far round the upper arm the pauldron plates go at `at` of `clip`: of twelve 30° sectors round the arm, between
+## 4 and 14 cm below the shoulder joint, the number holding steel (the side with fewer).
+static func pauldron_wrap(body: ClassBody, clip: String, at: float) -> int:
+	var p := posed(body, clip, at)
+	if not p.has("shoulders"):
+		return 0
+	var skel := body.hands.get_skeleton()
+	var fewest := 12
+	for side: String in ["L", "R"]:
+		var sh := skel.get_bone_global_pose(skel.find_bone(side + "_Upperarm")).origin
+		var el := skel.get_bone_global_pose(skel.find_bone(side + "_Forearm")).origin
+		var d := (el - sh).normalized()
+		var u := d.cross(Vector3.FORWARD).normalized()
+		var v := d.cross(u)
+		var seen := {}
+		for verts: PackedVector3Array in p.shoulders.posed:
+			for q in verts:
+				var along := (q - sh).dot(d)
+				var off := q - sh - d * along
+				if along < 0.04 or along > 0.14 or off.length() > 0.12:
+					continue
+				seen[posmod(floori(rad_to_deg(atan2(off.dot(v), off.dot(u))) / 30.0), 12)] = true
+		fewest = mini(fewest, seen.size())
+	return fewest

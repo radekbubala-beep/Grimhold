@@ -40,13 +40,17 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   - **Poprawki ciała (13.12.2026):**
     - **Ramiona połączone z tułowiem.** Rig stoi w pozie T, a ręce w grze wiszą. Naramienniki szły więc za ramieniem
       i przy opuszczonej ręce odjeżdżały w bok jak osobne kule; potem, rozdzielone między obojczyk i ramię, wyginały się
-      i od tyłu wyglądały dziwnie. Teraz naramiennik (czasza na barku i płyta niżej, na zewnątrz ramienia) jest
+      i od tyłu wyglądały dziwnie. Teraz naramiennik (czasza na barku i pod nią trzy płyty **dookoła całego ramienia**, każda
+      lekko rozszerzona u dołu i zachodząca na następną) jest
       **zaprojektowany dla ręki opuszczonej** i w tej pozie przypięty do kości (`bind_idle`: każdy punkt przechodzi przez
-      odwrotność swojego wygięcia w spokojnym staniu). W grze stoi więc dokładnie tak, jak go narysowano, a w ruchach idzie
-      za ramieniem w części (czasza 45%, płyta 75%). Czasza i płyta są płaskie, nie jak kule. Od szyi do ramienia biegnie
+      odwrotność swojego wygięcia w spokojnym staniu). W grze stoi więc dokładnie tak, jak go narysowano, a w ruchach czasza idzie
+      za ramieniem w 45%, a płyty w całości, jak sztywny mankiet (dzielone z obojczykiem skręcały się przy uniesionej
+      ręce). Czasza jest płaska, nie jak kula. Od szyi do ramienia biegnie
       kolcza narzuta, więc tułów i rękaw są jednym kawałkiem kolczugi. Przycisk Poligonu „Sprawdź naramienniki”
-      (`ModelChecks.pauldron_fit`) mierzy, jak daleko środek naramienników jest od barku. Sandbox wymaga mniej niż 6 cm w
-      każdym ruchu (jest najwyżej ok. 4,4 cm, w gotowości).
+      (`ModelChecks.pauldron_fit`, `pauldron_wrap`) mierzy, jak daleko środek naramienników jest od barku i czy płyty
+      obejmują ramię dookoła (12 wycinków po 30°, 4–14 cm pod barkiem). Sandbox wymaga mniej niż 8 cm w każdym ruchu
+      (jest najwyżej 6,4 cm, w gotowości; środek płyt wisi 6 cm pod barkiem) i wszystkich 12 wycinków w staniu,
+      gotowości i ciosie. Poprzednie naramienniki miały 8–9.
     - **Szata obejmuje nogi.** Najpierw były to dwie płaskie poły, przód i tył, otwarte po bokach. Każda połowa poły szła
       sztywno za swoim udem, więc w ruchu poły łamały się w kanciaste płyty, a nogi wychodziły bokami. Teraz szata to
       **jedna okrągła spódnica** dookoła nóg, rozszerzająca się ku dołowi, z lamówką na dole. Od pasa do 84 cm idzie z
@@ -56,8 +60,11 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       animacji i liczy punkty spodni, które wychodzą przez szatę. Szata jest próbkowana co 1,5 cm, wokół miednicy w
       komórkach 2 cm × 5°. Pierwszy gładki model: stanie 161, chód 33, blok 95, bieg 121, cios 299. Dwie poły po poprawce:
       stanie i chód 0, blok 12, bieg 107, cios 246. Okrągła szata: stanie i chód 0, blok 26, bieg 70, cios 123,
-      gotowość (szeroki rozkrok) 132. Szata nie ma fizyki tkaniny, więc przy dużym kroku noga trochę ją przebija. Sandbox
-      wymaga 0 w staniu i chodzie, mniej niż 40 w bloku i mniej niż 200 w najgorszej klatce.
+      gotowość (szeroki rozkrok) 132. Ale pomiar pomijał wszystko powyżej 95 cm, a tam, tuż pod pasem, udo przy boku
+      wystawało 5 mm przez szatę. Teraz liczy się wszystko aż do dolnej krawędzi pasa (99,5 cm), bez zaokrąglonego dołu
+      tuniki, który siedzi w ciele pod pasem. Szata jest trochę szersza w biodrach i u dołu: stanie i chód 0 (poprzednia
+      miała 4 pod pasem), blok 10, bieg 69, cios 114, gotowość 111. Szata nie ma fizyki tkaniny, więc przy dużym kroku noga trochę ją przebija. Sandbox
+      wymaga 0 w staniu i chodzie, mniej niż 25 w bloku i mniej niż 200 w najgorszej klatce.
     - **Bez sakiewki.** Sakiewka wisiała z pasa pod szatą i z tyłu wystawała przez materiał. Usunięta; sandbox sprawdza,
       że nic nie wisi z pasa niżej niż 98 cm.
     - **Stopy.** But szedł prosto do przodu, a kości stopy rigu idą o ok. 19° na zewnątrz, więc przy chodzie wyginał się

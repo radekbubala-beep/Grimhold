@@ -235,6 +235,17 @@ def sweep(name, path, radii, mat, weights, slot, hint=Z, n=16, p=2.0, cap=True, 
 	return loft(name, rings, mat, weights, slot, level)
 
 
+def band(name, c, axis, r_top, r_bot, length, thick, mat, weights, slot, n=24, level=2, hint=Y):
+	"""Hollow ring round `axis` (pointing down the ring), from c to c + axis * length, radius r_top to r_bot, `thick`
+	thick, with rounded edges: a plate round an arm."""
+	a, u, v = frame_of(axis, hint)
+	e = thick * 0.5
+	rings = [sring(c - a * e * 0.6, u, v, r_top + e, r_top + e, n), sring(c, u, v, r_top + thick, r_top + thick, n),
+		sring(c + a * length, u, v, r_bot + thick, r_bot + thick, n), sring(c + a * (length + e * 0.6), u, v, r_bot + e, r_bot + e, n),
+		sring(c + a * length, u, v, r_bot, r_bot, n), sring(c, u, v, r_top, r_top, n)]
+	return loft(name, rings, mat, weights, slot, level, loop=True)
+
+
 def dome(name, c, axis, prof, thick, mat, weights, slot, n=20, level=2, squash=1.0, hint=Y):
 	"""Shell cap round axis: prof = (height along axis, radius) from the top down; a closed solid `thick` thick."""
 	a, u, v = frame_of(axis, hint)
@@ -428,7 +439,7 @@ loft("collar", [egg(Vector((MID, -0.015, 0)), rx, ry, ry, z, 20) for z, rx, ry i
 	(1.555, 0.078, 0.076), (1.57, 0.058, 0.058))], "mail", NECK_W, "torso")
 # Skirt: one round piece all the way round the legs, flaring to a dark hem. It blends smoothly between the thighs
 # (skirt_weights), so it swings with the legs and has no flat panels or corners.
-SKIRT = [(1.03, 0.17, 0.133, 0.137), (0.9, 0.205, 0.155, 0.16), (0.76, 0.232, 0.172, 0.178), (0.54, 0.251, 0.187, 0.195)]
+SKIRT = [(1.03, 0.176, 0.135, 0.139), (0.9, 0.214, 0.16, 0.164), (0.76, 0.238, 0.178, 0.183), (0.54, 0.258, 0.195, 0.2)]
 SKIRT_T = 0.012  # Cloth thickness.
 
 
@@ -506,7 +517,7 @@ def build_arm(side):
 	sh, el, wr = jr(side + "_Upperarm"), jr(side + "_Forearm"), jr(side + "_Hand")
 	ad = (el - sh).normalized()
 	ub, fb = side + "_Upperarm", side + "_Forearm"
-	# Pauldron: a round cap over the shoulder and a lame below it on the outside of the arm. Both are drawn for the arm
+	# Pauldron: a round cap over the shoulder and lames round the whole arm below it. All are drawn for the arm
 	# hanging at the side (the idle) and bound in that pose (bind_idle), so standing in the game they sit exactly as
 	# drawn; the rig's T-pose rest would otherwise bend them between collarbone and arm. In moves they follow the arm
 	# part of the way.
@@ -516,8 +527,10 @@ def build_arm(side):
 	dome("pauldron", sh + Vector((0.006 * sg, 0.004, 0.012)), Vector((0.42 * sg, 0, 1)),
 		[(0.056, 0), (0.053, 0.035), (0.044, 0.062), (0.026, 0.082), (0.0, 0.093), (-0.03, 0.097), (-0.05, 0.096)],
 		0.01, "steel", lambda p: {cb: 0.55, ub: 0.45}, "shoulders", squash=0.86)
-	dome("pauldron_lame", sh + hang * 0.085 + out * 0.004, (out * 1.0 + Z * 0.3), [(0.074, 0), (0.071, 0.035), (0.062, 0.06),
-		(0.045, 0.08), (0.02, 0.09), (-0.01, 0.092)], 0.008, "steel", lambda p: {cb: 0.25, ub: 0.75}, "shoulders", squash=0.9, hint=Y)
+	# Three lames round the whole arm below the cap, each a little wider at its lower edge and overlapping the next.
+	# They go wholly with the upper arm, like a stiff cuff (shared with the collarbone they twisted when the arm rose).
+	for i, (d, r) in enumerate(((0.05, 0.082), (0.088, 0.079), (0.124, 0.076))):
+		band("pauldron_lame%d" % i, sh + hang * d + out * 0.006, hang, r, r + 0.007, 0.042, 0.007, "steel", ub, "shoulders")
 	# Mail over the shoulder from the neck to the arm, so the torso and the sleeve are one piece of mail at any angle.
 	cl = jr(cb)
 	sweep("shoulder_mail", [cl + Vector((0, -0.008, 0.0)), cl.lerp(sh, 0.55) + Vector((0, -0.004, 0.004)), sh + Vector((0.01 * sg, 0, 0))],

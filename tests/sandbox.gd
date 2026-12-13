@@ -6,7 +6,7 @@ extends "res://tests/smoke.gd"
 var _out := ""
 
 
-const SKIRT_LIMIT := 200  ## Trouser points through the tabard in the worst frame of any move: 132 now (wide stance).
+const SKIRT_LIMIT := 200  ## Trouser points through the tabard in the worst frame of any move: 114 now (attack lunge).
 const STRETCH_LIMIT := 0.09  ## Share of hip edges (20-45 % of the height) torn or squashed in the worst pose.
 
 
@@ -256,7 +256,7 @@ func _sandbox() -> void:
 	var worst: Array = ModelChecks.worst_skirt_clip(m)
 	print("    spodnie przez szate: stanie i chod %d, blok %d, najgorzej %d (%s)" % [calm, guard, worst[0], worst[1]])
 	ok(calm == 0, "spodnie nie przechodza przez szate, gdy wojownik stoi i idzie (%d punktow)" % calm)
-	ok(guard < 40, "  ani w bloku (%d punktow)" % guard)
+	ok(guard < 25, "  ani w bloku (%d punktow)" % guard)
 	ok(worst[0] < SKIRT_LIMIT, "  w biegu, ciosie i gotowosci najwyzej %d punktow (%d, %s)" % [SKIRT_LIMIT, worst[0], worst[1]])
 	# Nothing hangs from the belt into the skirt (a pouch there stuck out through the back of the tabard).
 	var belt_low := 9.0
@@ -264,7 +264,8 @@ func _sandbox() -> void:
 		if Skins.slot_of(mi) == "belt":
 			belt_low = mi.get_aabb().position.y
 	ok(belt_low > 0.98, "nic nie wisi z pasa pod szata (dol pasa na %.2f m)" % belt_low)
-	# Pauldrons on the shoulders in every move (they used to slide off to the side as two balls).
+	# Pauldrons on the shoulders in every move (they used to slide off to the side as two balls), plates round the arm.
+	# The centre of the plates is 6 cm below the shoulder joint standing (the plates reach down the arm).
 	var paul := Vector2(0, 9)
 	var paul_at := ""
 	for c: String in ["idle", "ready", "walk", "run", "attack", "block"]:
@@ -274,7 +275,11 @@ func _sandbox() -> void:
 				paul_at = "%s %d%%" % [c, roundi(frac * 100.0)]
 			paul = Vector2(maxf(paul.x, f.x), minf(paul.y, f.y))
 	print("    naramienniki: najdalej %.1f cm od barku (%s), najnizej %.1f cm nad nim" % [paul.x * 100.0, paul_at, paul.y * 100.0])
-	ok(paul.x < 0.06 and paul.y > -0.04, "naramienniki siedza na barkach w kazdym ruchu (%.1f cm w bok, %.1f cm w pionie)" % [paul.x * 100.0, paul.y * 100.0])
+	ok(paul.x < 0.08 and paul.y > -0.08, "naramienniki siedza na barkach w kazdym ruchu (%.1f cm w bok, %.1f cm w pionie)" % [paul.x * 100.0, paul.y * 100.0])
+	var wrap := 12
+	for c: String in ["idle", "ready", "attack"]:
+		wrap = mini(wrap, ModelChecks.pauldron_wrap(m, c, 0.5))
+	ok(wrap == 12, "  i obejmuja cale ramie dookola (%d z 12 wycinkow po 30 stopni)" % wrap)
 	# Standing at ease in the game, the fighting stance only on the start screen.
 	var skel: Skeleton3D = m.hands.get_skeleton()
 	ok(m.anim.has_animation("idle") and m.anim.has_animation("ready") and m.stance == "idle", "w grze wojownik stoi spokojnie (idle), gotowosc do walki to osobna animacja")

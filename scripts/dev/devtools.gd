@@ -1001,7 +1001,7 @@ func _tab_view() -> void:
 		var parts := []
 		for c: Array in [["idle", "stoi"], ["ready", "gotowość"], ["attack", "cios"], ["block", "blok"]]:
 			var fit := ModelChecks.pauldron_fit(mannequin, c[0], 0.5)
-			parts.append("%s %.1f cm" % [c[1], fit.x * 100.0])
+			parts.append("%s %.1f cm, dookoła %d/12" % [c[1], fit.x * 100.0, ModelChecks.pauldron_wrap(mannequin, c[0], 0.5)])
 		spawn_mannequin()
 		_game().hud.toast("Środek naramienników od barku: " + ", ".join(parts)))
 	_btn(f, "Sprawdź chwyt dłoni", func() -> void:
