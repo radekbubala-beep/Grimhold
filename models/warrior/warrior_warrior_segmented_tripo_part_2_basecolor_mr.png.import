@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc6k01ev6day7"
-path="res://.godot/imported/warrior_warrior_color.png-e20febb0f4a04f6774a9d61e5dfec24d.ctex"
+uid="uid://jcvhrx61vgth"
+path="res://.godot/imported/warrior_warrior_segmented_tripo_part_2_basecolor_mr.png-5306e3ab55b55c86289c9aaaa1d59e65.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "f317a0c0a761e64029da07613b48de96"
+"md5": "4cd70ba0b421f70b34b1cf78b314c75d"
 }
 
 [deps]
 
-source_file="res://models/warrior/warrior_warrior_color.png"
-dest_files=["res://.godot/imported/warrior_warrior_color.png-e20febb0f4a04f6774a9d61e5dfec24d.ctex"]
+source_file="res://models/warrior/warrior_warrior_segmented_tripo_part_2_basecolor_mr.png"
+dest_files=["res://.godot/imported/warrior_warrior_segmented_tripo_part_2_basecolor_mr.png-5306e3ab55b55c86289c9aaaa1d59e65.ctex"]
 
 [params]
 

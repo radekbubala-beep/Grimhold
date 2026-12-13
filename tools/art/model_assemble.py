@@ -194,6 +194,45 @@ for i, ws in enumerate(weights):
 	loosened += 1
 	loose.add(i)
 print("WEIGHTS loose cloth hung from the pelvis", loosened)
+# The back of the tabard lies right in that fade band (0.16-0.19 from the thigh bones), so each of its vertices took a
+# different mix of thigh and pelvis and the panel buckled into kinks and bellies when the legs moved. Cloth behind the
+# legs gets the weights of a skirt instead: from the pelvis at the hips, the share of the thigh on its own side growing
+# smoothly towards the hem (SKIRT_MAX there), the two sides blending across the middle. It eases in from the legs' own
+# weights at the back of the thigh, so the seat and the panel do not part.
+SKIRT = CFG.get("skirt", {})
+skirted = 0
+skirt_f = {}
+mid_legs = (thighs[0][0].x + thighs[1][0].x) / 2
+left_side = 1.0 if thighs[0][0].x > mid_legs else -1.0  # thighs[0] is L_.
+top = (thighs[0][0].z + thighs[1][0].z) / 2
+if SKIRT:
+	mid_legs = (thighs[0][0].x + thighs[1][0].x) / 2
+	left_side = 1.0 if thighs[0][0].x > mid_legs else -1.0  # thighs[0] is L_.
+	top = (thighs[0][0].z + thighs[1][0].z) / 2
+	hem, most, behind = SKIRT["hem"], SKIRT.get("max", 0.5), SKIRT.get("behind", 0.1)
+	near, far = SKIRT.get("off_leg", [0.12, 0.15])
+	back = 1.0 if SKIRT.get("back", "+Y") == "+Y" else -1.0
+	for i, ws in enumerate(weights):
+		p = bm_w @ pos[i]
+		if (p.y - thighs[0][0].y) * back < behind or p.z > top or p.z < hem - 0.05:
+			continue
+		f = max(0.0, min(1.0, (off_leg(p) - near) / (far - near)))
+		f *= max(0.0, min(1.0, ((p.y - thighs[0][0].y) * back - behind) / 0.03))
+		if f <= 0:
+			continue
+		h = max(0.0, min(1.0, (top - p.z) / (top - hem)))
+		leg = most * h * h * (3 - 2 * h)
+		u = max(0.0, min(1.0, ((p.x - mid_legs) * left_side + 0.1) / 0.2))
+		u = u * u * (3 - 2 * u)
+		skirt = {"Pelvis": 1 - leg, "L_Thigh": leg * u, "R_Thigh": leg * (1 - u)}
+		new = {b: w * (1 - f) for b, w in ws.items()}
+		for b, w in skirt.items():
+			new[b] = new.get(b, 0) + w * f
+		weights[i] = {b: w for b, w in new.items() if w > 1e-4}
+		loose.add(i)
+		skirt_f[i] = 1.0
+		skirted += 1
+print("WEIGHTS cloth behind the legs hung as a skirt", skirted)
 # Tripo blends two bones over a wide band, which suits skin but not plate: in a lunge the thigh and knee plates are
 # pulled half by one bone and half by the next and crumple into each other. Raising each leg weight to a power and
 # scaling them back to their sum leaves a vertex with its strongest leg bone, so a plate moves as one piece and the bend
@@ -233,33 +272,46 @@ for i, p in enumerate(pos):
 same = {}
 for i, p in enumerate(pos):
 	same.setdefault((round(p.x, 5), round(p.y, 5), round(p.z, 5)), []).append(i)
-nbr = {i: set() for i in near}
-for e in body.data.edges:
-	a, b = e.vertices
-	if a in nbr:
-		nbr[a].add(b)
-	if b in nbr:
-		nbr[b].add(a)
-for i in near:
-	for j in same[(round(pos[i].x, 5), round(pos[i].y, 5), round(pos[i].z, 5))]:
-		nbr[i] |= {k for k in (nbr.get(j) or ())}
-	nbr[i].discard(i)
-for _ in range(CFG.get("shoulder_repeat", 10)):
-	new_w = {}
-	for i, f in near.items():
-		ring = [weights[j] for j in nbr[i]]
-		if not ring:
-			continue
-		avg = {}
-		for ws in ring:
-			for bone, w in ws.items():
-				avg[bone] = avg.get(bone, 0) + w / len(ring)
-		k = 0.5 * min(1.0, 2 * f)
-		mixed = {bone: weights[i].get(bone, 0) * (1 - k) + avg.get(bone, 0) * k for bone in set(avg) | set(weights[i])}
-		new_w[i] = {bone: w for bone, w in mixed.items() if w > 1e-4}
-	for i, ws in new_w.items():
-		weights[i] = ws
+edges = [tuple(e.vertices) for e in body.data.edges]
+
+
+def smooth_weights(near, repeat):
+	"""Averages the weights of the vertices in near ({vertex: strength 0-1}) with their neighbours over the surface,
+	repeat times; copies of a vertex along UV seams count as one."""
+	nbr = {i: set() for i in near}
+	for a, b in edges:
+		if a in nbr:
+			nbr[a].add(b)
+		if b in nbr:
+			nbr[b].add(a)
+	for i in near:
+		for j in same[(round(pos[i].x, 5), round(pos[i].y, 5), round(pos[i].z, 5))]:
+			nbr[i] |= {k for k in (nbr.get(j) or ())}
+		nbr[i].discard(i)
+	for _ in range(repeat):
+		new_w = {}
+		for i, f in near.items():
+			ring = [weights[j] for j in nbr[i]]
+			if not ring:
+				continue
+			avg = {}
+			for ws in ring:
+				for bone, w in ws.items():
+					avg[bone] = avg.get(bone, 0) + w / len(ring)
+			k = 0.5 * min(1.0, 2 * f)
+			mixed = {bone: weights[i].get(bone, 0) * (1 - k) + avg.get(bone, 0) * k for bone in set(avg) | set(weights[i])}
+			new_w[i] = {bone: w for bone, w in mixed.items() if w > 1e-4}
+		for i, ws in new_w.items():
+			weights[i] = ws
+
+
+smooth_weights(near, CFG.get("shoulder_repeat", 10))
 print("WEIGHTS smoothed around the shoulders", len(near))
+# The skirt's weights are smoothed along the cloth too, so where it eases in from the legs' own weights no vertex
+# lags behind its neighbours and the panel stays one smooth sheet.
+if skirt_f:
+	smooth_weights(skirt_f, SKIRT.get("smooth", 12))
+	print("WEIGHTS skirt smoothed along the cloth", len(skirt_f))
 copied = [i for i, p in enumerate(pos) if MIRROR and (p.x - mid_x) * SIDE < -1e-5]
 all_ids = list(range(len(pos)))
 for g in body.vertex_groups:

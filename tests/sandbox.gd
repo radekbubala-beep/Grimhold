@@ -6,6 +6,9 @@ extends "res://tests/smoke.gd"
 var _out := ""
 
 
+const STRETCH_LIMIT := 0.09  ## Share of back-panel edges torn or squashed in the worst pose: 0.066 now, 0.141 before the skirt.
+
+
 func _ready() -> void:
 	if get_parent() != get_tree().root or name != "SandboxDriver":
 		var me: Node = get_script().new()
@@ -230,6 +233,20 @@ func _sandbox() -> void:
 	ok(flaps >= 0 and flaps < 20, "szata wojownika nie zwisa paskami za nogami (%d punktow)" % flaps)
 	var brown := t.leg_brown(m)
 	ok(brown >= 0.0 and brown < 0.18, "nogi wojownika sa stalowe jak reszta zbroi, nie brazowe (%d%% brazu na goleniach)" % roundi(brown * 100.0))
+	var detail := t.armour_detail(m)
+	ok(detail.texture >= 2048 and detail.metal > 0.5, "zbroja wojownika ma ostre tekstury Tripo i lsniaca stal (%d px, %d%% z metalem)" % [detail.texture, roundi(detail.metal * 100.0)])
+	var stretch := 0.0
+	var stretch_at := ""
+	for c: Array in [["idle", 0.3], ["walk", 0.25], ["attack", 0.5], ["block", 0.5]]:
+		var st := t.hip_stretch(m, c[0], c[1], true)
+		if st > stretch:
+			stretch = st
+			stretch_at = c[0]
+	print("    rozciaganie tylnej poly: %.2f%% (%s)" % [stretch * 100.0, stretch_at])
+	ok(stretch >= 0.0 and stretch < STRETCH_LIMIT, "tylna pola szaty nie wygina sie ani nie rwie w ruchu (%.1f%% krawedzi, %s)" % [stretch * 100.0, stretch_at])
+	t.spawn_mannequin()
+	m = t.mannequin
+	await frames(2)
 	var facing := m.global_basis.z
 	t.turn_mannequin(90.0)
 	ok(m.global_basis.z.dot(facing) < 0.01, "manekina da sie obrocic, zeby obejrzec go z boku i od tylu")

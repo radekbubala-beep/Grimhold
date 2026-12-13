@@ -16,7 +16,9 @@
 			"box": [[0.235, 0.07, 0.38], [0.34, 0.26, 0.64]], "seeds": [[0.26, 0.147, 0.559], [0.299, 0.176, 0.463]]}
 	],
 	"lining":{"seed_xz": [0.0, 0.45], "z_top": 0.62},
-	"budget": {"body": 40000, "shield": 2500, "sword": 1500},
+	"skirt": {"hem": 0.58, "max": 0.4, "behind": 0.1, "back": "+Y"},
+	"budget": {"body": 100000, "shield": 2500, "sword": 1500},
+	"bake": 0,
 	"model": "models/warrior/warrior.glb",
 	"clips": ["idle", "walk", "run", "attack", "block", "down", "show"],
 	"loops": ["idle", "walk", "run", "block"],

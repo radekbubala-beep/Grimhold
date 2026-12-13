@@ -22,7 +22,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 - **Modele klas i scena na ekranie startu.** Kierunek artystyczny: **mroczny realizm** z Tripo (wybrany z konceptów w
   `art/concepts/warrior`, `compare_front.png`, `compare_back.png`). Wszystkie klasy i potwory robimy w tym stylu, tym samym
   opisem stylu w Tripo, żeby gra wyglądała spójnie.
-  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 40 tys. trójkątów, szkielet,
+  - **Wojownik jest pierwszy i gotowy do gry** (`models/warrior/warrior.glb`). Model ma około 54 tys. trójkątów (pełna siatka z Tripo, bez upraszczania), szkielet,
     oddzielny miecz w prawej dłoni i tarczę na lewym przedramieniu. Ma 7 animacji: stoi, idzie, biegnie, blokuje, tnie,
     leży powalony oraz pokaz na ekran startu (unosi miecz).
   - **W grze** inni gracze widzą wojownika jako ten model (`ClassBody`, `scripts/player/class_body.gd`). Animacja wynika z
@@ -40,6 +40,15 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     Przycisk „Sprawdź kolor nóg” mówi, jaka część powierzchni goleni i łydek ma w teksturze brąz zamiast stali (liczone
     po powierzchni trójkątów). Cała stal to ok. 14%, a model z odciętym tyłem łydek, załatanym płaskim brązem, miał 25%;
     sandbox wymaga mniej niż 18%.
+    Przycisk „Sprawdź tekstury i stal” podaje największą teksturę ciała i jaka część jego powierzchni ma mapę metaliczności
+    (sandbox: co najmniej 2048 px i ponad połowa; model z jednym wypalonym atlasem miał 0% metalu, obecny 100%).
+    Przycisk „Sprawdź rozciąganie przy biodrach” wygina manekina w stanie, chodzie, ciosie i bloku, liczy pozycje
+    wierzchołków na procesorze (te same wagi i kości co karta graficzna) i podaje, jaka część krawędzi między 20% a 45%
+    wysokości rozciąga się ponad 1,6 raza albo zgniata poniżej 0,4. Osobno liczy tylną połę szaty, bo tam rozciąganie
+    nigdy nie jest zgięciem stawu. Sandbox wymaga na tylnej poli mniej niż 9%: stary model miał 14,1%, obecny 6,6%.
+    Scena `tests/model_shots.tscn` robi zdjęcia modelu klasy w świecie gry, ze światłem gry, w wybranych klatkach każdej
+    animacji, z przodu, z boków, od tyłu i z bliska na biodra i tył barków (`godot --path . res://tests/model_shots.tscn
+    -- <folder> [klasa]`). Stoi z dala od artefaktu: jego fioletowe światło barwiło szatę na zrzutach.
   - **Poprawki modelu wojownika (12.12.2026)**: zniknął „nóż” wbity w biodro (rękojeść, jelec i głowica miecza z pochwy
     zostały na ciele po wycięciu broni), miecz w dłoni nie jest już odwrócony i połamany, a ciało nie ma dziur.
     Rozdarcia w tabardzie na wylot też są zamknięte. Zostają tylko wąskie szczeliny między warstwami poł, jak w prawdziwym
@@ -81,6 +90,23 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     - lewa i prawa strona są takie same także po uproszczeniu siatki (decymacja lustrzana względem środka), a skórzany
       płat na udzie nie ma już guza z ząbkiem sterczącym w bok: szczelina między ząbkami, przez którą widać nogę, nie jest
       łatana jak dziura.
+    Runda jakości (13.12.2026), po zrzutach „wygląda jak w 144p”:
+    - ostre tekstury: ciało nie jest już upraszczane ani wypalane na nowo, tylko zostaje pełną siatką Tripo (54 tys.
+      trójkątów) z jej własnymi teksturami i układem UV. Wypalanie przepisywało wszystko na jeden atlas 2048 px, więc
+      każdy fragment zbroi dostawał mniej pikseli niż w oryginale i całość była rozmyta. Teraz nogi mają 2048 px, a tors
+      1024 px, jak w Tripo;
+    - stal wygląda jak stal: segmenty Tripo mają tylko teksturę koloru, więc całość była matowa jak glina (metaliczność 0,
+      szorstkość 0,9). Każda tekstura koloru dostaje teraz mapę metaliczności i szorstkości liczoną z samego koloru:
+      szare, mało nasycone miejsca są stalą (metaliczną, gładszą, szorstszą tam, gdzie ciemniej albo rdza), a brązy
+      i czerwienie to skóra, materiał i futro (matowe). Maska jest rozmyta na ok. 1/170 tekstury, żeby płyta była
+      metalowa w całości, a nie w plamy jak moro;
+    - tylna poła szaty nie wygina się w dziwne fałdy i brzuchy: leżała w paśmie, w którym waga uda przechodzi w wagę
+      miednicy (16–19 cm od kości), więc każdy jej wierzchołek miał inną mieszankę i płachta się łamała. Teraz materiał za
+      nogami wisi jak spódnica: u góry z miednicy, a ku dołowi coraz mocniej za udem po swojej stronie (do 40% przy
+      brzegu), z płynnym przejściem przez środek. Wagi są wygładzone wzdłuż materiału;
+    - fioletowe smugi na biodrze ze zrzutów to światło artefaktu, przy którym stał wojownik, a nie błąd modelu.
+    - próba, która nie weszła: taszki (płyty na bokach ud) wieszane od pasa jak spódnica. Przy wypadzie otwierały
+      jasne dziury w podszewce, więc nadal idą sztywno za udem.
   - **Jak powstaje model** (wspólne skrypty dla wszystkich klas):
     Każda klasa ma plik ustawień `tools/art/classes/<klasa>.json` (wzór: `warrior.json`). Są w nim:
     - folder roboczy i plik segmentów z Tripo;
@@ -128,7 +154,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        - zamknięcie rozdarć na wylot (Tripo robi je jako tunele w tkaninie): szukane po ścianach, które patrzą na siebie, i
          promieniami z ośmiu stron (prześwity i skoki głębokości). Łata dostaje teksturę z brzegu, jeśli brzeg to jeden
          kawałek UV, a inaczej jeden kolor, który na brzegu przeważa. Każde zamknięcie jest próbne i cofa się, jeśli siatka nie domknie się z powrotem;
-       - decymacja do budżetu (ciało 40 tys., tarcza 2,5 tys., miecz 1,5 tys.). Odbite ciało jest upraszczane lustrzanie
+       - decymacja do budżetu (ciało 100 tys., czyli wojownik zostaje pełną siatką 54 tys.; tarcza 2,5 tys., miecz
+         1,5 tys.). Siatka mieszcząca się w budżecie jest tylko czyszczona (podwójne trójkąty, zdegenerowane krawędzie,
+         dziury po nich). Odbite ciało jest upraszczane lustrzanie
          względem środka, inaczej jedna strona traciła cienki płat, który druga zachowała. Przy 20 tys. krople i rozdarcia
          tabardu zamieniały się w gwiaździste łaty; 40 tys. trzyma kształt oryginału. Trójkąty, które po niej sięgają przez szew
          UV (rozmazane albo na czarnym tle atlasu), dostają jeden kolor. Podwójne trójkąty po złożeniu siatki są usuwane,
@@ -137,7 +165,9 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        - oczka w klapach leżących na udzie nie są dziurami na wylot, tylko dołkami aż do uda, więc żadne wykrywanie dziur
          ich nie widzi. Plik klasy podaje je w polu `pits` (dno dołka, kierunek patrzenia, głębokość, promień). Ścianki i dno
          są wycinane, a otwór łatany gładko na poziomie klapy;
-       - nowa tekstura ciała (`bake`, 2048 px): uproszczona siatka dostaje własny układ UV, a każdy jej teksel bierze kolor
+       - mapy metaliczności i szorstkości z koloru (`metal`, domyślnie 0,6; `pbr: false` wyłącza), zapisane w GLB tak,
+         jak czyta je Godot (zielony kanał szorstkość, niebieski metaliczność);
+       - nowa tekstura ciała (`bake`, 2048 px; wojownik ma `bake: 0`, czyli zostają tekstury Tripo): uproszczona siatka dostaje własny układ UV, a każdy jej teksel bierze kolor
          pełnej siatki pod sobą (wypalanie w Cycles). Po decymacji trójkąty sięgały przez szwy atlasu Tripo, co dawało
          rozmazane plamy i płaskie łaty; teraz kolor przechodzi płynnie. Ciemne przejście z tyłu ud jest namalowane w samej
          teksturze Tripo i zostaje, dopóki nie zrobimy ciała na nowo w Tripo (`texture_model`).
@@ -150,6 +180,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
        Luźny materiał (tylna poła) daleko od kości uda traci wagę nogi płynnie na rzecz miednicy, od 15 cm od kości do
        pełnej przy 21 cm (`loose_cloth`), i tylko wyraźnie nad kolanem (`loose_above_knee`, 12 cm), więc przy rozkroku wisi
        z bioder. Bliżej leżą płyty biodrowe i płyty kolana: one idą za udem, bo przypięte do miednicy wystrzeliwały w kolce.
+       Materiał za nogami (`skirt`: brzeg, największy udział uda, odległość za nogami) wisi jak spódnica: z miednicy u góry,
+       udo po swojej stronie coraz mocniej ku brzegowi, wygładzone wzdłuż materiału; od tyłu uda wagi przechodzą w to płynnie.
        Poniżej bioder wagi kości nogi są wyostrzane względem siebie (`sharpen_legs`, potęga 6): każdy wierzchołek zostaje
        przy swojej najsilniejszej kości nogi, więc płyta rusza się jak jedna sztywna całość, a zgięcie zostaje w wąskim
        pasie przy stawie. Udział miednicy zostaje bez zmian. Gdy wyostrzanie obejmowało też miednicę, dół przedniego

@@ -1,0 +1,47 @@
+extends "res://tests/tour.gd"
+## Screenshots of a class model in the game world, lit like the game, from several sides in chosen frames of each
+## animation (the model stands still at that frame). Needs a window:
+##   godot --path . --resolution 1280x1280 res://tests/model_shots.tscn -- <output folder> [class]
+## Files: <clip>_<frame%>_<view>.png. Views: whole body from the front, front-left, left, back and back-right, and close
+## ups of the hips (front, side, back) and of the back of the shoulders.
+
+const CLIPS := [["idle", [0.3]], ["walk", [0.25]], ["run", [0.3]], ["block", [0.5]], ["attack", [0.3, 0.5, 0.7]],
+	["show", [0.6]]]
+const VIEWS := [["front", 0.0, 1.0, 0.1, 2.8], ["fl", 40.0, 1.0, 0.1, 2.8], ["left", 90.0, 1.0, 0.1, 2.8],
+	["back", 180.0, 1.0, 0.1, 2.8], ["br", -140.0, 1.0, 0.1, 2.8], ["hipf", 15.0, 0.75, 0.0, 1.1],
+	["hips", 75.0, 0.75, 0.0, 1.1], ["hipb", 170.0, 0.75, 0.0, 1.1], ["cape", 165.0, 1.35, 0.35, 1.0]]
+
+
+func _tour() -> void:
+	var args := OS.get_cmdline_user_args()
+	var cls: String = args[1] if args.size() > 1 else "warrior"
+	var g := await begin(cls)
+	g.hud.visible = false
+	var p := g.me()
+	var body := ClassBody.make(cls)
+	g.add_child(body)
+	var at := p.global_position + Vector3(7, 0, 2)  # Away from the artefact and its purple light.
+	body.global_position = at
+	body.set_armed(true)
+	await frames(5)
+	body.process_mode = Node.PROCESS_MODE_DISABLED
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	g.add_child(cam)
+	cam.current = true
+	var face := -body.global_basis.z  # Towards the model's front.
+	for c: Array in CLIPS:
+		var clip: String = c[0]
+		if not body.anim.has_animation(clip):
+			continue
+		for fr: float in c[1]:
+			body.anim.play(clip)
+			body.anim.seek(body.anim.current_animation_length * fr, true)
+			body.anim.pause()
+			for v: Array in VIEWS:
+				var dir := face.rotated(Vector3.UP, deg_to_rad(v[1]))
+				var target := at + Vector3(0, v[2], 0)
+				cam.global_position = target + dir * v[4] + Vector3(0, v[3] * v[4], 0)
+				cam.look_at(target)
+				await shot("%s_%02d_%s" % [clip, roundi(fr * 100), v[0]])
+	get_tree().quit()

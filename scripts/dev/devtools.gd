@@ -966,6 +966,20 @@ func _tab_view() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
 		_game().hud.toast("Brązowe zamiast stalowych: %d%% powierzchni goleni i łydek (cała stal to ok. 14%%)" % roundi(leg_brown(mannequin) * 100.0)))
+	_btn(f, "Sprawdź tekstury i stal", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		var d := armour_detail(mannequin)
+		_game().hud.toast("Największa tekstura ciała: %d px, stal z mapą metaliczności: %d%% powierzchni" % [d.texture, roundi(d.metal * 100.0)]))
+	_btn(f, "Sprawdź rozciąganie przy biodrach", func() -> void:
+		spawn_mannequin()
+		var worst := 0.0
+		var back := 0.0
+		for c: Array in [["idle", 0.3], ["walk", 0.25], ["attack", 0.5], ["block", 0.5]]:
+			worst = maxf(worst, hip_stretch(mannequin, c[0], c[1]))
+			back = maxf(back, hip_stretch(mannequin, c[0], c[1], true))
+		spawn_mannequin()
+		_game().hud.toast("Krawędzie przy biodrach rozciągnięte lub zgniecione (najgorsza poza): %.1f%%, na tylnej poli %.1f%%" % [worst * 100.0, back * 100.0]))
 	_btn(f, "Usuń manekina", clear_mannequin)
 	var hands := _flow(v)
 	for t: Array in [["weapon", "W dłoni: broń"], ["axe", "Siekiera"], ["pick", "Kilof"], ["hammer", "Młotek"]]:
@@ -1177,6 +1191,97 @@ static func leg_brown(body: ClassBody) -> float:
 				if col.r - col.b > 0.05 and col.r > col.g + 0.02:
 					brown += area
 	return brown / total if total > 0.0 else -1.0
+
+
+## How the armour is textured: the largest colour texture on the body and the share of the body's surfaces whose
+## material has a metallic texture. A single blurry bake gave one 2048 texture over the whole body and matte clay
+## (no metal); Tripo's own textures keep 2048 for the legs and the steel shines.
+static func armour_detail(body: ClassBody) -> Dictionary:
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var biggest := 0
+	var surfaces := 0
+	var metal := 0
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i) as StandardMaterial3D
+			surfaces += 1
+			if mat == null:
+				continue
+			if mat.albedo_texture:
+				biggest = maxi(biggest, mat.albedo_texture.get_width())
+			if mat.metallic_texture and mat.metallic > 0.0:
+				metal += 1
+	return {"texture": biggest, "metal": float(metal) / maxf(1.0, surfaces), "surfaces": surfaces}
+
+
+## How much the cloth and plates around the hips stretch in a pose: the body is skinned on the CPU at that frame of
+## the clip and every edge between 20% and 45% of the height is compared with its rest length. Returns the share of
+## those edges stretched past 1.6 times or squashed under 0.4 times; a panel that buckles or tears shows up here.
+## back_only: only the edges behind the legs (the back of the tabard), whose stretch is never a joint bending.
+static func hip_stretch(body: ClassBody, clip: String, at: float, back_only := false) -> float:
+	if body.anim == null or not body.anim.has_animation(clip):
+		return -1.0
+	body.anim.play(clip)
+	body.anim.seek(body.anim.current_animation_length * at, true)
+	body.anim.pause()
+	var gear: Array[Node] = []
+	gear.assign(body._gear)
+	var bad := 0
+	var total := 0
+	for mi: MeshInstance3D in body.model.find_children("*", "MeshInstance3D", true, false):
+		if gear.any(func(n: Node) -> bool: return n.is_ancestor_of(mi)) or mi.mesh == null or mi.skin == null:
+			continue
+		var skel := mi.get_node_or_null(mi.skeleton) as Skeleton3D
+		if skel == null:
+			continue
+		var mats: Array[Transform3D] = []
+		for b in mi.skin.get_bind_count():
+			var bone := mi.skin.get_bind_bone(b)
+			if bone < 0:
+				bone = skel.find_bone(mi.skin.get_bind_name(b))
+			mats.append(skel.get_bone_global_pose(bone) * mi.skin.get_bind_pose(b))
+		var lo := 1e9
+		var hi := -1e9
+		for i in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				lo = minf(lo, v.y)
+				hi = maxf(hi, v.y)
+		for i in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(i)
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			if bones.is_empty() or idx.is_empty():
+				continue
+			var per := bones.size() / verts.size()
+			var posed := PackedVector3Array()
+			posed.resize(verts.size())
+			for k in verts.size():
+				var p := Vector3.ZERO
+				for j in per:
+					var w := weights[k * per + j]
+					if w > 0.0:
+						p += (mats[bones[k * per + j]] * verts[k]) * w
+				posed[k] = p
+			for t in range(0, idx.size(), 3):
+				for e in 3:
+					var a := idx[t + e]
+					var b := idx[t + (e + 1) % 3]
+					var hgt := (verts[a].y - lo) / (hi - lo)
+					if hgt < 0.2 or hgt > 0.45 or (back_only and (verts[a].z > -0.1 or verts[b].z > -0.1)):
+						continue
+					var rest := verts[a].distance_to(verts[b])
+					if rest < 1e-5:
+						continue
+					var r := posed[a].distance_to(posed[b]) / rest
+					total += 1
+					if r > 1.6 or r < 0.4:
+						bad += 1
+	return float(bad) / maxf(1.0, total)
 
 
 static func _body_points(body: ClassBody) -> PackedVector3Array:

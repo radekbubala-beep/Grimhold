@@ -865,6 +865,19 @@ def decimate(o, faces, symmetric=False):
 	else one side kept a thin flap the other lost and the two hips came out different."""
 	n = len(o.data.polygons)
 	if n <= faces:
+		# Under the budget the full mesh stays, with Tripo's own UVs and textures: only the clean-up below.
+		bm = bmesh.new()
+		bm.from_mesh(o.data)
+		weld(bm, 1e-5)
+		keys = {}
+		for f in bm.faces:
+			keys.setdefault(frozenset(f.verts), []).append(f)
+		bmesh.ops.delete(bm, geom=[f for fs in keys.values() if len(fs) > 1 for f in fs], context="FACES")
+		bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+		caps = close_holes(bm, textures(o))
+		bm.to_mesh(o.data)
+		bm.free()
+		print("DECIMATE", o.name, "kept whole:", n, "faces, caps", caps)
 		return
 	bpy.context.view_layer.objects.active = o
 	with bpy.context.temp_override(object=o, active_object=o):
@@ -1013,6 +1026,59 @@ if hi:
 for o in list(bpy.data.objects):
 	if o is not body and o not in props.values():
 		bpy.data.objects.remove(o)
+
+
+def metal_rough(o):
+	"""Tripo's segments come with a colour texture only, so every surface rendered as matte clay (metallic 0, roughness
+	0.9) and the steel looked like painted plaster. Each colour texture gets a metallic-roughness texture worked out from
+	the colour itself: grey, unsaturated texels are steel (metallic, fairly smooth, rougher where darker or rusty),
+	brown and red ones leather, cloth and fur (not metallic, rough). Linked the way glTF expects (green roughness, blue
+	metallic), so the game reads it."""
+	done = 0
+	for mat in o.data.materials:
+		if mat is None or not mat.use_nodes:
+			continue
+		nt = mat.node_tree
+		bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+		tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
+		if bsdf is None or tex is None or tex.image is None or bsdf.inputs["Metallic"].is_linked:
+			continue
+		w, h = tex.image.size
+		px = np.array(tex.image.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+		mx, mn = px.max(axis=2), px.min(axis=2)
+		sat = (mx - mn) / np.maximum(mx, 1e-3)
+		warm = np.clip((px[:, :, 0] - px[:, :, 2] - 0.03) / 0.08, 0, 1)
+		metal = np.clip((0.24 - sat) / 0.1, 0, 1) * np.clip((mx - 0.12) / 0.1, 0, 1) * (1 - warm)
+		# Decided texel by texel the steel came out in camouflage blotches: the mask is blurred over about 1/170 of the
+		# texture, so a plate is metal as a whole and only its rusty patches fade out.
+		r = max(2, w // 170)
+		for axis in (0, 1):
+			c = np.cumsum(np.pad(metal, [(r + 1, r) if a == axis else (0, 0) for a in (0, 1)], mode="edge"), axis=axis)
+			metal = (np.take(c, range(2 * r + 1, c.shape[axis]), axis=axis) - np.take(c, range(0, c.shape[axis] - 2 * r - 1), axis=axis)) / (2 * r + 1)
+		rough = metal * np.clip(0.6 - 0.3 * mx, 0.35, 0.55) + (1 - metal) * 0.88
+		out = np.ones((h, w, 4), dtype=np.float32)
+		out[:, :, 1] = rough
+		out[:, :, 2] = metal * METAL
+		img = bpy.data.images.new(tex.image.name + "_mr", w, h, alpha=False)
+		img.colorspace_settings.name = "Non-Color"
+		img.pixels = out.ravel()
+		img.pack()
+		node = nt.nodes.new("ShaderNodeTexImage")
+		node.image = img
+		sep = nt.nodes.new("ShaderNodeSeparateColor")
+		nt.links.new(tex.inputs["Vector"].links[0].from_socket if tex.inputs["Vector"].is_linked else node.inputs["Vector"], node.inputs["Vector"]) if tex.inputs["Vector"].is_linked else None
+		nt.links.new(node.outputs["Color"], sep.inputs["Color"])
+		nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+		nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+		done += 1
+		print("PBR", o.name, mat.name, "%d px, steel %.0f%%" % (w, 100 * metal.mean()))
+	return done
+
+
+METAL = CFG.get("metal", 0.6)  # How metallic the steel is: higher is darker and shinier without reflections around.
+if CFG.get("pbr", True):
+	for o in [body] + list(props.values()):
+		metal_rough(o)
 
 
 def export(o, name):
