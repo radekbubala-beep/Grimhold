@@ -1,0 +1,266 @@
+extends Node
+## Bake the pine building kit with: godot --headless --path . res://tools/art/timber.tscn
+## One indexed surface per rigid part, including trim on both faces.
+
+const PINE := Color("b9773d")
+const BEAM := Color("754126")
+const PEG := Color("513326")
+const ROPE := Color("e4b46a")
+const MATERIAL := preload("res://models/timber/pine.tres")
+const ACROSS := Basis(Vector3.BACK, PI / 2.0)
+const FLAT := Basis(Vector3.RIGHT, PI / 2.0)
+const HALF := Parts.MODULE * 0.5
+const TOP := Parts.STOREY
+
+var _rng := RandomNumberGenerator.new()
+var _surface := SurfaceTool.new()
+
+
+func _ready() -> void:
+	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf"]:
+		_rng.seed = part.hash()
+		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_surface.set_smooth_group(-1)
+		match part:
+			"floor":
+				_floorboards()
+			"wall", "slit":
+				_wall(part == "slit")
+			"stairs":
+				_stairs()
+			"door", "gate":
+				_frame(part)
+			"door_leaf", "gate_leaf":
+				_leaf(part.trim_suffix("_leaf"))
+		_surface.generate_normals()
+		_surface.index()
+		_surface.set_material(MATERIAL)
+		var mesh := _surface.commit()
+		mesh.resource_name = part
+		var path := "res://models/timber/%s.res" % part
+		var result := ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
+		if result != OK:
+			push_error("Cannot save %s (%s)" % [path, error_string(result)])
+			get_tree().quit(1)
+			return
+		print(part, "  ", mesh.get_aabb(), "  triangles ", mesh.surface_get_array_index_len(0) / 3)
+	get_tree().quit()
+
+
+## The long axis is local Y. Cut the corners and bevel the end grain before
+## rotating the plank, so the grain follows even the diagonal braces.
+func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, bevel := 0.022, wood := true) -> void:
+	var b := minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.28)
+	var x := size.x * 0.5
+	var y := size.y * 0.5
+	var z := size.z * 0.5
+	var outline := [Vector2(-x+b, z), Vector2(x-b, z), Vector2(x, z-b), Vector2(x, -z+b),
+		Vector2(x-b, -z), Vector2(-x+b, -z), Vector2(-x, -z+b), Vector2(-x, z-b)]
+	var rings := []
+	for height: float in [-y, -y+b, y-b, y]:
+		var inset := b * 0.7 if absf(height) == y else 0.0
+		var row := PackedVector3Array()
+		for p: Vector2 in outline:
+			row.append(Vector3(p.x * (1.0 - inset / x), height, p.y * (1.0 - inset / z)))
+		rings.append(row)
+	_surface.set_color(tint.srgb_to_linear())
+	_surface.set_uv2(Vector2(_rng.randf_range(0, 20), 1.0) if wood else Vector2.ZERO)
+	var points := PackedVector3Array()
+	for i in 8:
+		var j := (i + 1) % 8
+		for k in 3:
+			points.append_array([rings[k][i], rings[k+1][i], rings[k+1][j],
+				rings[k][i], rings[k+1][j], rings[k][j]])
+		points.append_array([Vector3.UP*y, rings[3][j], rings[3][i], Vector3.DOWN*y, rings[0][i], rings[0][j]])
+	for p in points:
+		_surface.set_uv(Vector2(p.x + 0.35*p.z, p.y))
+		_surface.add_vertex(at + basis * p)
+
+
+func _fitting(mesh: PrimitiveMesh, at: Vector3, tint: Color) -> void:
+	var arrays := mesh.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	_surface.set_color(tint.srgb_to_linear())
+	_surface.set_uv(Vector2.ZERO)
+	_surface.set_uv2(Vector2.ZERO)
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		_surface.add_vertex(at + FLAT * vertices[i])
+
+
+func _peg(x: float, y: float, z: float, tint := PEG, radius := 0.033) -> void:
+	var pin := CylinderMesh.new()
+	pin.radial_segments = 8
+	pin.rings = 0
+	pin.top_radius = radius
+	pin.bottom_radius = radius
+	pin.height = 0.036
+	_fitting(pin, Vector3(x, y, z), tint)
+
+
+func _brace(a: Vector2, b: Vector2, z: float, width: float, depth: float) -> void:
+	var center := (a + b) * 0.5
+	var rotation := Basis(Vector3.BACK, (b - a).angle() - PI / 2.0)
+	_plank(Vector3(center.x, center.y, z), Vector3(width, a.distance_to(b), depth), BEAM, rotation)
+
+
+func _post(x: float, height: float, width: float) -> void:
+	_plank(Vector3(x, height * 0.5, 0), Vector3(width, height, 0.30), BEAM)
+	for y: float in [0.37, height - 0.27]:
+		for i in 4:
+			var binding := Vector3(x, y + (i - 1.5) * 0.041, 0)
+			_plank(binding, Vector3(width - 0.002, 0.041, 0.334), ROPE.darkened(i * 0.045),
+				Basis(Vector3.BACK, 0.027), 0.012, false)
+
+
+func _floorboards() -> void:
+	var edge := -HALF
+	for i in 10:
+		var next := -HALF + (i + 1) * Parts.MODULE / 10.0
+		if i < 9:
+			next += _rng.randf_range(-0.027, 0.027)
+		var size := Vector3(next - edge, Parts.MODULE, Parts.BOARD)
+		_plank(Vector3((edge + next) * 0.5, Parts.BOARD * 0.5, 0), size,
+			PINE.darkened(_rng.randf_range(0.06, 0.24)), FLAT, 0.012)
+		edge = next
+
+
+func _panel(x: float, width: float, bottom: float, top: float) -> void:
+	var count := maxi(1, roundi((top - bottom) / 0.28))
+	var edge := bottom
+	for i in count:
+		var next := lerpf(bottom, top, float(i + 1) / count)
+		if i + 1 < count:
+			next += _rng.randf_range(-0.021, 0.021)
+		var size := Vector3(next - edge, width, _rng.randf_range(0.178, 0.198))
+		_plank(Vector3(x, (edge + next) * 0.5, 0), size, PINE.darkened(_rng.randf_range(0, 0.19)), ACROSS)
+		edge = next
+
+
+func _wall(window: bool) -> void:
+	var span := Parts.MODULE - 0.35
+	_plank(Vector3(0, 0.16, 0), Vector3(0.32, span, 0.278), BEAM, ACROSS)
+	_plank(Vector3(0, TOP - 0.16, 0), Vector3(0.32, span, 0.278), BEAM, ACROSS)
+	if window:
+		var sill := Parts.SLIT_BOTTOM
+		var head := Parts.SLIT_TOP
+		var jamb := Parts.SLIT_WIDTH * 0.5
+		_panel(0, span, 0.31, sill - 0.15)
+		_panel(0, span, head + 0.15, TOP - 0.31)
+		for y: float in [sill - 0.08, head + 0.08]:
+			_plank(Vector3(0, y, 0), Vector3(0.16, span, 0.30), BEAM, ACROSS)
+		for side: float in [-1, 1]:
+			var width := span * 0.5 - jamb
+			_panel(side * (jamb + width * 0.5), width, sill, head)
+			_plank(Vector3(side * (jamb + 0.07), (sill + head) * 0.5, 0), Vector3(0.14, head - sill, 0.25), BEAM)
+	else:
+		_panel(0, span, 0.31, TOP - 0.31)
+	for side: float in [-1, 1]:
+		_post(side * (HALF - 0.12), TOP, 0.24)
+		for face: float in [-1, 1]:
+			var start := Vector2(side * 1.31, 2.20)
+			var end := Vector2(side * 0.40, 3.18)
+			_brace(start, end, face * 0.108, 0.175, 0.081)
+			_brace(Vector2(side * 1.31, 0.31), Vector2(side * 0.84, 0.80), face * 0.108, 0.145, 0.081)
+			for t: float in [0.10, 0.89]:
+				var pin := start.lerp(end, t)
+				_peg(pin.x, pin.y, face * 0.15)
+			_peg(side * 1.21, 0.42, face * 0.15)
+
+
+func _frame(part: String) -> void:
+	var opening: Vector2 = Parts.DB[part].opening
+	var head := opening.y + Parts.BOARD
+	var lintel := TOP - head
+	_plank(Vector3(0, TOP - lintel * 0.5, 0), Vector3(lintel, Parts.MODULE, 0.30), BEAM, ACROSS)
+	if part == "gate":
+		return
+	var jamb := opening.x * 0.5
+	for side: float in [-1, 1]:
+		_panel(side * (HALF + jamb) * 0.5, HALF - jamb - 0.18, 0, head)
+		_post(side * (jamb + 0.11), head, 0.22)
+		_post(side * (HALF - 0.10), head, 0.20)
+	for face: float in [-1, 1]:
+		for side: float in [-1, 1]:
+			_brace(Vector2(0, TOP - 0.07), Vector2(side * 0.79, head + 0.08), face * 0.16, 0.105, 0.067)
+		_plank(Vector3(0, head + 0.20, face * 0.166), Vector3(0.218, 0.218, 0.08),
+			ROPE, Basis(Vector3.BACK, PI / 4.0), 0.018, false)
+		_peg(0, head + 0.20, face * 0.213, PEG, 0.048)
+
+
+## Both leaves of the gate use this mesh. The right leaf turns 180 degrees about Y.
+func _leaf(part: String) -> void:
+	var gate := part == "gate"
+	var opening: Vector2 = Parts.DB[part].opening
+	var width := opening.x * 0.5 if gate else opening.x
+	var height := Parts.BOARD + opening.y
+	var count := 5 if gate else 6
+	var edge := -width * 0.5
+	for i in count:
+		var next := -width * 0.5 + width * (i + 1) / count
+		if i + 1 < count:
+			next += _rng.randf_range(-0.027, 0.027)
+		var tint := PINE.darkened(_rng.randf_range(0.0, 0.17))
+		_plank(Vector3((next + edge) * 0.5, height * 0.5, 0), Vector3(next - edge, height, 0.14),
+			tint.darkened(0.14) if gate else tint)
+		edge = next
+	var outer := -width * 0.5 + 0.10
+	var inner := width * 0.5 - 0.10
+	if gate:
+		_post(outer, height, 0.20)
+		_plank(Vector3(inner + 0.031, height * 0.5, 0), Vector3(0.13, height, 0.20), BEAM)
+	for face: float in [-1, 1]:
+		var bottom := 0.60
+		var top := height - 0.53
+		_brace(Vector2(outer + 0.10, bottom), Vector2(inner, top), face * 0.083, 0.14, 0.071)
+		for y: float in [bottom, top]:
+			_plank(Vector3(0, y, face * 0.107), Vector3(0.168, width - 0.08, 0.09), BEAM, ACROSS)
+			for x: float in [outer + 0.17, 0, inner - 0.10]:
+				_peg(x, y, face * 0.16, PEG if gate else ROPE, 0.029)
+		if gate:
+			var x := inner - 0.15
+			_plank(Vector3(x, 1.66, face * 0.096), Vector3(0.155, 0.155, 0.065),
+				PEG, Basis(Vector3.BACK, PI / 4.0), 0.014, false)
+			_peg(x, 1.66, face * 0.141, ROPE, 0.048)
+			var pull := TorusMesh.new()
+			pull.inner_radius = 0.077
+			pull.outer_radius = 0.12
+			pull.rings = 16
+			pull.ring_segments = 6
+			_fitting(pull, Vector3(x, 1.57, face * 0.158), ROPE)
+		else:
+			var knob := SphereMesh.new()
+			knob.radius = 0.074
+			knob.height = 0.148
+			knob.radial_segments = 10
+			knob.rings = 5
+			_fitting(knob, Vector3(inner - 0.13, 1.24, face * 0.117), ROPE)
+
+
+func _stairs() -> void:
+	var size: Vector3 = Parts.DB.stairs.size
+	var steps := 16
+	var rise := (size.y + Parts.BOARD) / steps
+	var run := size.z / steps
+	var tread := 0.071
+	var flat_across := FLAT * ACROSS
+	for i in steps:
+		var y := (i + 1) * rise
+		var z := size.z * 0.5 - (i + 0.5) * run
+		_plank(Vector3(0, y - tread * 0.5, z), Vector3(run, size.x, tread),
+			PINE.darkened(_rng.randf_range(0, 0.15)), flat_across, 0.012)
+		var front := z + run * 0.5 - 0.02
+		var back := z - run * 0.5
+		_plank(Vector3(0, y - (rise + tread) * 0.5, (front + back) * 0.5),
+			Vector3(rise - tread, size.x - 0.05, front - back), BEAM, ACROSS, 0.012)
+		if i == steps - 1:
+			continue
+		var length := size.z - run * (i + 1)
+		var center := (length - size.z) * 0.5
+		_plank(Vector3(0, y - rise * 0.5, center), Vector3(size.x - 0.12, length, rise),
+			PINE.darkened(_rng.randf_range(0.13, 0.29)), FLAT, 0.016)
+	# Stringers sit under the projecting tread edges.
+	var slope := Basis(Vector3.RIGHT, -atan2(run, rise))
+	var stringer_length := Vector2(run, rise).length() * (steps - 2.6)
+	for side: float in [-1, 1]:
+		var center := Vector3(side * (size.x * 0.5 - 0.034), rise * (steps * 0.5 - 1), 0)
+		_plank(center, Vector3(0.058, stringer_length, 0.172), BEAM, slope)

@@ -2,6 +2,17 @@ class_name Structure
 extends StaticBody3D
 ## One built piece. Lives on every peer; hp and state are pushed by Structures.
 
+const TIMBER := {
+	"wall": preload("res://models/timber/wall.res"),
+	"floor": preload("res://models/timber/floor.res"),
+	"slit": preload("res://models/timber/slit.res"),
+	"stairs": preload("res://models/timber/stairs.res"),
+	"door": preload("res://models/timber/door.res"),
+	"gate": preload("res://models/timber/gate.res"),
+}
+const DOOR_LEAF := preload("res://models/timber/door_leaf.res")
+const GATE_LEAF := preload("res://models/timber/gate_leaf.res")
+
 var sid := 0
 var part := "wall"
 var hp := 100.0
@@ -40,23 +51,16 @@ func setup(id: int, p: String) -> void:
 static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 	var d: Dictionary = Parts.DB[p]
 	var s: Vector3 = d.size
+	if TIMBER.has(p):
+		Grey.mesh(v, TIMBER[p], Vector3.ZERO, null)
+		if p == "door" or p == "gate":
+			_entrance(v, body, d)
+		elif body:
+			body._timber_collision(p, s)
+		return
 	var mat := Grey.grid(d.color, true, 0.5)
 	var dark := Grey.flat(Color(d.color).darkened(0.35))
 	match p:
-		"wall", "floor":
-			_boards(v, s, d.color, p == "floor")
-		"door", "gate":
-			_entrance(v, body, d, dark)
-		"slit":
-			# Keep the slit at eye level on bare ground and on boards.
-			var sill := 1.25
-			var head := 1.95
-			var side := (s.x - 1.5) * 0.5
-			_frame(v, body, Vector3(s.x, sill, s.z), Vector3(0, sill * 0.5, 0), dark)
-			_frame(v, body, Vector3(s.x, s.y - head, s.z), Vector3(0, (s.y + head) * 0.5, 0), dark)
-			for sign_x: float in [-1.0, 1.0]:
-				_frame(v, body, Vector3(side, head - sill, s.z),
-					Vector3(sign_x * (s.x - side) * 0.5, (sill + head) * 0.5, 0), dark)
 		"tar":
 			Grey.box(v, Vector3(3, 0.05, 3), Vector3(0, 0.025, 0), Grey.flat(Color("14110f")))
 			for i in 9:
@@ -92,21 +96,6 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 			Grey.box(v, Vector3(1.2, 2.0, 0.06), Vector3(0, 1.1, 0), Grey.flat(Color("a479e8"), 1.8))
 			if body:
 				_light(v, Color("a479e8"), 0.9, 6.0, 1.2)
-		"stairs":
-			# The top ends level with the surface of a floor joined to it, not with its underside.
-			var top := s.y + Parts.BOARD
-			var steps := 16
-			var depth := s.z / steps
-			for i in steps:
-				var h := (i + 1) * top / steps
-				Grey.box(v, Vector3(s.x, h, depth), Vector3(0, h * 0.5, s.z * 0.5 - (i + 0.5) * depth), dark)
-			if body:
-				var ramp := ConvexPolygonShape3D.new()
-				var x := s.x * 0.5
-				var z := s.z * 0.5
-				ramp.points = PackedVector3Array([Vector3(-x, 0, z), Vector3(x, 0, z), Vector3(-x, 0, -z),
-					Vector3(x, 0, -z), Vector3(-x, top, -z), Vector3(x, top, -z)])
-				Grey.col(body, ramp, Vector3.ZERO)
 		"spikes":
 			for i in 5:
 				var sp := Grey.cyl(v, 0.0, 0.09, 1.1, Vector3(-0.8 + i * 0.4, 0.42, 0), mat, 5)
@@ -151,59 +140,59 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				_light(v, Color("8f5cf0"), 2.4, 13.0, 1.6)
 		_:
 			Grey.box(v, s, Vector3(0, s.y * 0.5, 0), mat)
-	if body and p not in ["door", "gate", "stairs", "slit"]:
+	if body:
 		Grey.col_box(body, s, Vector3(0, s.y * 0.5, 0))
 
 
-static func _boards(v: Node3D, size: Vector3, color: Color, horizontal := false) -> void:
-	var count := roundi(size.x / 0.3)
-	var edge := -size.x * 0.5
-	for i in count:
-		var next := size.x * (float(i + 1) / count - 0.5)
-		if i + 1 < count:
-			next += sin(i * 4.1) * 0.035
-		var board := Vector3(next - edge, size.y, size.z)
-		var offset := Vector3((edge + next) * 0.5, size.y * 0.5, 0)
-		if not horizontal:
-			board.z -= 0.012 * (i % 3)
-		Grey.box(v, board, offset, Grey.flat(color.darkened(0.04 * ((i * 3) % 5))))
-		edge = next
+func _timber_collision(p: String, size: Vector3) -> void:
+	match p:
+		"stairs":
+			# The ramp meets the walking surface of the upper floor.
+			var top := size.y + Parts.BOARD
+			var x := size.x * 0.5
+			var z := size.z * 0.5
+			var ramp := ConvexPolygonShape3D.new()
+			ramp.points = PackedVector3Array([Vector3(-x, 0, z), Vector3(x, 0, z), Vector3(-x, 0, -z),
+				Vector3(x, 0, -z), Vector3(-x, top, -z), Vector3(x, top, -z)])
+			Grey.col(self, ramp, Vector3.ZERO)
+		"slit":
+			var sill := Parts.SLIT_BOTTOM
+			var head := Parts.SLIT_TOP
+			var side := (size.x - Parts.SLIT_WIDTH) * 0.5
+			Grey.col_box(self, Vector3(size.x, sill, size.z), Vector3(0, sill * 0.5, 0))
+			Grey.col_box(self, Vector3(size.x, size.y - head, size.z), Vector3(0, (size.y + head) * 0.5, 0))
+			for sign_x: float in [-1.0, 1.0]:
+				Grey.col_box(self, Vector3(side, head - sill, size.z),
+					Vector3(sign_x * (size.x - side) * 0.5, (sill + head) * 0.5, 0))
+		_:
+			Grey.col_box(self, size, Vector3(0, size.y * 0.5, 0))
 
 
-static func _frame(v: Node3D, body: Structure, size: Vector3, pos: Vector3, mat: Material) -> void:
-	Grey.box(v, size, pos, mat)
-	if body:
-		Grey.col_box(body, size, pos)
-
-
-static func _entrance(v: Node3D, body: Structure, d: Dictionary, dark: Material) -> void:
+static func _entrance(v: Node3D, body: Structure, d: Dictionary) -> void:
 	var size: Vector3 = d.size
 	var opening: Vector2 = d.opening
 	var head := Parts.BOARD + opening.y
 	var side := (size.x - opening.x) * 0.5
-	_frame(v, body, Vector3(size.x, size.y - head, size.z), Vector3(0, (size.y + head) * 0.5, 0), dark)
-	if side > 0.0:
-		for sign_x: float in [-1.0, 1.0]:
-			_frame(v, body, Vector3(side, head, size.z), Vector3(sign_x * (size.x - side) * 0.5, head * 0.5, 0), dark)
+	if body:
+		Grey.col_box(body, Vector3(size.x, size.y - head, size.z), Vector3(0, (size.y + head) * 0.5, 0))
+		if side > 0.0:
+			for sign_x: float in [-1.0, 1.0]:
+				Grey.col_box(body, Vector3(side, head, size.z), Vector3(sign_x * (size.x - side) * 0.5, head * 0.5, 0))
+		body._door_col = Grey.col_box(body, Vector3(opening.x, head, 0.14), Vector3(0, head * 0.5, 0))
 	var count := 2 if side == 0.0 else 1
 	var width := opening.x / count
 	for i in count:
 		var direction := 1.0 if i == 0 else -1.0
 		var hinge := Node3D.new()
-		hinge.position.x = -direction * opening.x * 0.5
+		# Pivot at the front of the jamb to clear its bindings as the door swings out.
+		hinge.position = Vector3(-direction * opening.x * 0.5, 0, size.z * 0.5)
 		v.add_child(hinge)
-		var leaf := Node3D.new()
-		leaf.position.x = direction * width * 0.5
-		hinge.add_child(leaf)
-		_boards(leaf, Vector3(width, head, 0.14), d.color)
-		for y: float in [0.55, head - 0.5]:
-			Grey.box(leaf, Vector3(width - 0.04, 0.14, 0.2), Vector3(0, y, 0), dark)
-		for z: float in [-0.1, 0.1]:
-			Grey.ball(leaf, 0.07, Vector3(direction * (width * 0.5 - 0.2), 1.15, z), Grey.flat(Color("c9a53b")))
+		var center := Vector3(direction * width * 0.5, 0, -hinge.position.z)
+		var leaf := Grey.mesh(hinge, GATE_LEAF if count == 2 else DOOR_LEAF, center, null)
+		if i == 1:
+			leaf.rotation.y = PI
 		if body:
 			body._leaves.append(hinge)
-	if body:
-		body._door_col = Grey.col_box(body, Vector3(opening.x, head, 0.14), Vector3(0, head * 0.5, 0))
 
 
 static func _light(v: Node3D, c: Color, energy: float, reach: float, y: float) -> void:

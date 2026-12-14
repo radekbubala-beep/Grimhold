@@ -12,14 +12,17 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   na 3 × 3,20 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
   Schody mają 1,80 m szerokości i 16 stopni. Zajmują środek pola i dochodzą do powierzchni podłogi piętra.
   Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
-  ze starej siatki 2 m względem artefaktu. Docelowy wygląd drewna jest do wyboru. Deski mogą mieć różne
-  szerokości i nierówne krawędzie przy regularnych punktach łączenia.
-  - **Podglądy drewna (14.12.2026).** W każdym ujęciu z Godota mag stoi w drzwiach między ścianą a bramą.
-    Punktem odniesienia są [obecne moduły w nowej skali](art/concepts/timber/scale.jpg). Trzy propozycje do wyboru
-    pokazują, jak mogą wyglądać deski, słupy, nadproża i okucia.
-    - [A · Leśna osada](art/concepts/timber/pine.jpg) ma jasne, poziome deski, ukośne podpory i wiązania ze sznura.
-    - [B · Warownia](art/concepts/timber/fortress.jpg) ma ciemne, pionowe deski, nitowane okucia i czerwony proporzec.
-    - [C · Runiczna cytadela](art/concepts/timber/runes.jpg) ma barwione drewno, łukowe zdobienia i świecące runy.
+  ze starej siatki 2 m względem artefaktu.
+- **Drewno (14.12.2026).** Wybrany styl [A · Leśna osada](art/concepts/timber/pine.jpg) jest wzorem dla większości
+  drewnianych budowli. Jasne deski mają różną szerokość, ścięte krawędzie, słoje i sęki. Ciemniejsze słupy i ukośne
+  podpory łączą drewniane kołki i jasne wiązania. Ten zestaw obejmuje ścianę pełną, strzelnicę, drzwi, dwuskrzydłową
+  bramę, podłogę i schody. Bardziej zaawansowane konstrukcje czekają na osobny etap.
+  - Gotowe modele są w [models/timber](models/timber). Podgląd pod młotkiem i postawiony element używają tych samych
+    siatek. Każda sztywna część ma jedną powierzchnię ze wspólnym materiałem `pine.tres`. Skrzydła obracają się osobno.
+    Po zmianach w generatorze lub wymiarach modułów odtwórz modele poleceniem
+    `godot --headless --path . res://tools/art/timber.tscn`.
+  - W archiwum są też [proste modele do oceny skali](art/concepts/timber/scale.jpg)
+    i pozostałe koncepcje [B · Warownia](art/concepts/timber/fortress.jpg) oraz [C · Runiczna cytadela](art/concepts/timber/runes.jpg).
 - **Start od zera (14.12.2026).** Zaczynasz z pustymi rękami i bez żadnej umiejętności: klawisze Q, R, F są puste. Wszystko
   zdobywasz. Pierwszy punkt maestrii (poziom 2) uczy pierwszego węzła wybranej podklasy i razem z nim umiejętności klasy
   (Szarża, Wielostrzał, Lodowa nova). Dzięki temu pierwsza noc to sama broń i budowle, a umiejętności są nagrodą.

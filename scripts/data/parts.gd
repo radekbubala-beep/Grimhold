@@ -6,6 +6,9 @@ const MODULE := 3.0
 const STOREY := 3.5
 const BOARD := 0.15
 const WALL_SIZE := Vector3(MODULE, STOREY, 0.30)
+const SLIT_WIDTH := 1.5
+const SLIT_BOTTOM := 1.25
+const SLIT_TOP := 1.95
 const CATS: Array[String] = ["Konstrukcje", "Funkcjonalne", "Magiczne"]
 
 static var DB: Dictionary = {
