@@ -3,6 +3,20 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Game feel — wojownik
+
+Miecz trafia po około 0,25 s. Kolejne cięcia zmieniają kierunek. Przez pierwsze 0,46 s
+wojownik wolniej się porusza i nie może zasłonić się tarczą. Ostrze sięga 2,25 m
+od gracza do krawędzi celu i trafia do trzech najbliższych wrogów w łuku.
+Zwykły przeciwnik kończy zamach krokiem w ustalonym kierunku. Można zejść mu z drogi.
+
+Podnieś tarczę (PPM) w ostatnich 160 ms przed bezpośrednim ciosem wręcz z przodu.
+Idealny blok zatrzymuje jeden cios bez utraty zdrowia i kondycji, a napastnika ogłusza
+na 1,15 s. Okno odnawia się po 0,55 s i wymaga ponownego podniesienia tarczy.
+Przytrzymanie PPM daje zwykły blok. Pociski, ataki obszarowe i bossowie nie podlegają
+parowaniu. Talent Odbicie zadaje 20 obrażeń i pozwala także zwykłym blokiem ogłuszyć
+przeciwnika walczącego wręcz na 0,6 s.
+
 ## Pomysły i zasady (aktualizowane przy każdej zmianie)
 
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.

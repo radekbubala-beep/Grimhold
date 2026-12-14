@@ -30,7 +30,19 @@ var mana := 0.0
 var max_mana := 0.0
 var yaw := 0.0
 var pitch := 0.0
-var blocking := false
+const PERFECT_WINDOW := 0.16
+var _perfect_t := 0.0
+var _guard_cd := 0.0
+var blocking := false:
+	set(value):
+		if blocking == value:
+			return
+		blocking = value
+		_send_t = 0.0
+		_perfect_t = 0.0
+		if value and _guard_cd <= 0.0 and inv.has_shield():
+			_perfect_t = PERFECT_WINDOW
+			_guard_cd = 0.55
 var slow_walk := false
 var frenzy_t := 0.0  ## Owner and host.
 var ward := 0.0  ## Barrier: damage it still absorbs. Replicated.
@@ -202,6 +214,8 @@ func look(rel: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if multiplayer.is_server():
 		guard_t = maxf(0.0, guard_t - delta)
+		_perfect_t = maxf(0.0, _perfect_t - delta)
+		_guard_cd = maxf(0.0, _guard_cd - delta)
 		immune_t = maxf(0.0, immune_t - delta)
 		ward_t = maxf(0.0, ward_t - delta)
 		if ward > 0.0 and ward_t <= 0.0:
@@ -315,7 +329,9 @@ func _local_move(delta: float) -> void:
 	if can_act():
 		var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		wish = global_basis * Vector3(v.x, 0, v.y)
-		if slow_walk or blocking:
+		if act.committed > 0.0:
+			speed *= 0.36 if v.y > 0.0 else 0.6
+		elif slow_walk or blocking:
 			speed *= 0.55
 		elif Input.is_action_pressed("sprint") and v.y < -0.1 and stamina > 1.0:
 			speed *= 1.5
@@ -394,7 +410,7 @@ func swing_fx() -> void:
 
 # --- Health (host) ----------------------------------------------------------------
 
-func hurt(amount: float, from: Vector3) -> void:
+func hurt(amount: float, from: Vector3, melee: Enemy = null) -> void:
 	if not multiplayer.is_server() or downed or offline or Game.inst.phase == Game.Phase.OVER:
 		return
 	if Devtools.on("god"):
@@ -422,8 +438,18 @@ func hurt(amount: float, from: Vector3) -> void:
 		if (shield and perk("bulwark")) or to.length() < 0.1 or fwd.dot(to.normalized()) > 0.25:
 			amount *= 1.0 - (Items.SHIELD_BLOCK[Items.rarity_of(inv.off())] if shield else Items.PARRY)
 			blocked = true
-			if shield and perk("riposte"):
-				_riposte(from)
+			if shield and melee != null and not melee.def().get("boss", false) and not melee.def().get("ranged", false):
+				var perfect := _perfect_t > 0.0 and fwd.dot(to.normalized()) > 0.25
+				if perfect:
+					_perfect_t = 0.0
+					melee.stun(1.15)
+					Game.inst.fx.play.rpc("ring", melee.center(), {"r": 0.75, "c": Color("ffdf85"), "s": "bash"})
+				if perk("riposte"):
+					melee.stun(0.6)
+					melee.take(20.0, pid, to.normalized() * 3.0)
+				if perfect:
+					_hurt_fx.rpc_id(pid, true, 0.0)
+					return
 	if ward > 0.0:
 		var eaten := minf(ward, amount)
 		amount -= eaten
@@ -452,14 +478,6 @@ func hurt(amount: float, from: Vector3) -> void:
 	if downed:
 		Game.inst.toast_all("%s pada na ziemię!" % nick)
 		Game.inst.check_wipe()
-
-
-## Host. The monster whose blow was just blocked.
-func _riposte(from: Vector3) -> void:
-	for e: Enemy in Game.inst.raid.within(from, 0.1):
-		e.stun(0.6)
-		e.take(20.0, pid, (e.global_position - global_position).normalized() * 3.0)
-		return
 
 
 ## Host: this player killed a monster.
@@ -541,7 +559,9 @@ func _vitals(new_hp: float, is_down: bool) -> void:
 @rpc("authority", "call_local", "reliable")
 func _hurt_fx(blocked: bool, cost := -1.0) -> void:
 	if blocked:
-		Sfx.play("block")
+		Sfx.play("block", 0.0, 1.24 if cost == 0.0 else 0.94)
+		if view:
+			view.guard_recoil = 1.0 if cost == 0.0 else 0.55
 		if cost < 0.0:
 			cost = float(info().get("block", 9.0)) * (1.0 if inv.has_shield() else Items.PARRY_COST)
 			_sta_wait = 0.8

@@ -40,6 +40,9 @@ var _walk := 0.0
 var _last := Vector3.ZERO
 var _lunge := 0.0
 var _wind_show := 0.0
+var _step := Vector3.ZERO
+var _recoil := Vector3.ZERO
+var _reaction := 0.0
 
 # Host side
 var _target: Node3D
@@ -143,12 +146,13 @@ func _eyes(x: float, y: float, z: float, r: float) -> void:
 	Grey.ball(_vis, r, Vector3(x, y, z), _eye)
 
 
-func show_hp(v: float) -> void:
+func show_hp(v: float, push := Vector3.ZERO) -> void:
 	hp = v
 	_bar.visible = v < max_hp
 	(_bar.material_override as ShaderMaterial).set_shader_parameter("fill", clampf(v / max_hp, 0.0, 1.0))
-	_vis.scale = Vector3(1.12, 0.92, 1.12)
-	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.15)
+	var strength := clampf(push.length() * 0.12, 0.06, 0.42) * minf(1.0, 0.4 / float(def().radius))
+	_recoil = (global_basis.inverse() * push.normalized() if not push.is_zero_approx() else Vector3.BACK) * strength
+	_reaction = 0.24
 
 
 func telegraph() -> void:
@@ -171,9 +175,13 @@ func _animate(delta: float) -> void:
 	_last = global_position
 	_walk += moved * 3.2 / maxf(0.6, float(def().radius) * 1.6)
 	var lean := 0.0
+	if flags & F_STUN:
+		_wind_show = 0.0
+		_lunge = 0.0
+		lean = -0.32
 	if _wind_show > 0.0:
 		_wind_show -= delta
-		lean = 0.45
+		lean = 0.44 * smoothstep(0.0, 0.55, 1.0 - _wind_show / float(def().windup)) - 0.85 * (1.0 - smoothstep(0.0, 0.1, _wind_show))
 		_eye.emission_energy_multiplier = 7.0
 		if _wind_show <= 0.0:
 			_lunge = 0.2
@@ -182,8 +190,12 @@ func _animate(delta: float) -> void:
 	if _lunge > 0.0:
 		_lunge -= delta
 		lean = -0.6
-	_vis.rotation.x = lerpf(_vis.rotation.x, lean, 1.0 - exp(-14.0 * delta))
-	_vis.rotation.z = sin(_walk) * 0.08
+	_reaction = maxf(0.0, _reaction - delta)
+	var kick := smoothstep(0.0, 0.19, _reaction) * (1.0 - smoothstep(0.19, 0.24, _reaction))
+	_vis.rotation.x = lerpf(_vis.rotation.x, lean + kick * _recoil.z, 1.0 - exp(-26.0 * delta))
+	_vis.rotation.z = sin(_walk) * 0.08 - kick * _recoil.x
+	var squash := kick * _recoil.length() * 0.22
+	_vis.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
 	_vis.position.y = absf(sin(_walk)) * 0.08
 	var tint := Color.BLACK
 	if flags & F_BURN:
@@ -222,7 +234,7 @@ func take(amount: float, by: int, push := Vector3.ZERO) -> void:
 		dead = true
 		Game.inst.raid.kill(self, by)
 	else:
-		Game.inst.raid.hurt.rpc(eid, hp, roundi(amount))
+		Game.inst.raid.hurt.rpc(eid, hp, roundi(amount), push)
 
 
 func slow(mult: float, t: float) -> void:
@@ -299,8 +311,10 @@ func _think(dt: float) -> void:
 		_travel(Vector3.ZERO, dt)
 		return
 	if _wind > 0.0:
+		# Commit to the original line. A sidestep can still dodge the blow.
+		var step_time := clampf(_wind, 0.0, 0.18) - clampf(_wind - dt, 0.0, 0.18)
 		_wind -= dt
-		_travel(Vector3.ZERO, dt)
+		_travel(_step * (step_time / dt), dt)
 		if _wind <= 0.0:
 			_strike()
 		return
@@ -318,6 +332,10 @@ func _think(dt: float) -> void:
 		_face(aim, dt)
 		_travel(Vector3.ZERO, dt)
 		if _cd <= 0.0:
+			_step = Vector3.ZERO
+			if goal is Player and not def().get("ranged", false) and not def().get("boss", false):
+				var gap := (aim - global_position) * Vector3(1, 0, 1)
+				_step = gap.normalized() * clampf((gap.length() - 0.85) / 0.18, 0.0, 4.5)
 			_wind = def().windup
 			_cd = def().cd + def().windup
 			Game.inst.raid.telegraph.rpc(eid)
@@ -469,6 +487,9 @@ func _strike() -> void:
 	if Vector2(aim.x - global_position.x, aim.z - global_position.z).length() > float(def().range) + 0.6:
 		return
 	if goal is Player:
-		(goal as Player).hurt(dmg, global_position)
+		var to := (aim - global_position) * Vector3(1, 0, 1)
+		if absf(aim.y - global_position.y) >= 2.2 or (not _step.is_zero_approx() and _step.normalized().dot(to.normalized()) < 0.35):
+			return
+		(goal as Player).hurt(dmg, global_position, self)
 	elif goal is Structure:
 		g.structures.damage(goal, build_dmg)

@@ -366,11 +366,51 @@ func _mastery_run() -> void:
 	p.yaw = 0.0
 	p.pitch = -0.05
 	await frames(3)
+	# Perfect guard needs a fresh edge and a direct, ordinary melee hit.
+	var attacker := await _dummy(g, p, 1.5)
+	p.perks = []
+	attacker._target = p
+	var full := p.hp
+	p.blocking = true
+	attacker._strike()
+	ok(p.hp == full and attacker._stun_t > 1.0, "idealny blok zatrzymuje cios i ogłusza")
+	attacker._stun_t = 0.0
+	attacker._strike()
+	ok(p.hp < full and attacker._stun_t == 0.0, "jeden idealny blok na podniesienie tarczy")
+	p.blocking = false
+	p.blocking = true
+	ok(p._perfect_t == 0.0, "szybkie klikanie nie odnawia okna")
+	p.blocking = false
+	p._guard_cd = 0.0
+	p.blocking = true
+	full = p.hp
+	p.hurt(10.0, attacker.global_position)
+	ok(p.hp < full, "pocisk przebija idealny blok")
+	attacker.kind = "boss"
+	full = p.hp
+	attacker._strike()
+	ok(p.hp < full and attacker._stun_t == 0.0, "boss nie podlega parowaniu")
+	attacker.kind = "ghoul"
+	full = p.hp
+	p.hurt(10.0, p.global_position + Vector3.BACK, attacker)
+	ok(p.hp < full and attacker._stun_t == 0.0, "cios w plecy omija idealny blok")
+	p.blocking = false
+	p._guard_cd = 0.0
+	Input.action_press("alt_attack")
+	await secs(0.23)
+	full = p.hp
+	attacker._strike()
+	ok(p.blocking and p.hp < full and attacker._stun_t <= 0.0, "po oknie zostaje zwykly blok")
+	Input.action_release("alt_attack")
+	p.blocking = false
+	g.raid.kill(attacker, 0)
+	p.restore(p.max_hp)
+	p._guard_cd = 0.0
 	# Guardian.
 	p.perks = ["riposte", "bulwark", "unbroken"]
 	var e := await _dummy(g, p, 2.0)
 	p.blocking = true
-	p.hurt(10.0, e.global_position)
+	p.hurt(10.0, e.global_position, e)
 	ok(e.hp < e.max_hp and e._stun_t > 0.0, "odbicie rani i chwieje napastnika")
 	p.blocking = true
 	var hp := p.hp
@@ -401,7 +441,7 @@ func _mastery_run() -> void:
 	p.frenzy_t = 3.0
 	p.stamina = 50.0
 	p.act.melee()
-	ok(p.stamina == 50.0 and p.act._cd < 0.3, "szal krwi: szybko i bez kondycji")
+	ok(p.stamina == 50.0 and is_equal_approx(p.act._cd, Items.LINES.sword.pace * 0.5), "szal krwi: szybko i bez kondycji")
 	await secs(0.3)
 	Net.leave_to_menu()
 	await frames(5)

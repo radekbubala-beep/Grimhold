@@ -14,6 +14,7 @@ var charge := 0.0  ## Bow draw 0..1
 var steady := 0.0  ## Seconds a full draw has been held ("steady" perk).
 var prompt_text := ""
 var hold := 0.0  ## Revive progress 0..1
+var committed := 0.0
 var _cd := 0.0
 var _alt_cd := 0.0
 var _left_next := false  ## Two weapons: the next swing comes from the left hand.
@@ -109,6 +110,7 @@ func select(i: int) -> void:
 # --- Local input --------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	committed = maxf(0.0, committed - delta)
 	_cd -= delta
 	_alt_cd -= delta
 	for a: String in cds:
@@ -179,7 +181,7 @@ func _weapon_input(delta: float) -> void:
 		return
 	match player.cls:
 		"warrior":
-			player.blocking = Input.is_action_pressed("alt_attack") and player.stamina > 0.0
+			player.blocking = committed <= 0.0 and Input.is_action_pressed("alt_attack") and player.stamina > 0.0
 			if Input.is_action_pressed("attack") and _cd <= 0.0 and not player.blocking:
 				melee()
 		"archer":
@@ -251,9 +253,22 @@ func melee() -> void:
 	if not fists and player.inv.dual():
 		_left_next = not _left_next
 	_cd = float(w.pace) * (Items.DUAL_PACE if not fists and player.inv.dual() else 1.0) * (0.5 if rage else 1.0)
-	_swing(hand == 1)
-	await get_tree().create_timer(0.2, false).timeout
-	if not player.downed:
+	var weapon := hand_weapon(hand)
+	if not fists:
+		committed = _cd * 0.72
+		player.view.swing(hand == 1)
+		player.view.begin_cut(_cd)
+		player.swing_fx.rpc()
+		var contact := _cd * ViewModel.CONTACT
+		await get_tree().create_timer(contact * 0.58, false).timeout
+		if player.downed or tool != 0:
+			return
+		Sfx.play("swing", 0.0, 0.88)
+		await get_tree().create_timer(contact * 0.42, false).timeout
+	else:
+		_swing(hand == 1)
+		await get_tree().create_timer(0.2, false).timeout
+	if not player.downed and tool == 0 and weapon == hand_weapon(hand):
 		req_melee.rpc_id(1, player.aim_dir(), hand)
 
 
@@ -421,13 +436,29 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 	var id := "" if fists else hand_weapon(clampi(hand, 0, 1))
 	var w := swing_of(id)
 	var flat := (dir * Vector3(1, 0, 1)).normalized()
-	for e: Enemy in Game.inst.raid.within(player.global_position, float(w.reach)):
+	var targets := Game.inst.raid.within(player.global_position, float(w.reach))
+	var origin := player.global_position
+	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
+	var hits := 0
+	for e: Enemy in targets:
 		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
-		if to.length() < 0.9 or flat.dot(to.normalized()) > float(w.cone):
+		if to.length() < 0.15 or flat.dot(to.normalized()) > float(w.cone):
 			var dmg: float = float(w.melee) * (1.0 if fists else _power(id))
 			if not fists and player.perk("execute") and not e.def().get("boss", false) and e.hp < e.max_hp * 0.25:
 				dmg = maxf(dmg, e.hp + 1.0)
 			e.take(dmg, player.pid, flat * float(w.push))
+			hits += 1
+			if hits >= 3:
+				break
+	if hits > 0 and not fists:
+		_contact.rpc_id(player.pid)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _contact() -> void:
+	player.view.impact()
+	Sfx.play("hit", -5.0, 0.76)
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -191,9 +191,9 @@ func _spawn(eid: int, kind: String, pos: Vector3, hp: float, power: float) -> vo
 
 
 @rpc("authority", "call_local", "reliable")
-func hurt(eid: int, hp: float, amount: int) -> void:
+func hurt(eid: int, hp: float, amount: int, push := Vector3.ZERO) -> void:
 	if all.has(eid):
-		all[eid].show_hp(hp)
+		all[eid].show_hp(hp, push)
 		Sfx.at("hit", all[eid].center())
 		Game.inst.fx.number(all[eid].center(), amount)
 

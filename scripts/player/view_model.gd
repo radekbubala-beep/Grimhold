@@ -12,6 +12,13 @@ var player: Player
 var _right := Node3D.new()
 var _left := Node3D.new()
 var _arrow: Node3D
+const CONTACT := 0.39
+var guard_recoil := 0.0
+var _guard := 0.0
+var _cut_duration := 0.38
+var _freeze := 0.0
+var _reverse := false
+var _chain := 0.0
 var _swing := 1.0  ## 0..1 progress, 1 = idle
 var _swing_left := false  ## Two weapons: this swing is the left hand's.
 var built_for := []  ## The hands the weapons were built for (main, off), so a change in the bag rebuilds them.
@@ -86,11 +93,42 @@ func held() -> String:
 
 
 func swing(left := false) -> void:
+	_cut_duration = 0.38
+	_freeze = 0.0
 	_swing = 0.0
 	_swing_left = left
 
 
+func begin_cut(duration: float) -> void:
+	_cut_duration = duration
+	_reverse = _chain > 0.0 and not _reverse
+	_chain = duration + 0.32
+
+
+func impact() -> void:
+	if _tool == "weapon" and _swing < 0.64:
+		_freeze = 0.05
+
+
+## Draw back, accelerate through the reticle, follow through and settle.
+func _cut(hand: Node3D, side: float, sway: Vector3) -> void:
+	var t := _swing
+	var load_up := smoothstep(0.0, CONTACT - 0.13, t)
+	var slash := smoothstep(CONTACT - 0.13, CONTACT + 0.13, t)
+	var recover := smoothstep(0.57, 1.0, t)
+	var cross := (1.0 - 2.0 * slash) * (-1.0 if _reverse else 1.0)
+	var extend := sin(PI * slash)
+	var weight := load_up * (1.0 - recover)
+	var rest := Vector3(0.36 * side, -0.36, -0.62) + sway
+	var pos := Vector3(side * (0.18 + cross * 0.31), -0.14 - slash * 0.20, -0.48 - 0.37 * extend - 0.17 * slash)
+	var rot := Vector3(0.28 - 1.65 * slash - 0.48 * extend, -0.15 * side - side * cross * 0.65, -side * cross * 0.86)
+	hand.position = rest.lerp(pos, weight)
+	hand.rotation = Vector3(-0.35, -0.15 * side, -0.12 * side).lerp(rot, weight)
+
+
 func show_tool(t: String) -> void:
+	_swing = 1.0
+	_chain = 0.0
 	if t == "weapon" and player.act.unarmed():
 		t = "fists"
 	_tool = t
@@ -205,7 +243,12 @@ func _process(delta: float) -> void:
 
 
 func _pose(delta: float) -> void:
-	_swing = minf(1.0, _swing + delta / 0.38)
+	_chain -= delta
+	_guard = move_toward(_guard, float(player.blocking), delta * 12.0)
+	guard_recoil = move_toward(guard_recoil, 0.0, delta * 5.5)
+	var advance := maxf(0.0, delta - _freeze)
+	_freeze = maxf(0.0, _freeze - delta)
+	_swing = minf(1.0, _swing + advance / _cut_duration)
 	_raise = minf(1.0, _raise + delta / 0.22)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_bob += delta * speed * 1.7
@@ -238,9 +281,12 @@ func _pose(delta: float) -> void:
 			if two:
 				# Both hands on the long grip: the left one follows the right.
 				_right.position += Vector3(-0.08, -0.04, 0)
-			if player.blocking and off == "shield":
-				_left.position = Vector3(-0.1, -0.17, -0.5)
-				_left.rotation = Vector3(0, 0.0, 0.08)
+			if _swing < 1.0:
+				_cut(_left if _swing_left else _right, -1.0 if _swing_left else 1.0, sway)
+			if off == "shield":
+				_left.position = _left.position.lerp(Vector3(-0.1, -0.17, -0.5), _guard)
+				_left.position.z += guard_recoil * 0.1
+				_left.rotation = Vector3(-0.22 * guard_recoil, 0.25 * (1.0 - _guard), 0.08 * _guard + 0.18 * guard_recoil)
 			elif player.blocking:
 				# Parry: the blade across the body.
 				_right.position = Vector3(0.12, -0.2, -0.55)

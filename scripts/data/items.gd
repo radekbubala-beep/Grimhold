@@ -19,8 +19,8 @@ const HANDS := {
 ## melee = damage, pace = seconds per swing, swing = stamina per swing, reach = metres, cone = how wide it cuts
 ## (dot product with the aim, lower is wider), push = knockback. Not a constant: the test range tunes it.
 static var LINES := {
-	"sword": {"cls": "warrior", "hand": "one", "icon": "sword", "melee": 36.0, "pace": 0.55, "swing": 8.0, "reach": 3.0,
-		"cone": 0.5, "push": 4.0, "names": ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]},
+	"sword": {"cls": "warrior", "hand": "one", "icon": "sword", "melee": 36.0, "pace": 0.64, "swing": 8.0, "reach": 2.25,
+		"cone": 0.5, "push": 2.4, "names": ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]},
 	"waraxe": {"cls": "warrior", "hand": "one", "icon": "waraxe", "melee": 40.0, "pace": 0.66, "swing": 9.0, "reach": 2.8,
 		"cone": 0.5, "push": 5.0, "names": ["Wyszczerbiony topór", "Hartowany topór", "Topór strażnika", "Topór zmierzchu", "Rozłupywacz klątw"]},
 	"greatsword": {"cls": "warrior", "hand": "two", "icon": "greatsword", "melee": 64.0, "pace": 0.95, "swing": 14.0, "reach": 3.6,
@@ -162,7 +162,7 @@ static func _weapon_desc(line: String, r: int) -> String:
 	var l: Dictionary = LINES[line]
 	var hand: String = {"one": "Jednoręczna", "two": "Oburęczna", "off": "Tylko lewa ręka"}[l.hand]
 	if line == "shield":
-		return "%s. Blok zatrzymuje %d%% obrażeń." % [hand, roundi(SHIELD_BLOCK[r] * 100.0)]
+		return "%s. Blok zatrzymuje %d%% obrażeń. Unieś tarczę tuż przed ciosem wręcz z przodu, by ogłuszyć wroga i uniknąć obrażeń. Nie działa na bossów." % [hand, roundi(SHIELD_BLOCK[r] * 100.0)]
 	var out: String = hand + "."
 	if l.has("melee"):
 		out += " Cios %d co %s s." % [roundi(l.melee * WEAPON_POWER[r]), String.num(l.pace, 2).replace(".", ",")]

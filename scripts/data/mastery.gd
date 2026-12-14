@@ -35,7 +35,7 @@ static var PATHS: Dictionary = {
 }
 
 const PERKS: Dictionary = {
-	"riposte": {"name": "Odbicie", "icon": "shield", "desc": "Potwór, którego cios zablokujesz tarczą, sam dostaje obrażenia i traci na chwilę równowagę."},
+	"riposte": {"name": "Odbicie", "icon": "shield", "desc": "Blok tarczą odbija 20 obrażeń i ogłusza na 0,6 s także przytrzymanym blokiem. Tylko ciosy wręcz zwykłych wrogów."},
 	"unbroken": {"name": "Niezłomny", "icon": "heart", "desc": "Raz na dobę śmiertelny cios zostawia cię przy życiu i przez 3 sekundy nic cię nie zrani."},
 	"bulwark": {"name": "Mur tarcz", "icon": "wall", "desc": "Blokujesz ciosy ze wszystkich stron. Sojusznicy do 5 m od ciebie dostają wtedy połowę obrażeń."},
 	"leech": {"name": "Krwiopijca", "icon": "blood", "desc": "Każdy zabity przez ciebie potwór leczy cię o 10 życia."},
