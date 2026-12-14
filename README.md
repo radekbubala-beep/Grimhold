@@ -6,7 +6,17 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 ## Pomysły i zasady (aktualizowane przy każdej zmianie)
 
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
-- **Start od zera.** Zaczynasz z pustymi rękami i jedną umiejętnością, resztę zdobywasz.
+- **Start od zera (14.12.2026).** Zaczynasz z pustymi rękami i bez żadnej umiejętności: klawisze Q, R, F są puste. Wszystko
+  zdobywasz. Pierwszy punkt maestrii (poziom 2) uczy pierwszego węzła wybranej podklasy i razem z nim umiejętności klasy
+  (Szarża, Wielostrzał, Lodowa nova). Dzięki temu pierwsza noc to sama broń i budowle, a umiejętności są nagrodą.
+- **Drzewa i skały: wolno, ale hojnie, ze słabym punktem (14.12.2026).** Ścinanie i kopanie trwa około trzy razy dłużej
+  niż wcześniej (drzewo 18 ciosów, skała 21, żelazo i kryształ 28, razy mnożnik tempa gry), za to jedno ścięte drzewo daje
+  16 drewna, skała 13 kamienia, żyła 8 rudy (jak w Valheim: wysiłek, potem duży stos). Po pierwszym ciosie na korze
+  pojawia się świecący znak X, a na skale świecąca żyła, zawsze po stronie gracza (±57°). Cios w znak liczy się za trzy
+  (`ResNode.weak_dmg`) i przenosi znak w inne miejsce, pudło to zwykły cios, a znak zostaje. Kto trafia w znaki,
+  ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
+  `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Podpowiedź przy celowaniu pokazuje procent, który
+  został, i „celuj w świecący znak”; trafienie w znak sypie złotymi iskrami i brzmi wyżej.
 - **Trzy klasy.** Wojownik jest łatwy, łucznik musi robić strzały, mag robi mikstury many.
 - **Odblokowania zamiast procentów.** Każde odblokowanie to nowa umiejętność, budowla, przedmiot albo mechanika.
 - **Drzewko progresji.** Wspólne dla konta, kupowane za popiół dusz. Gałęzie: Twierdza, Rzemiosło, Klątwa.
@@ -437,7 +447,8 @@ live balance values, debug views, abilities in mastery order, class mastery (lev
 progression tree, a console. The "Gracz" tab sets your health to any share (works while immortal), shows a team list row
 of yourself, puts any weapons in your hands (sword and shield, axe and shield, two axes, greatsword, in any rarity) and
 puts on a whole armour set of each tier or takes it off (the chest piece icon shows next to the bar); single armour pieces
-are in "Przedmioty". The mannequin in "Podgląd" holds any tool or any of those weapon sets and wears your armour icon above its head.
+are in "Przedmioty", which also renews every tree and rock, shows weak points on everything within 30 m and sets the
+weak-point damage (×1 turns it off); aiming at a tree or rock shows its strength, loot and whether you are on the weak point. The mannequin in "Podgląd" holds any tool or any of those weapon sets and wears your armour icon above its head.
 Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
 **Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:

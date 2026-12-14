@@ -288,8 +288,9 @@ func swing_tool() -> void:
 		if ResNode.KINDS[n.kind].tool != id:
 			Game.inst.hud.warn("Potrzebna siekiera" if ResNode.KINDS[n.kind].tool == "axe" else "Potrzebny kilof")
 			return
-		Game.inst.fx.burst(hit.position, Color("a9794a") if id == "axe" else Color("9a9c9e"), 5)
-		Game.inst.world.req_hit.rpc_id(1, n.rid, id)
+		var crit := n.on_weak(hit.position)
+		Game.inst.fx.burst(hit.position, Color("ffcf4a") if crit else (Color("a9794a") if id == "axe" else Color("9a9c9e")), 9 if crit else 5)
+		Game.inst.world.req_hit_at.rpc_id(1, n.rid, id, hit.position)
 
 
 ## Tries to use the ability in the given slot. Returns true when it fired.

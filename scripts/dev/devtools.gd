@@ -870,6 +870,12 @@ func _tab_items() -> void:
 	_btn(f, "Komplet klasy", func() -> void: _me().inv.full_kit())
 	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:
 		_head(v, group[0])
+	_head(v, "Zbieranie: drzewa i skały (słaby punkt po pierwszym ciosie)")
+	f = _flow(v)
+	_btn(f, "Odnów wszystkie surowce", regrow_all)
+	_btn(f, "Pokaż słabe punkty", show_weak_points)
+	_head(v, "Obrażenia ciosu w słaby punkt")
+	_choice(v, [1, 2, 3, 5], ["×1 (wyłączone)", "×2", "×3 (gra)", "×5"], ResNode.weak_dmg, func(x: int) -> void: ResNode.weak_dmg = x)
 		f = _flow(v)
 		for id: String in Items.DB:
 			var d: Dictionary = Items.DB[id]
@@ -1403,12 +1409,33 @@ func _info_text(p: Player) -> String:
 			out += "\npłonie jeszcze %.1f s" % s.fire_t
 	elif hit and hit.collider is ResNode:
 		var n: ResNode = hit.collider
-		out += "\n\n%s #%d   ·   uderzeń do końca: %d" % [ResNode.KINDS[n.kind].name, n.rid, n.hp]
+		out += "\n\n%s #%d   ·   wytrzymałość %d / %d   ·   łup %d × %s" % [ResNode.KINDS[n.kind].name, n.rid, n.hp, n.hits(), ResNode.KINDS[n.kind].n, Items.DB[ResNode.KINDS[n.kind].item].name]
+		out += "\nsłaby punkt: %s   ·   cios w niego ×%d" % [("celujesz w niego" if n.on_weak(hit.position) else "widoczny") if n.weak.is_finite() else "po pierwszym ciosie", ResNode.weak_dmg]
 	return out
 
 
 func _label_of(n: Variant) -> String:
 	if not is_instance_valid(n):
+## Brings back every felled tree, rock and pickup on the map, at full strength.
+func regrow_all() -> void:
+	var w := _game().world
+	for n in w.nodes:
+		if not n.alive:
+			n.regrow_night = -1
+			w._regrow.rpc(n.rid)
+		elif n.hp < n.hits():
+			n.hp = n.hits()
+			w._hit_fx.rpc(n.rid, n.hp, Vector2.INF, false)
+
+
+## Puts a weak point on every tree and rock within 30 m, facing you, without striking them.
+func show_weak_points() -> void:
+	var w := _game().world
+	for n in w.nodes:
+		if n.alive and n.is_big() and n.global_position.distance_to(_me().global_position) < 30.0:
+			w._hit_fx.rpc(n.rid, n.hp, n.roll_weak(_me().global_position, w._rng), false)
+
+
 		return "brak"
 	if n is Structure:
 		return n.def().name

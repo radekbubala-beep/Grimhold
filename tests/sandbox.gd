@@ -521,6 +521,8 @@ func _sandbox() -> void:
 	t.go_day()
 	ok(g.phase == Game.Phase.DAY, "powrot do dnia")
 
+	await _weak_points(g, t, p)
+
 	var ghoul_hp: int = Bestiary.DB.ghoul.hp
 	Bestiary.DB.ghoul.hp = 999
 	ok("hp: %d -> 999" % ghoul_hp in t.changes(), "lista zmian balansu")
@@ -554,6 +556,83 @@ func _sandbox() -> void:
 	ok(normal.tools == null and not Devtools.on("god"), "zwykla gra bez narzedzi")
 	print("RESULT %d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+## Trees and rocks: slow to fell, a big pile at the end, a weak point that moves after each strike on it.
+func _weak_points(g: Game, t: Devtools, p: Player) -> void:
+	t.give_materials(30)
+	p.inv.give("axe", 1, false)
+	p.inv.give("pick", 1, false)
+	var tree: ResNode = null
+	for n in g.world.nodes:
+		if n.kind == "tree" and n.alive:
+			tree = n
+			break
+	p.global_position = tree.global_position + Vector3(1.6, 0.1, 0)
+	await frames(2)
+	ok(tree.hits() >= 15 and ResNode.KINDS.tree.n >= 15 and not tree.weak.is_finite(), "drzewo twarde, duzy lup, slaby punkt dopiero po ciosie")
+	g.world.req_hit_at.rpc_id(1, tree.rid, "axe", Vector3.INF)
+	await frames(2)
+	ok(tree.hp == tree.hits() - 1 and tree.weak.is_finite() and tree._mark.visible, "pierwszy cios odslania znak X")
+	var side := tree.to_local(p.global_position)
+	ok(absf(angle_difference(tree.weak.x, atan2(side.z, side.x))) < 1.3, "znak po stronie gracza")
+	var spot := tree.to_global(tree.weak_spot(tree.weak))
+	var old := tree.weak
+	g.world.req_hit_at.rpc_id(1, tree.rid, "axe", spot)
+	await frames(2)
+	ok(tree.hp == tree.hits() - 1 - ResNode.weak_dmg and tree.weak != old, "cios w znak x3 i znak sie przesuwa")
+	var miss := tree.to_global(tree.weak_spot(Vector2(tree.weak.x + PI, tree.weak.y)))
+	old = tree.weak
+	g.world.req_hit_at.rpc_id(1, tree.rid, "axe", miss)
+	await frames(2)
+	ok(tree.hp == tree.hits() - 2 - ResNode.weak_dmg and tree.weak == old, "pudlo w znak: zwykly cios, znak zostaje")
+	var wood := p.inv.box.count("wood")
+	var blows := 3
+	while tree.alive and blows < 40:
+		g.world.req_hit_at.rpc_id(1, tree.rid, "axe", tree.to_global(tree.weak_spot(tree.weak)))
+		blows += 1
+		await frames(1)
+	ok(not tree.alive and p.inv.box.count("wood") == wood + ResNode.KINDS.tree.n, "drzewo scinane w znaki: %d ciosow zamiast %d" % [blows, tree.hits()])
+	ok(not tree._mark.visible, "sciete drzewo bez znaku")
+	var rock: ResNode = null
+	for n in g.world.nodes:
+		if n.kind == "rock" and n.alive:
+			rock = n
+			break
+	p.global_position = rock.global_position + Vector3(0, 0.1, 2.0)
+	await frames(2)
+	g.world.req_hit.rpc_id(1, rock.rid, "pick")
+	await frames(2)
+	var hp := rock.hp
+	g.world.req_hit_at.rpc_id(1, rock.rid, "pick", rock.to_global(rock.weak_spot(rock.weak)))
+	await frames(2)
+	ok(rock.weak.is_finite() and rock.hp == hp - ResNode.weak_dmg, "skala ma swiecaca zyle")
+	t.show_weak_points()
+	ok(g.world.nodes.filter(func(n: ResNode) -> bool: return n.alive and n.is_big() and n.weak.is_finite()).size() >= 2, "poligon: pokaz slabe punkty")
+	ResNode.weak_dmg = 1
+	hp = rock.hp
+	g.world.req_hit_at.rpc_id(1, rock.rid, "pick", rock.to_global(rock.weak_spot(rock.weak)))
+	await frames(2)
+	ok(rock.hp == hp - 1, "poligon: mnoznik slabego punktu")
+	ResNode.weak_dmg = 3
+	# Aimed at the glowing mark, the real aim ray (it hits the collision shape) counts as a weak-point blow.
+	for n: ResNode in [rock, g.world.nodes.filter(func(x: ResNode) -> bool: return x.kind == "tree" and x.weak.is_finite())[0]]:
+		var face := n.to_global(n.weak_spot(n.weak))
+		var out := ((face - n.global_position) * Vector3(1, 0, 1)).normalized()
+		p.global_position = Vector3(face.x, 0.1, face.z) + out * 1.8
+		var d := face - p.eye()
+		p.yaw = atan2(-d.x, -d.z)
+		p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		await secs(0.3)
+		var hit := p.aim_ray(Tuning.REACH, Tuning.L_RES)
+		ok(hit and hit.collider == n and n.on_weak(hit.position), "celownik na znaku trafia slaby punkt: " + n.kind)
+		if _out != "":
+			await secs(0.3)
+			await shot("weak_" + n.kind)
+	t.regrow_all()
+	await frames(2)
+	ok(tree.alive and tree.hp == tree.hits() and rock.hp == rock.hits() and not rock.weak.is_finite(), "poligon: odnow surowce")
+	t.clear_inventory()
 
 
 ## The test profile: normal rules, saved apart from the real one.

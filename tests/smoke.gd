@@ -780,7 +780,7 @@ func _input_run() -> void:
 	await frames(5)
 	ok(p.act.prompt_text.contains("Drzewo"), "podpowiedz przy drzewie: " + p.act.prompt_text)
 	mouse(MOUSE_BUTTON_LEFT, true)
-	await secs(5.5)
+	await until(func() -> bool: return not tree.alive, 40.0)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	ok(p.inv.box.count("wood") == ResNode.KINDS.tree.n, "przytrzymany LPM scina drzewo")
 	await tap(KEY_4)

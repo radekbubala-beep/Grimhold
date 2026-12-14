@@ -8,6 +8,8 @@ const LITTER := {"branch": 150, "pebble": 120}
 const LITTER_NEAR := 32.0
 
 var nodes: Array[ResNode] = []
+## Server only: where weak points move to.
+var _rng := RandomNumberGenerator.new()
 var nav := AStarGrid2D.new()
 var _weights := {}  ## structure sid -> {cells, w}
 
@@ -172,6 +174,12 @@ func _refresh_cell(c: Vector2i) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func req_hit(rid: int, tool_id: String) -> void:
+	req_hit_at(rid, tool_id, Vector3.INF)
+
+
+## A tool blow that landed at a world point: on the weak point it does ResNode.weak_dmg damage.
+@rpc("any_peer", "call_local", "reliable")
+func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 	if not multiplayer.is_server() or rid < 0 or rid >= nodes.size():
 		return
 	var p := Game.inst.sender_player()
@@ -181,20 +189,29 @@ func req_hit(rid: int, tool_id: String) -> void:
 	var d: Dictionary = ResNode.KINDS[n.kind]
 	if d.tool != tool_id or (tool_id != "" and not p.inv.has_tool(tool_id)):
 		return
-	n.hp -= 1
+	var crit := n.on_weak(at)
+	n.hp -= ResNode.weak_dmg if crit else 1
 	if n.hp > 0:
-		_hit_fx.rpc(rid)
+		# The weak point shows after the first blow and moves each time it is struck.
+		var w := n.weak
+		if crit or not w.is_finite():
+			w = n.roll_weak(p.global_position, _rng)
+		_hit_fx.rpc(rid, n.hp, w, crit)
 		return
 	n.regrow_night = Game.inst.night + Tuning.REGROW_DAYS if d.basic else -1
 	_deplete.rpc(rid, p.global_position)
 	p.inv.give(d.item, d.n)
 
 
-@rpc("authority", "call_local", "unreliable")
-func _hit_fx(rid: int) -> void:
+@rpc("authority", "call_local", "reliable")
+func _hit_fx(rid: int, hp: int, w: Vector2, crit: bool) -> void:
 	var n := nodes[rid]
+	n.hp = hp
+	if crit:
+		Game.inst.fx.burst(n.to_global(n.weak_spot(n.weak)), Color("ffcf4a"), 14)
+	n.set_weak(w)
 	n.shake()
-	Sfx.at("chop" if n.kind == "tree" else "mine", n.global_position + Vector3.UP)
+	Sfx.at("chop" if n.kind == "tree" else "mine", n.global_position + Vector3.UP, 3.0 if crit else 0.0, 1.35 if crit else 1.0)
 
 
 @rpc("authority", "call_local", "reliable")
