@@ -3,6 +3,16 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Nocne najazdy
+
+Pierwszą noc otwiera ghul. W falach walczą tylko ghule i szkieletowi łucznicy.
+Wilki, Tarany i Rogaty Kolos mogą pojawić się od drugiej nocy.
+Łucznik zachowuje identyfikator `spitter` dla sieci i punktacji. Naciąga cięciwę
+i wypuszcza widoczną bursztynową strzałę. Wilk ma identyfikator `stalker`.
+Modele w `scripts/world/monster_rig.gd` współdzielą siatki części ciała.
+Ruch kończyn zależy od przebytej drogi, a zamach od czasu ataku w bestiariuszu.
+Każdy gatunek ma własne ostrzeżenie i odgłos śmierci z ElevenLabs Sound Effects v3.
+
 ## Game feel — wojownik
 
 Miecz trafia po około 0,25 s. Kolejne cięcia zmieniają kierunek. Przez pierwsze 0,46 s

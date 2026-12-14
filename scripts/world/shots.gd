@@ -12,12 +12,12 @@ const KINDS := {
 	"turret": {"speed": 30.0, "grav": 0.0, "color": Color("b48cff"), "size": Vector3(0.12, 0.12, 0.35), "glow": 3.0},
 	"bomb": {"speed": 17.0, "grav": 14.0, "color": Color("ff8a3c"), "size": Vector3(0.28, 0.28, 0.28), "glow": 1.5, "aoe": 3.6, "burn": 7.0},
 	"ballista": {"speed": 55.0, "grav": 0.0, "color": Color("e0d6bd"), "size": Vector3(0.12, 0.12, 1.6), "pierce": true},
-	"spit": {"speed": 17.0, "grav": 4.0, "color": Color("7dff9a"), "size": Vector3(0.25, 0.25, 0.25), "glow": 2.0, "hostile": true},
+	"bone_arrow": {"speed": 17.0, "grav": 4.0, "color": Color("ffa664"), "size": Vector3(0.042, 0.042, 0.78), "glow": 1.2, "hostile": true},
 }
 
 ## kind -> [sound, dB, pitch]
 const SOUNDS := {"arrow": ["bow", 0.0, 1.0], "firearrow": ["bow", 0.0, 0.85], "hotarrow": ["bow", 0.0, 0.9], "piercer": ["bow", 4.0, 0.75], "bolt": ["bolt", 0.0, 1.0],
-	"fireball": ["fireball", 0.0, 1.0], "turret": ["bolt", -3.0, 1.35], "spit": ["spitter", 0.0, 1.2],
+	"fireball": ["fireball", 0.0, 1.0], "turret": ["bolt", -3.0, 1.35], "bone_arrow": ["bone_release", 0.0, 1.0],
 	"bomb": ["swing", 4.0, 0.8], "ballista": ["bow", 5.0, 0.6]}
 
 
@@ -46,6 +46,10 @@ func _spawn(kind: String, from: Vector3, dir: Vector3, by: int, dmg: float, spee
 	s.dmg = dmg
 	s.position = from
 	Grey.box(s, d.size, Vector3.ZERO, Grey.flat(d.color, d.get("glow", 0.0)))
+	if kind == "bone_arrow":
+		var tip := Grey.cyl(s, 0.0, 0.067, 0.16, Vector3(0,0,-0.45), Grey.flat(Color("efe1ba")), 5)
+		tip.rotation.x = -PI * 0.5
+		Grey.box(s, Vector3(.12,.024,.15), Vector3(0,0,.32), Grey.flat(Color("9b3836")))
 	add_child(s)
 	_aim(s)
 	var snd: Array = SOUNDS[kind]

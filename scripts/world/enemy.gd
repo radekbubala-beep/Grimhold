@@ -33,6 +33,7 @@ var net_pos := Vector3.ZERO
 var net_yaw := 0.0
 var flags := 0
 var _vis := Node3D.new()
+var _rig := preload("res://scripts/world/monster_rig.gd").new()
 var _mat: StandardMaterial3D
 var _eye: StandardMaterial3D
 var _bar: MeshInstance3D
@@ -99,37 +100,12 @@ func _build_visual() -> void:
 	var r: float = d.radius
 	var h: float = d.height
 	add_child(_vis)
-	_mat = Grey.flat_unique(d.color)
+	_mat = Grey.flat_unique(Color.WHITE)
+	_mat.vertex_color_use_as_albedo = true
+	_mat.vertex_color_is_srgb = true
 	_eye = Grey.flat_unique(d.eye, 2.5)
-	var dark := Grey.flat(Color(d.color).darkened(0.4))
-	match kind:
-		"stalker":
-			var body := Grey.capsule(_vis, r, 1.4, Vector3(0, 0.6, 0), _mat)
-			body.rotation.x = PI * 0.5
-			Grey.box(_vis, Vector3(0.36, 0.34, 0.5), Vector3(0, 0.85, -0.75), _mat)
-			for x: float in [-0.25, 0.25]:
-				for z: float in [-0.4, 0.45]:
-					Grey.cyl(_vis, 0.07, 0.04, 0.6, Vector3(x, 0.3, z), dark, 5)
-				Grey.cyl(_vis, 0.0, 0.08, 0.3, Vector3(x * 0.5, 1.1, -0.65), dark, 4)
-			_eyes(0.1, 0.9, -1.0, 0.05)
-		"spitter":
-			Grey.ball(_vis, 0.5, Vector3(0, 0.6, 0.1), _mat)
-			Grey.cyl(_vis, 0.18, 0.3, 0.6, Vector3(0, 1.15, -0.05), dark)
-			Grey.ball(_vis, 0.27, Vector3(0, 1.4, -0.12), _mat)
-			Grey.ball(_vis, 0.17, Vector3(0, 0.95, -0.35), _eye)
-			_eyes(0.1, 1.45, -0.36, 0.05)
-		_:
-			Grey.capsule(_vis, r, h * 0.82, Vector3(0, h * 0.45, 0), _mat)
-			Grey.ball(_vis, r * 0.62, Vector3(0, h * 0.9, -r * 0.35), _mat)
-			for x: float in [-1.0, 1.0]:
-				var arm := Grey.capsule(_vis, r * 0.28, h * 0.55, Vector3(x * r * 1.15, h * 0.5, -r * 0.5), dark)
-				arm.rotation.x = 0.7
-				if kind != "ghoul":
-					var horn := Grey.cyl(_vis, 0.0, r * 0.2, h * 0.28, Vector3(x * r * 0.5, h * 1.02, -r * 0.3), dark, 5)
-					horn.rotation.z = -x * 0.6
-			_eyes(r * 0.25, h * 0.92, -r * 0.92, r * 0.13)
-			if kind == "boss":
-				Grey.ball(_vis, 0.35, Vector3(0, h * 0.55, -r * 0.85), _eye)
+	_vis.add_child(_rig)
+	_rig.build(kind, _mat, _eye, eid)
 	if _bar_shader == null:
 		_bar_shader = Shader.new()
 		_bar_shader.code = BAR_CODE
@@ -139,11 +115,6 @@ func _build_visual() -> void:
 	quad.size = Vector2(maxf(0.9, r * 2.2), 0.09)
 	_bar = Grey.mesh(self, quad, Vector3(0, h + 0.4, 0), bm)
 	_bar.visible = false
-
-
-func _eyes(x: float, y: float, z: float, r: float) -> void:
-	Grey.ball(_vis, r, Vector3(-x, y, z), _eye)
-	Grey.ball(_vis, r, Vector3(x, y, z), _eye)
 
 
 func show_hp(v: float, push := Vector3.ZERO) -> void:
@@ -171,32 +142,33 @@ func _physics_process(delta: float) -> void:
 
 
 func _animate(delta: float) -> void:
-	var moved := global_position.distance_to(_last)
+	var moved := minf(global_position.distance_to(_last), float(def().speed)*delta*1.5)
 	_last = global_position
-	_walk += moved * 3.2 / maxf(0.6, float(def().radius) * 1.6)
-	var lean := 0.0
-	if flags & F_STUN:
+	_walk += moved * (3.4 if kind == "stalker" else 4.7 / _rig.scale.y)
+	var stunned := bool(flags & F_STUN)
+	if stunned:
 		_wind_show = 0.0
 		_lunge = 0.0
-		lean = -0.32
+	_lunge = maxf(0.0, _lunge - delta)
+	var wind := 0.0
 	if _wind_show > 0.0:
-		_wind_show -= delta
-		lean = 0.44 * smoothstep(0.0, 0.55, 1.0 - _wind_show / float(def().windup)) - 0.85 * (1.0 - smoothstep(0.0, 0.1, _wind_show))
-		_eye.emission_energy_multiplier = 7.0
-		if _wind_show <= 0.0:
-			_lunge = 0.2
-	else:
-		_eye.emission_energy_multiplier = 2.5
-	if _lunge > 0.0:
-		_lunge -= delta
-		lean = -0.6
+		_wind_show = maxf(0.0, _wind_show - delta)
+		wind = smoothstep(0.0, 0.78, 1.0 - _wind_show / float(def().windup))
+		if kind != "spitter":
+			wind *= smoothstep(0.0, 0.12, _wind_show)
+		if _wind_show == 0.0:
+			_lunge = 0.32
+	var hit := smoothstep(0.0, 0.27, _lunge)
+	if kind != "spitter" and _wind_show > 0.0:
+		hit = 1.0 - smoothstep(0.0, 0.12, _wind_show)
+	_eye.emission_energy_multiplier = 2.5 + 4.5*wind
+	_rig.pose(delta, _walk, clampf(moved / maxf(.001, delta * float(def().speed)), 0, 1), wind, hit, stunned)
 	_reaction = maxf(0.0, _reaction - delta)
 	var kick := smoothstep(0.0, 0.19, _reaction) * (1.0 - smoothstep(0.19, 0.24, _reaction))
-	_vis.rotation.x = lerpf(_vis.rotation.x, lean + kick * _recoil.z, 1.0 - exp(-26.0 * delta))
-	_vis.rotation.z = sin(_walk) * 0.08 - kick * _recoil.x
+	_vis.rotation.x = lerpf(_vis.rotation.x, kick * _recoil.z, 1.0 - exp(-26.0 * delta))
+	_vis.rotation.z = -kick * _recoil.x
 	var squash := kick * _recoil.length() * 0.22
 	_vis.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
-	_vis.position.y = absf(sin(_walk)) * 0.08
 	var tint := Color.BLACK
 	if flags & F_BURN:
 		tint = Color(0.9, 0.3, 0.05)
@@ -475,13 +447,13 @@ func _strike() -> void:
 	if not is_instance_valid(goal):
 		return
 	if def().get("ranged", false):
-		var from := center() + global_basis * Vector3(0, 0.2, -0.6)
+		var from := center() + global_basis * Vector3(0.26, 0.36, -0.66)
 		var tall: float = (goal as Structure).def().size.y if goal is Structure else 2.0
 		var at := goal.global_position + Vector3(0, tall * 0.5, 0)
 		# Aim above the target by as much as the arc drops on the way.
-		var spit: Dictionary = Shots.KINDS.spit
-		at.y += 0.5 * float(spit.grav) * pow(from.distance_to(at) / float(spit.speed), 2.0)
-		g.shots.fire("spit", from, (at - from).normalized(), -1, dmg)
+		var arrow: Dictionary = Shots.KINDS.bone_arrow
+		at.y += 0.5 * float(arrow.grav) * pow(from.distance_to(at) / float(arrow.speed), 2.0)
+		g.shots.fire("bone_arrow", from, (at - from).normalized(), -1, dmg)
 		return
 	var aim := _aim_point(goal)
 	if Vector2(aim.x - global_position.x, aim.z - global_position.z).length() > float(def().range) + 0.6:

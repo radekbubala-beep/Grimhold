@@ -56,15 +56,19 @@ func begin(n: int, length: float, event: String) -> void:
 			# The last wave comes from everywhere at once, so one wall or one choke point is not enough.
 			var from: float = _dirs[i % _dirs.size()] if w == 2 else dir
 			_queue.append({"t": length * moments[w] + i * 0.35, "kind": _roll(n), "dir": from, "wave": i == 0})
-	# Even the first night brings wall-breakers with the second and the third wave.
+	# The opening night starts with a ghoul and guarantees archers in later waves.
+	if n == 1:
+		_queue[0].kind = "ghoul"
 	for w: float in [0.45, 0.8]:
-		_queue.append({"t": length * w + 1.0, "kind": "brute", "dir": _dirs.pick_random(), "wave": false})
+		_queue.append({"t": length * w + 1.0, "kind": "spitter" if n == 1 else "brute", "dir": _dirs.pick_random(), "wave": false})
 	if n >= 2 and randf() < 0.25:
 		_queue.append({"t": length * 0.6, "kind": "boss", "dir": _dirs.pick_random(), "wave": false})
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
 
 
 func _roll(n: int) -> String:
+	if n == 1:
+		return "spitter" if randf() < 0.18 else "ghoul"
 	var weights := {"ghoul": 60.0, "stalker": 30.0, "spitter": 10.0 + 6.0 * n, "brute": -6.0 + 6.0 * n}
 	var sum := 0.0
 	for k: String in weights:
@@ -228,18 +232,17 @@ func _die(eid: int) -> void:
 	var e: Enemy = all[eid]
 	all.erase(eid)
 	Game.inst.gain_mastery(Progress.KILL_POINTS.get(e.kind, 2))
-	if e.kind == "boss":
-		Sfx.at("boss", e.center(), 4.0, 0.75, 120.0)
-	else:
-		Sfx.at("die", e.center(), 0.0, 0.75 if e.kind == "brute" else 1.0)
+	Sfx.at(e.kind + "_fall", e.center(), 0.0, 1.0, 120.0 if e.kind == "boss" else 45.0)
 	Game.inst.fx.burst(e.center(), e.def().color)
 	e.dead = true
 	e.collision_layer = 0
 	e.set_physics_process(false)
 	e._bar.hide()
 	var t := e.create_tween()
-	t.tween_property(e._vis, "rotation:x", 1.4, 0.25)
-	t.parallel().tween_property(e._vis, "scale", Vector3(1, 0.15, 1), 0.35)
+	var duration := 0.56 if e.kind in ["boss", "brute"] else 0.34
+	t.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(e._vis, "rotation:z" if e.kind == "stalker" else "rotation:x", 1.35, duration)
+	t.tween_property(e._vis, "position:y", -float(e.def().height)*0.46, 0.24)
 	t.tween_callback(e.queue_free)
 
 
