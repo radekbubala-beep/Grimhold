@@ -6,12 +6,33 @@ const COUNTS := {"tree": 150, "rock": 60, "bush": 50, "herb": 30, "iron": 18, "c
 ## Lying on the ground, gathered by hand. Half of them near the start, where the first tools are made.
 const LITTER := {"branch": 150, "pebble": 120}
 const LITTER_NEAR := 32.0
+## Nothing grows in the clearing round the start; the artifact stands there.
+const START_CLEAR := 9.0
+## Woods: trees grow in stands (three of them close to the start), a few stand alone in the meadows.
+const GROVES := 10
+const GROVES_NEAR := 3
+const LONE_TREES := 0.12
+## Rock outcrops: in the foothills under the cliffs, by the ruins, two near the start.
+const OUTCROPS := 15
+## Iron shows in outcrops at least this far out; cursed crystal grows by the far ruins.
+const IRON_MIN := 24.0
+const CRYSTAL_MIN := 38.0
+## How much room a thing needs: two of them stand at least the sum of their radii apart.
+const ROOM := {"tree": 1.3, "rock": 1.3, "iron": 1.3, "crystal": 1.3, "bush": 0.8, "herb": 0.5, "branch": 0.4, "pebble": 0.4}
+## Fallen wood lies under the crown, loose stones as scree at the foot of a rock.
+const UNDER_TREE := Vector2(1.8, 3.2)
+const SCREE := Vector2(1.8, 3.6)
 
 var nodes: Array[ResNode] = []
+## Where the woods (x, z, radius), outcrops and ruins of this map are: the Poligon jumps to them.
+var groves: Array[Vector3] = []
+var outcrops: Array[Vector2] = []
+var ruin_sites: Array[Vector2] = []
 ## Server only: where weak points move to.
 var _rng := RandomNumberGenerator.new()
 var nav := AStarGrid2D.new()
 var _weights := {}  ## structure sid -> {cells, w}
+var _taken := {}  ## Vector2i bucket of 4 m -> [Vector3(x, z, room)]
 
 
 func generate(match_seed: int) -> void:
@@ -24,35 +45,185 @@ func generate(match_seed: int) -> void:
 	_ground(h)
 	_cliffs(rng, h)
 	_ruins(rng)
-	var taken: Array[Vector2] = []
-	for kind: String in COUNTS:
-		var min_r := 45.0 if kind == "crystal" else (24.0 if kind == "iron" else 9.0)
-		var placed := 0
-		var tries := 0
-		while placed < COUNTS[kind] and tries < 4000:
-			tries += 1
-			var p := Vector2(rng.randf_range(-h + 5, h - 5), rng.randf_range(-h + 5, h - 5))
-			if p.length() < min_r or _crowded(p, taken) or nav.is_point_solid(cell(Vector3(p.x, 0, p.y))):
-				continue
-			taken.append(p)
-			placed += 1
-			_node(kind, p, rng)
+	_woods(rng, h)
+	_rocks(rng, h)
+	_ores(rng, h)
+	_undergrowth(rng, h)
+	_litter(rng, h)
+
+
+## Trees first (tests take nodes[0] for a tree): stands with denser middles, then the lone ones.
+func _woods(rng: RandomNumberGenerator, h: int) -> void:
+	var tries := 0
+	while groves.size() < GROVES and tries < 600:
+		tries += 1
+		var near := groves.size() < GROVES_NEAR
+		var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(15.0, 24.0) if near else _anywhere(rng, h, 14.0)
+		var r := rng.randf_range(6.0, 8.5) if near else rng.randf_range(7.0, 11.0)
+		if c.length() - r < START_CLEAR or absf(c.x) > h - 12 or absf(c.y) > h - 12:
+			continue
+		if groves.any(func(g: Vector3) -> bool: return Vector2(g.x, g.y).distance_to(c) < g.z + r + 4.0):
+			continue
+		groves.append(Vector3(c.x, c.y, r))
+	var lone := roundi(COUNTS.tree * LONE_TREES)
+	var placed := _scatter("tree", COUNTS.tree - lone, rng, func() -> Vector2:
+		var g := _pick_grove(rng)
+		return Vector2(g.x, g.y) + Vector2.from_angle(rng.randf() * TAU) * g.z * pow(rng.randf(), 0.7))
+	_scatter("tree", COUNTS.tree - placed, rng, func() -> Vector2: return _anywhere(rng, h, START_CLEAR))
+
+
+## A stand picked by its area, so big woods hold more trees.
+func _pick_grove(rng: RandomNumberGenerator) -> Vector3:
+	var total := 0.0
+	for g in groves:
+		total += g.z * g.z
+	var roll := rng.randf() * total
+	for g in groves:
+		roll -= g.z * g.z
+		if roll <= 0.0:
+			return g
+	return groves.back()
+
+
+## Outcrops share the rocks out evenly, three to five boulders each.
+func _rocks(rng: RandomNumberGenerator, h: int) -> void:
+	var tries := 0
+	while outcrops.size() < OUTCROPS and tries < 600:
+		tries += 1
+		var c: Vector2
+		var i := outcrops.size()
+		if i < 2:
+			c = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(13.0, 26.0)
+		elif i % 2 == 0 and not ruin_sites.is_empty():
+			c = ruin_sites[rng.randi() % ruin_sites.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(7.0, 11.0)
+		else:
+			# Foothills: a band along one of the four cliffs.
+			var along := rng.randf_range(-h + 10, h - 10)
+			var depth := h - rng.randf_range(8.0, 20.0)
+			c = [Vector2(along, -depth), Vector2(along, depth), Vector2(-depth, along), Vector2(depth, along)][rng.randi() % 4]
+		if c.length() < START_CLEAR + 4.0 or groves.any(func(g: Vector3) -> bool: return Vector2(g.x, g.y).distance_to(c) < g.z + 2.0):
+			continue
+		if outcrops.any(func(o: Vector2) -> bool: return o.distance_to(c) < 12.0):
+			continue
+		outcrops.append(c)
+	var k := [0]
+	var placed := _scatter("rock", COUNTS.rock, rng, func() -> Vector2:
+		k[0] += 1
+		return outcrops[k[0] % outcrops.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 4.5))
+	_scatter("rock", COUNTS.rock - placed, rng, func() -> Vector2: return _anywhere(rng, h, START_CLEAR))
+
+
+## Iron veins run through the far outcrops; cursed crystal grows round the far ruins.
+func _ores(rng: RandomNumberGenerator, h: int) -> void:
+	var far := outcrops.filter(func(o: Vector2) -> bool: return o.length() >= IRON_MIN)
+	var placed := 0
+	if not far.is_empty():
+		placed = _scatter("iron", COUNTS.iron, rng, func() -> Vector2:
+			return far[rng.randi() % far.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2.0, 5.5))
+	_scatter("iron", COUNTS.iron - placed, rng, func() -> Vector2:
+		var p := _anywhere(rng, h, IRON_MIN)
+		return p if p.length() >= IRON_MIN else Vector2.INF)
+	var sites := ruin_sites.filter(func(r: Vector2) -> bool: return r.length() >= CRYSTAL_MIN)
+	while sites.size() < 3:
+		var p := _anywhere(rng, h, CRYSTAL_MIN + 6.0)
+		if p.length() >= CRYSTAL_MIN + 6.0:
+			sites.append(p)
+	var spot := func() -> Vector2:
+		var p: Vector2 = sites[rng.randi() % sites.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 7.0)
+		return p if p.length() >= CRYSTAL_MIN else Vector2.INF
+	_scatter("crystal", COUNTS.crystal, rng, spot)
+
+
+## Fibre bushes on the edges of the woods, herbs in small patches in the shade of trees and ruin walls.
+func _undergrowth(rng: RandomNumberGenerator, h: int) -> void:
+	var edge := roundi(COUNTS.bush * 0.85)
+	var placed := _scatter("bush", edge, rng, func() -> Vector2:
+		var g := _pick_grove(rng)
+		return Vector2(g.x, g.y) + Vector2.from_angle(rng.randf() * TAU) * g.z * rng.randf_range(0.9, 1.35))
+	_scatter("bush", COUNTS.bush - placed, rng, func() -> Vector2: return _anywhere(rng, h, 6.0))
+	var trees := _where("tree")
+	var patches: Array[Vector2] = []
+	for i in 12:
+		if i % 3 == 2 and not ruin_sites.is_empty():
+			patches.append(ruin_sites[rng.randi() % ruin_sites.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 5.0))
+		else:
+			patches.append(trees[rng.randi() % trees.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.8, 2.6))
+	placed = _scatter("herb", COUNTS.herb, rng, func() -> Vector2:
+		return patches[rng.randi() % patches.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 1.6))
+	_scatter("herb", COUNTS.herb - placed, rng, func() -> Vector2: return _anywhere(rng, h, 6.0))
+
+
+## Branches under the trees, pebbles as scree round the rocks and as rubble round the ruins.
+## Half of each comes from trees and rocks near the start, where the first tools are made.
+func _litter(rng: RandomNumberGenerator, h: int) -> void:
+	var sources := {"branch": _where("tree"), "pebble": _where("rock")}
+	var ring := {"branch": UNDER_TREE, "pebble": SCREE}
 	for kind: String in LITTER:
+		var all: Array[Vector2] = sources[kind]
+		var near := all.filter(func(p: Vector2) -> bool: return p.length() < LITTER_NEAR - ring[kind].y)
+		var half: int = LITTER[kind] >> 1
 		var placed := 0
-		var tries := 0
-		while placed < LITTER[kind] and tries < 4000:
-			tries += 1
-			var p := Vector2(rng.randf_range(-h + 5, h - 5), rng.randf_range(-h + 5, h - 5))
-			if placed * 2 < LITTER[kind]:
-				p = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, LITTER_NEAR)
-			if p.length() < 4.0 or _crowded(p, taken) or nav.is_point_solid(cell(Vector3(p.x, 0, p.y))):
-				continue
-			taken.append(p)
-			placed += 1
+		if not near.is_empty():
+			placed = _scatter(kind, half, rng, func() -> Vector2: return _around(rng, near, ring[kind]))
+		placed += _scatter(kind, LITTER[kind] - placed, rng, func() -> Vector2:
+			if kind == "pebble" and rng.randf() < 0.2 and not ruin_sites.is_empty():
+				return ruin_sites[rng.randi() % ruin_sites.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, 6.0)
+			return _around(rng, all, ring[kind]))
+		_scatter(kind, LITTER[kind] - placed, rng, func() -> Vector2:
+			return Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, LITTER_NEAR))
+
+
+func _around(rng: RandomNumberGenerator, anchors: Array, ring: Vector2) -> Vector2:
+	return anchors[rng.randi() % anchors.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(ring.x, ring.y)
+
+
+func _where(kind: String) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for n in nodes:
+		if n.kind == kind:
+			out.append(Vector2(n.position.x, n.position.z))
+	return out
+
+
+func _anywhere(rng: RandomNumberGenerator, h: int, min_r: float) -> Vector2:
+	var p := Vector2(rng.randf_range(-h + 5, h - 5), rng.randf_range(-h + 5, h - 5))
+	return p if p.length() >= min_r else Vector2.INF
+
+
+## Places up to `count` of `kind` at points `spot` proposes (INF = no proposal); returns how many fitted.
+func _scatter(kind: String, count: int, rng: RandomNumberGenerator, spot: Callable) -> int:
+	var placed := 0
+	var tries := 0
+	while placed < count and tries < count * 80:
+		tries += 1
+		var p: Vector2 = spot.call()
+		if _fits(kind, p):
 			_node(kind, p, rng)
+			placed += 1
+	return placed
+
+
+func _fits(kind: String, p: Vector2) -> bool:
+	var h := Tuning.MAP_HALF - 5
+	if not p.is_finite() or absf(p.x) > h or absf(p.y) > h:
+		return false
+	if p.length() < (4.0 if LITTER.has(kind) else START_CLEAR) or nav.is_point_solid(cell(Vector3(p.x, 0, p.y))):
+		return false
+	var r: float = ROOM[kind]
+	var b := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for t: Vector3 in _taken.get(b + Vector2i(dx, dz), []):
+				if Vector2(t.x, t.y).distance_to(p) < t.z + r:
+					return false
+	return true
 
 
 func _node(kind: String, p: Vector2, rng: RandomNumberGenerator) -> void:
+	var b := Vector2i(floori(p.x / 4.0), floori(p.y / 4.0))
+	if not _taken.has(b):
+		_taken[b] = []
+	_taken[b].append(Vector3(p.x, p.y, ROOM[kind]))
 	var n := ResNode.new()
 	n.name = "R%d" % nodes.size()
 	n.setup(nodes.size(), kind, rng)
@@ -61,13 +232,6 @@ func _node(kind: String, p: Vector2, rng: RandomNumberGenerator) -> void:
 	nodes.append(n)
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), true)
-
-
-func _crowded(p: Vector2, taken: Array[Vector2]) -> bool:
-	for t in taken:
-		if t.distance_squared_to(p) < 6.0:
-			return true
-	return false
 
 
 func _static(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
@@ -104,6 +268,7 @@ func _ruins(rng: RandomNumberGenerator) -> void:
 	for i in 7:
 		var a := i * TAU / 7.0 + rng.randf_range(-0.25, 0.25)
 		var c := Vector3(cos(a), 0, sin(a)) * rng.randf_range(22.0, 60.0)
+		ruin_sites.append(Vector2(c.x, c.z))
 		for j in rng.randi_range(3, 5):
 			var size := Vector3(rng.randf_range(0.8, 3.0), rng.randf_range(1.0, 4.0), rng.randf_range(0.8, 1.4))
 			var p := c + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4))

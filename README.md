@@ -36,6 +36,16 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
   `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Podpowiedź przy celowaniu pokazuje procent, który
   został, i „celuj w świecący znak”; trafienie w znak sypie złotymi iskrami i brzmi wyżej.
+- **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).
+  Drzewa rosną w 10 lasach o gęstszym środku (trzy blisko startu), tylko co ósme stoi samotnie na łące, a wokół artefaktu
+  jest pusta polana (9 m). Gałązki leżą pod koronami drzew (1,8–3,2 m od pnia), kamyki jako piarg u stóp skał i jako
+  gruz przy ruinach; połowa jednych i drugich pochodzi od drzew i skał najbliżej startu, gdzie robi się pierwsze
+  narzędzia. Skały tworzą 15 skałek po 3–5 głazów: u podnóża klifów, przy ruinach i dwie przy starcie. Żelazo to żyły w
+  dalekich skałkach (od 24 m), przeklęty kryształ rośnie przy dalekich ruinach (od 38 m), krzewy włókna stoją na skraju
+  lasów, a zioła w małych kępkach w cieniu drzew i murów. Każda rzecz ma swój promień miejsca (`World.ROOM`), więc
+  gałązka może leżeć pod drzewem, ale dwa drzewa nie wrosną w siebie. Poligon (Przedmioty → Rozkład surowców) przenosi
+  do najbliższego lasu, skałki, żyły żelaza i kryształów, a sandbox sprawdza, że gałązki leżą pod drzewami, kamyki pod
+  skałami, drzewa w lasach, a krzewy na ich skraju.
 - **Trzy klasy.** Wojownik jest łatwy, łucznik musi robić strzały, mag robi mikstury many.
 - **Odblokowania zamiast procentów.** Każde odblokowanie to nowa umiejętność, budowla, przedmiot albo mechanika.
 - **Drzewko progresji.** Wspólne dla konta, kupowane za popiół dusz. Gałęzie: Twierdza, Rzemiosło, Klątwa.

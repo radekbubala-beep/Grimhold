@@ -889,6 +889,12 @@ func _tab_items() -> void:
 	f = _flow(v)
 	_btn(f, "Odnów wszystkie surowce", regrow_all)
 	_btn(f, "Pokaż słabe punkty", show_weak_points)
+	_head(v, "Rozkład surowców: idź do najbliższego miejsca")
+	f = _flow(v)
+	_btn(f, "Las (gałązki pod drzewami)", func() -> void: go_to_resource("tree"))
+	_btn(f, "Skałki (kamyki u podnóża)", func() -> void: go_to_resource("rock"))
+	_btn(f, "Żyła żelaza", func() -> void: go_to_resource("iron"))
+	_btn(f, "Kryształy przy ruinach", func() -> void: go_to_resource("crystal"))
 	_head(v, "Obrażenia ciosu w słaby punkt")
 	_choice(v, [1, 2, 3, 5], ["×1 (wyłączone)", "×2", "×3 (gra)", "×5"], ResNode.weak_dmg, func(x: int) -> void: ResNode.weak_dmg = x)
 	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:
@@ -1452,6 +1458,21 @@ func regrow_all() -> void:
 		elif n.hp < n.hits():
 			n.hp = n.hits()
 			w._hit_fx.rpc(n.rid, n.hp, Vector2.INF, false)
+
+
+## Jumps next to the closest living resource of a kind, a few steps out, facing it.
+func go_to_resource(kind: String) -> ResNode:
+	var best: ResNode = null
+	for n in _game().world.nodes:
+		if n.kind == kind and n.alive and (best == null
+				or n.global_position.distance_squared_to(_me().global_position) < best.global_position.distance_squared_to(_me().global_position)):
+			best = n
+	if best != null:
+		var away := (_me().global_position - best.global_position) * Vector3(1, 0, 1)
+		var spot := best.global_position + (away.normalized() if away.length() > 0.1 else Vector3.BACK) * 3.5
+		teleport(spot)
+		_me().yaw = atan2(-(best.global_position.x - spot.x), -(best.global_position.z - spot.z))
+	return best
 
 
 ## Puts a weak point on every tree and rock within 30 m, facing you, without striking them.

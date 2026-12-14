@@ -531,6 +531,7 @@ func _sandbox() -> void:
 	t.go_day()
 	ok(g.phase == Game.Phase.DAY, "powrot do dnia")
 
+	await _resource_layout(g, t, p)
 	await _weak_points(g, t, p)
 
 	var ghoul_hp: int = Bestiary.DB.ghoul.hp
@@ -566,6 +567,68 @@ func _sandbox() -> void:
 	ok(normal.tools == null and not Devtools.on("god"), "zwykla gra bez narzedzi")
 	print("RESULT %d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+## Resources lie where they make sense: woods with a clearing round the start, branches under the trees,
+## scree under the rocks, iron in the far outcrops, crystal by the far ruins, bushes on the edges of the woods.
+func _resource_layout(g: Game, t: Devtools, p: Player) -> void:
+	var w := g.world
+	var by := {}
+	for n in w.nodes:
+		if not by.has(n.kind):
+			by[n.kind] = []
+		by[n.kind].append(Vector2(n.position.x, n.position.z))
+	var counts_ok := true
+	for d: Dictionary in [World.COUNTS, World.LITTER]:
+		for kind: String in d:
+			counts_ok = counts_ok and by.get(kind, []).size() == d[kind]
+	ok(counts_ok, "wszystkie surowce na mapie: %s" % [by.keys().map(func(k: String) -> String: return "%s %d" % [k, by[k].size()])])
+	var share := func(kind: String, good: Callable) -> float:
+		return by[kind].filter(good).size() / float(by[kind].size())
+	var near_any := func(q: Vector2, list: Array, r: float) -> bool:
+		return list.any(func(a: Vector2) -> bool: return a.distance_to(q) <= r + 0.01)
+	var clear := w.nodes.all(func(n: ResNode) -> bool: return not n.is_big() or n.position.length() >= World.START_CLEAR)
+	ok(clear and w.groves.size() == World.GROVES, "polana przy starcie, %d lasow" % w.groves.size())
+	var in_wood: float = share.call("tree", func(q: Vector2) -> bool:
+		return w.groves.any(func(gr: Vector3) -> bool: return Vector2(gr.x, gr.y).distance_to(q) <= gr.z + 0.01))
+	ok(in_wood >= 0.8, "drzewa rosna w lasach (%d%%)" % roundi(in_wood * 100))
+	var under: float = share.call("branch", func(q: Vector2) -> bool: return near_any.call(q, by.tree, World.UNDER_TREE.y))
+	ok(under >= 0.95, "galazki leza pod drzewami (%d%%)" % roundi(under * 100))
+	var scree: float = share.call("pebble", func(q: Vector2) -> bool:
+		return near_any.call(q, by.rock, World.SCREE.y) or near_any.call(q, w.ruin_sites, 6.5))
+	ok(scree >= 0.95, "kamyki pod skalami i przy ruinach (%d%%)" % roundi(scree * 100))
+	var veins: float = share.call("iron", func(q: Vector2) -> bool: return q.length() >= World.IRON_MIN and near_any.call(q, w.outcrops, 5.5))
+	ok(veins >= 0.9, "zelazo w dalekich skalkach (%d%%)" % roundi(veins * 100))
+	ok(by.crystal.all(func(q: Vector2) -> bool: return q.length() >= World.CRYSTAL_MIN), "krysztaly daleko od startu")
+	var edge: float = share.call("bush", func(q: Vector2) -> bool:
+		return w.groves.any(func(gr: Vector3) -> bool:
+			var d := Vector2(gr.x, gr.y).distance_to(q)
+			return d >= gr.z * 0.85 and d <= gr.z * 1.4))
+	ok(edge >= 0.7, "krzewy na skraju lasu (%d%%)" % roundi(edge * 100))
+	for kind: String in ["tree", "rock", "iron", "crystal"]:
+		p.global_position = Vector3(0, 0.1, 0)
+		var n := t.go_to_resource(kind)
+		await frames(2)
+		ok(n != null and n.kind == kind and p.global_position.distance_to(n.global_position) < 4.5, "poligon: idz do " + kind)
+		if _out != "" and kind == "tree":
+			await secs(0.4)
+			await shot("grove")
+	p.global_position = Vector3(0, 0.1, 3)
+
+
+## The resource matching `want` whose nearest big neighbour is farthest away.
+func _loneliest(g: Game, want: Callable) -> ResNode:
+	var best: ResNode = null
+	var room := -1.0
+	for n: ResNode in g.world.nodes.filter(want):
+		var gap := INF
+		for o in g.world.nodes:
+			if o != n and o.is_big():
+				gap = minf(gap, o.position.distance_to(n.position))
+		if gap > room:
+			room = gap
+			best = n
+	return best
 
 
 ## Trees and rocks: slow to fell, a big pile at the end, a weak point that moves after each strike on it.
@@ -604,11 +667,8 @@ func _weak_points(g: Game, t: Devtools, p: Player) -> void:
 		await frames(1)
 	ok(not tree.alive and p.inv.box.count("wood") == wood + ResNode.KINDS.tree.n, "drzewo scinane w znaki: %d ciosow zamiast %d" % [blows, tree.hits()])
 	ok(not tree._mark.visible, "sciete drzewo bez znaku")
-	var rock: ResNode = null
-	for n in g.world.nodes:
-		if n.kind == "rock" and n.alive:
-			rock = n
-			break
+	# Rocks stand in outcrops: take the loneliest one, so the aim ray below cannot clip a neighbour.
+	var rock := _loneliest(g, func(n: ResNode) -> bool: return n.kind == "rock" and n.alive)
 	p.global_position = rock.global_position + Vector3(0, 0.1, 2.0)
 	await frames(2)
 	g.world.req_hit.rpc_id(1, rock.rid, "pick")
@@ -626,7 +686,7 @@ func _weak_points(g: Game, t: Devtools, p: Player) -> void:
 	ok(rock.hp == hp - 1, "poligon: mnoznik slabego punktu")
 	ResNode.weak_dmg = 3
 	# Aimed at the glowing mark, the real aim ray (it hits the collision shape) counts as a weak-point blow.
-	for n: ResNode in [rock, g.world.nodes.filter(func(x: ResNode) -> bool: return x.kind == "tree" and x.weak.is_finite())[0]]:
+	for n: ResNode in [rock, _loneliest(g, func(x: ResNode) -> bool: return x.kind == "tree" and x.weak.is_finite())]:
 		var face := n.to_global(n.weak_spot(n.weak))
 		var out := ((face - n.global_position) * Vector3(1, 0, 1)).normalized()
 		p.global_position = Vector3(face.x, 0.1, face.z) + out * 1.8
