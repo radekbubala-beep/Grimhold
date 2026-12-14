@@ -44,7 +44,7 @@ func fort(g: Game, c: Vector3) -> void:
 	g.structures.place("workbench", c + Vector3(-2.6, 0.15, 0), PI / 2)
 	g.structures.place("forge", c + Vector3(2.6, 0.15, 0.6), -PI / 2)
 	g.structures.place("chest", c + Vector3(2.6, 0.15, -1.2), -PI / 2)
-	g.structures.place("stairs", c + Vector3(0, 0, -4.5), 0.0)
+	g.structures.place("stairs", c + Vector3(0, 0, -1.5 * Parts.MODULE), 0.0)
 
 
 func begin(cls: String) -> Game:

@@ -387,24 +387,28 @@ func save_fort() -> void:
 			out.append([s.part, s.position.x, s.position.y, s.position.z, s.rotation.y, s.support])
 	var f := FileAccess.open(FORT_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"pieces": out}))
+		f.store_string(JSON.stringify({"pieces": out, "module": Parts.MODULE, "storey": Parts.STOREY}))
 	_game().hud.toast("Zapisano układ: %d elementów" % out.size() if f else "Nie udało się zapisać układu")
 
 
 func load_fort() -> void:
 	var f := FileAccess.open(FORT_PATH, FileAccess.READ)
 	var data: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	if data is Array:
-		# Original layouts used 2 m bays around the artifact. Preserve offsets above each floor.
+	# Legacy arrays used 2 m bays. The first dictionary format used 3 m bays.
+	var module := 2.0
+	var storey := 2.0
+	if data is Dictionary:
+		module = data.get("module", 3.0)
+		storey = data.get("storey", 3.5)
+		data = data.get("pieces")
+	if data is Array and module > 0 and storey > 0:
 		var origin := _game().structures.heart().position
 		for piece: Array in data:
 			if piece.size() != 6:
 				continue
-			piece[1] = origin.x + (piece[1] - origin.x) * Parts.MODULE / 2.0
-			piece[3] = origin.z + (piece[3] - origin.z) * Parts.MODULE / 2.0
-			piece[2] += floorf((piece[2] + 0.01) / 2.0) * (Parts.STOREY - 2.0)
-	elif data is Dictionary:
-		data = data.get("pieces")
+			piece[1] = origin.x + (piece[1] - origin.x) * Parts.MODULE / module
+			piece[3] = origin.z + (piece[3] - origin.z) * Parts.MODULE / module
+			piece[2] += floorf((piece[2] + 0.01) / storey) * (Parts.STOREY - storey)
 	if not data is Array:
 		_game().hud.toast("Nie ma zapisanego układu")
 		return

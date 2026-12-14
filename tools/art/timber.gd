@@ -6,6 +6,7 @@ const PINE := Color("b9773d")
 const BEAM := Color("754126")
 const PEG := Color("513326")
 const ROPE := Color("e4b46a")
+const IRON := Color("45404a")
 const MATERIAL := preload("res://models/timber/pine.tres")
 const ACROSS := Basis(Vector3.BACK, PI / 2.0)
 const FLAT := Basis(Vector3.RIGHT, PI / 2.0)
@@ -77,14 +78,14 @@ func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, be
 		_surface.add_vertex(at + basis * p)
 
 
-func _fitting(mesh: PrimitiveMesh, at: Vector3, tint: Color) -> void:
+func _fitting(mesh: PrimitiveMesh, at: Vector3, tint: Color, basis := FLAT) -> void:
 	var arrays := mesh.get_mesh_arrays()
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	_surface.set_color(tint.srgb_to_linear())
 	_surface.set_uv(Vector2.ZERO)
 	_surface.set_uv2(Vector2.ZERO)
 	for i: int in arrays[Mesh.ARRAY_INDEX]:
-		_surface.add_vertex(at + FLAT * vertices[i])
+		_surface.add_vertex(at + basis * vertices[i])
 
 
 func _peg(x: float, y: float, z: float, tint := PEG, radius := 0.033) -> void:
@@ -105,11 +106,34 @@ func _brace(a: Vector2, b: Vector2, z: float, width: float, depth: float) -> voi
 
 func _post(x: float, height: float, width: float) -> void:
 	_plank(Vector3(x, height * 0.5, 0), Vector3(width, height, 0.30), BEAM)
-	for y: float in [0.37, height - 0.27]:
+	for y: float in [0.30, height - 0.24]:
 		for i in 4:
-			var binding := Vector3(x, y + (i - 1.5) * 0.041, 0)
-			_plank(binding, Vector3(width - 0.002, 0.041, 0.334), ROPE.darkened(i * 0.045),
-				Basis(Vector3.BACK, 0.027), 0.012, false)
+			_wrap(Vector3(x, y + (i - 1.5) * 0.036, 0), width, ROPE.darkened(i * 0.045))
+
+
+## Sweep a round cord along the four faces and around the bevels of the post.
+func _wrap(center: Vector3, width: float, tint: Color) -> void:
+	var rings := []
+	for corner in 4:
+		var quadrant := Vector2.from_angle(PI / 4.0 - corner * PI / 2.0).sign()
+		var pivot := center + Vector3(quadrant.x * (width * 0.5 - 0.023), 0, quadrant.y * 0.127)
+		for step in 3:
+			var outward := Vector3.BACK.rotated(Vector3.UP, (corner + step * 0.5) * PI / 2.0)
+			var ring := PackedVector3Array()
+			for k in 6:
+				var angle := k * TAU / 6.0
+				ring.append(pivot + outward * (0.036 + 0.019 * cos(angle)) + Vector3.UP * 0.02 * sin(angle))
+			rings.append(ring)
+	_surface.set_color(tint.srgb_to_linear())
+	_surface.set_uv(Vector2.ZERO)
+	_surface.set_uv2(Vector2.ZERO)
+	for i in rings.size():
+		var a: PackedVector3Array = rings[i]
+		var b: PackedVector3Array = rings[(i + 1) % rings.size()]
+		for k in 6:
+			var j := (k + 1) % 6
+			for point: Vector3 in [a[k], a[j], b[j], a[k], b[j], b[k]]:
+				_surface.add_vertex(point)
 
 
 func _floorboards() -> void:
@@ -157,14 +181,15 @@ func _wall(window: bool) -> void:
 	for side: float in [-1, 1]:
 		_post(side * (HALF - 0.12), TOP, 0.24)
 		for face: float in [-1, 1]:
-			var start := Vector2(side * 1.31, 2.20)
-			var end := Vector2(side * 0.40, 3.18)
-			_brace(start, end, face * 0.108, 0.175, 0.081)
-			_brace(Vector2(side * 1.31, 0.31), Vector2(side * 0.84, 0.80), face * 0.108, 0.145, 0.081)
-			for t: float in [0.10, 0.89]:
-				var pin := start.lerp(end, t)
-				_peg(pin.x, pin.y, face * 0.15)
-			_peg(side * 1.21, 0.42, face * 0.15)
+			var reach := 0.36 if window else 0.72
+			for vertical: float in [-1, 1]:
+				var rail := TOP - 0.29 if vertical > 0 else 0.29
+				var start := Vector2(side * (HALF - 0.22), rail - vertical * reach)
+				var end := Vector2(side * (HALF - 0.22 - reach), rail)
+				_brace(start, end, face * 0.12, 0.148, 0.085)
+				for t: float in [0.12, 0.88]:
+					var pin := start.lerp(end, t)
+					_peg(pin.x, pin.y, face * 0.169)
 
 
 func _frame(part: String) -> void:
@@ -179,12 +204,22 @@ func _frame(part: String) -> void:
 		_panel(side * (HALF + jamb) * 0.5, HALF - jamb - 0.18, 0, head)
 		_post(side * (jamb + 0.11), head, 0.22)
 		_post(side * (HALF - 0.10), head, 0.20)
+	for y: float in [0.60, head - 0.53]:
+		_plank(Vector3(-jamb - 0.09, y, 0.166), Vector3(0.18, 0.13, 0.04), IRON, Basis.IDENTITY, 0.01, false)
+		_peg(-jamb - 0.13, y, 0.19, ROPE, 0.021)
+		var pin := CylinderMesh.new()
+		pin.top_radius = 0.044
+		pin.bottom_radius = 0.044
+		pin.height = 0.23
+		pin.radial_segments = 10
+		pin.rings = 0
+		_fitting(pin, Vector3(-jamb, y, 0.15), IRON, Basis.IDENTITY)
 	for face: float in [-1, 1]:
 		for side: float in [-1, 1]:
-			_brace(Vector2(0, TOP - 0.07), Vector2(side * 0.79, head + 0.08), face * 0.16, 0.105, 0.067)
-		_plank(Vector3(0, head + 0.20, face * 0.166), Vector3(0.218, 0.218, 0.08),
+			_brace(Vector2(0, TOP - 0.07), Vector2(side * (jamb - 0.04), head + 0.08), face * 0.16, 0.105, 0.067)
+		_plank(Vector3(0, head + 0.16, face * 0.166), Vector3(0.174, 0.174, 0.08),
 			ROPE, Basis(Vector3.BACK, PI / 4.0), 0.018, false)
-		_peg(0, head + 0.20, face * 0.213, PEG, 0.048)
+		_peg(0, head + 0.16, face * 0.213, PEG, 0.048)
 
 
 ## Both leaves of the gate use this mesh. The right leaf turns 180 degrees about Y.
@@ -214,31 +249,35 @@ func _leaf(part: String) -> void:
 		_brace(Vector2(outer + 0.10, bottom), Vector2(inner, top), face * 0.083, 0.14, 0.071)
 		for y: float in [bottom, top]:
 			_plank(Vector3(0, y, face * 0.107), Vector3(0.168, width - 0.08, 0.09), BEAM, ACROSS)
-			for x: float in [outer + 0.17, 0, inner - 0.10]:
+			if not gate and face > 0:
+				_plank(Vector3(outer + 0.12, y, 0.167), Vector3(0.44, 0.098, 0.038), IRON, Basis.IDENTITY, 0.01, false)
+				_peg(outer + 0.25, y, 0.19, ROPE, 0.023)
+				_peg(outer + 0.02, y, 0.19, ROPE, 0.023)
+			for x: float in [0, inner - 0.10]:
 				_peg(x, y, face * 0.16, PEG if gate else ROPE, 0.029)
 		if gate:
 			var x := inner - 0.15
-			_plank(Vector3(x, 1.66, face * 0.096), Vector3(0.155, 0.155, 0.065),
+			_plank(Vector3(x, 1.36, face * 0.096), Vector3(0.155, 0.155, 0.065),
 				PEG, Basis(Vector3.BACK, PI / 4.0), 0.014, false)
-			_peg(x, 1.66, face * 0.141, ROPE, 0.048)
+			_peg(x, 1.36, face * 0.141, ROPE, 0.048)
 			var pull := TorusMesh.new()
 			pull.inner_radius = 0.077
 			pull.outer_radius = 0.12
 			pull.rings = 16
 			pull.ring_segments = 6
-			_fitting(pull, Vector3(x, 1.57, face * 0.158), ROPE)
+			_fitting(pull, Vector3(x, 1.27, face * 0.158), ROPE)
 		else:
 			var knob := SphereMesh.new()
 			knob.radius = 0.074
 			knob.height = 0.148
 			knob.radial_segments = 10
 			knob.rings = 5
-			_fitting(knob, Vector3(inner - 0.13, 1.24, face * 0.117), ROPE)
+			_fitting(knob, Vector3(inner - 0.13, 1.11, face * 0.117), ROPE)
 
 
 func _stairs() -> void:
 	var size: Vector3 = Parts.DB.stairs.size
-	var steps := 16
+	var steps := 13
 	var rise := (size.y + Parts.BOARD) / steps
 	var run := size.z / steps
 	var tread := 0.071

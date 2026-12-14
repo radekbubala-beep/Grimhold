@@ -1,9 +1,9 @@
 class_name Parts
 ## `node` = needs that unlock of the progression tree (Progress.TREE).
-## Buildable pieces. Origin = bottom centre. Modules follow a 3 m lattice so snap points line up.
+## Buildable pieces. Origin = bottom centre. Modules follow a 2.5 m lattice so snap points line up.
 
-const MODULE := 3.0
-const STOREY := 3.5
+const MODULE := 2.5
+const STOREY := 2.75
 const BOARD := 0.15
 const WALL_SIZE := Vector3(MODULE, STOREY, 0.30)
 const SLIT_WIDTH := 1.5
@@ -19,10 +19,10 @@ static var DB: Dictionary = {
 	"wall_stone": {"name": "Mur kamienny", "cat": 0, "cost": {"stone": 8}, "hp": 600, "size": Vector3(MODULE, STOREY, 0.4),
 		"snap": "wall", "color": Color("83868a"), "blocks": true, "icon": "wall"},
 	"door": {"name": "Drzwi", "cat": 0, "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
-		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "door", "opening": Vector2(1.7, 2.85)},
+		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "door", "opening": Vector2(1.4, 2.2)},
 	"gate": {"name": "Duża brama", "cat": 0, "cost": {"wood": 9}, "hp": 280, "size": WALL_SIZE,
-		"snap": "wall", "color": Color("7a6244"), "blocks": true, "icon": "gate", "opening": Vector2(MODULE, 3.2)},
-	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 6}, "hp": 180, "size": Vector3(1.8, STOREY, MODULE),
+		"snap": "wall", "color": Color("7a6244"), "blocks": true, "icon": "gate", "opening": Vector2(MODULE, 2.45)},
+	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 6}, "hp": 180, "size": Vector3(1.55, STOREY, MODULE),
 		"snap": "stairs", "color": Color("8b7558"), "blocks": true, "icon": "stairs"},
 	"spikes": {"name": "Kolce", "cat": 0, "cost": {"wood": 6}, "hp": 160, "size": Vector3(2, 0.9, 0.9),
 		"snap": "wall_low", "color": Color("6e5a42"), "blocks": true, "icon": "spikes"},

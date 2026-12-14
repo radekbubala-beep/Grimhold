@@ -6,13 +6,14 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 ## Pomysły i zasady (aktualizowane przy każdej zmianie)
 
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
-- **Proporcje budowli (14.12.2026).** Kapsuła gracza ma 1,70 m. Podłoga ma 3 × 3 m i 15 cm grubości,
-  ściana 3 × 3,50 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.
-  Drzwi (7 drewna) dają przejście 1,70 × 2,85 m nad podłogą, duża brama (9 drewna) otwiera oba skrzydła
-  na 3 × 3,20 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
-  Schody mają 1,80 m szerokości i 16 stopni. Zajmują środek pola i dochodzą do powierzchni podłogi piętra.
+- **Proporcje budowli (14.12.2026).** Kapsuła gracza ma 1,70 m. Podłoga ma 2,50 × 2,50 m i 15 cm grubości,
+  ściana 2,50 × 2,75 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.
+  Drzwi (7 drewna) dają przejście 1,40 × 2,20 m nad podłogą, duża brama (9 drewna) otwiera oba skrzydła
+  na 2,50 × 2,45 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
+  Schody mają 1,55 m szerokości i 13 stopni. Zajmują środek pola i dochodzą do powierzchni podłogi piętra.
   Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
-  ze starej siatki 2 m względem artefaktu.
+  z siatek 2 i 3 m względem artefaktu. Górne i dolne zastrzały są lustrzane, sznur okala wszystkie
+  cztery strony słupa, a dwa nitowane zawiasy łączą skrzydło drzwi z ościeżnicą.
 - **Drewno (14.12.2026).** Wybrany styl [A · Leśna osada](art/concepts/timber/pine.jpg) jest wzorem dla większości
   drewnianych budowli. Jasne deski mają różną szerokość, ścięte krawędzie, słoje i sęki. Ciemniejsze słupy i ukośne
   podpory łączą drewniane kołki i jasne wiązania. Ten zestaw obejmuje ścianę pełną, strzelnicę, drzwi, dwuskrzydłową
