@@ -1,6 +1,7 @@
 class_name Classes
-## The three prototype classes. `pool` lists every ability: the first one is known from the start, the others are nodes of
-## the class mastery tree (see Mastery). A player brings at most ABILITY_SLOTS of them.
+## The three prototype classes. `pool` lists every ability: the others are nodes of the class mastery tree (see Mastery), the
+## first one comes with the first node bought. A new player starts with no ability at all. A player brings at most
+## ABILITY_SLOTS of them.
 
 ## Order on every class list. The screens hold 12 classes without scrolling; a new one needs no change there.
 ## Not a constant, so tests can add classes.
@@ -61,9 +62,13 @@ static var ABIL: Dictionary = {
 }
 
 
-## perks: nodes of the mastery tree the player owns.
+## perks: nodes of the mastery tree the player owns. Nothing at the start; the first node also teaches the class's first
+## ability (Szarża, Wielostrzał, Lodowa nova).
 static func unlocked(cls: String, perks: Array) -> Array:
-	return DB[cls].pool.slice(0, 1) + perks.filter(func(id: Variant) -> bool: return id in DB[cls].pool)
+	var own := perks.filter(func(id: Variant) -> bool: return id in Mastery.all_nodes(cls))
+	if own.is_empty():
+		return []
+	return DB[cls].pool.slice(0, 1) + own.filter(func(id: Variant) -> bool: return id in DB[cls].pool)
 
 
 static func default_abilities(cls: String, perks: Array) -> Array:

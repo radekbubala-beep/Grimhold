@@ -238,7 +238,8 @@ func _show_side() -> void:
 		var level := Settings.mastery_level(cls)
 		_side.add_child(UI.label("Następny punkt: maestria %d" % (level + 1) if level < Progress.MASTERY.size() else "Wydano wszystkie punkty.", 17, UI.DIM))
 	if way < 0:
-		_side.add_child(UI.wrap(UI.label("To wybór podklasy: %s. Druga droga się zamknie." % p.name, 17, UI.DIM), 390))
+		var first: String = Classes.ABIL[Classes.DB[cls].pool[0]].name
+		_side.add_child(UI.wrap(UI.label("To wybór podklasy: %s. Druga droga się zamknie. Razem z nim poznasz też: %s." % [p.name, first], 17, UI.DIM), 390))
 
 
 ## Nothing picked yet: what the two subclasses are about.
@@ -278,14 +279,18 @@ class Web:
 				_link(center(), spot(id), color, id in owned)
 			for r: String in req:
 				_link(spot(r), spot(id), color, id in owned and r in owned)
+		# Not known at the start: it comes with the first node of either subclass.
 		var first: Dictionary = Classes.ABIL[Classes.DB[cls].pool[0]]
+		var known := not owned.is_empty()
 		var c := center()
-		var tint: Color = Classes.DB[cls].color
+		var tint: Color = Classes.DB[cls].color if known else UI.LINE
 		draw_circle(c, 52.0, UI.PANEL, true, -1.0, true)
 		draw_arc(c, 52.0, 0.0, TAU, 64, tint, 3.0, true)
-		Icons.draw(self, first.icon, Rect2(c - Vector2.ONE * 32.0, Vector2.ONE * 64.0), tint.lightened(0.35))
+		Icons.draw(self, first.icon, Rect2(c - Vector2.ONE * 32.0, Vector2.ONE * 64.0), tint.lightened(0.35) if known else UI.DIM.darkened(0.3))
 		var font := get_theme_default_font()
-		draw_string(font, c + Vector2(-150, 76), first.name, HORIZONTAL_ALIGNMENT_CENTER, 300, 17, UI.BONE)
+		draw_string(font, c + Vector2(-150, 76), first.name, HORIZONTAL_ALIGNMENT_CENTER, 300, 17, UI.BONE if known else UI.DIM)
+		if not known:
+			draw_string(font, c + Vector2(-150, 98), "przyjdzie z pierwszym punktem", HORIZONTAL_ALIGNMENT_CENTER, 300, 15, UI.DIM)
 
 	func _link(a: Vector2, b: Vector2, color: Color, lit: bool) -> void:
 		draw_line(a, b, color if lit else UI.LINE, 5.0 if lit else 2.0, true)

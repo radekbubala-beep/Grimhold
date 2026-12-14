@@ -93,21 +93,22 @@ func _run() -> void:
 func _progress_run() -> void:
 	var old: Dictionary = Settings.profile.duplicate(true)
 	Settings.profile.merge({"tree": [], "mastery": {}, "perks": {}, "currency": 70}, true)
-	# Mastery: one ability at the start, points for the tree during the run.
+	# Mastery: no ability at the start, points for the tree during the run.
 	var g := await start("warrior", Classes.DB.warrior.pool)
 	var p := g.me()
-	ok(p.abil == ["charge"] and g.hud._abil.size() == 1, "na start jedna umiejetnosc")
-	ok(not p.act.use_ability(1) and p.act.use_ability(0), "pusty slot nic nie robi")
+	ok(p.abil.is_empty() and g.hud._abil.is_empty(), "na start zadnej umiejetnosci")
+	ok(not p.act.use_ability(0) and not p.act.use_ability(1), "pusty slot nic nie robi")
+	ok(Classes.unlocked("warrior", []).is_empty() and Classes.valid_abilities("warrior", ["charge"], []).is_empty(), "host nie daje umiejetnosci bez wezla")
 	g.gain_mastery(Progress.MASTERY[1])
 	await frames(2)
-	ok(p.abil == ["charge"] and Settings.mastery_points("warrior") == 1, "maestria 2 daje punkt")
+	ok(p.abil.is_empty() and Settings.mastery_points("warrior") == 1, "maestria 2 daje punkt")
 	await tap(KEY_K)
 	ok(g.hud._mastery_screen != null and g.hud.modal(), "K otwiera drzewko maestrii w grze")
 	await press(find_button("Odbicie"))
 	ok(find_button("Wybierz za 1 punkt") == null, "najpierw pierwszy wezel")
 	await press(find_button("Okrzyk bojowy"))
 	await press(find_button("Wybierz za 1 punkt"))
-	ok(p.abil == ["charge", "warcry"] and p.perk("warcry") and g.hud._abil.size() == 2, "wybor dziala od razu w trakcie gry")
+	ok(p.abil == ["charge", "warcry"] and p.perk("warcry") and g.hud._abil.size() == 2, "pierwszy wezel uczy tez Szarzy, dziala od razu w trakcie gry")
 	ok(find_button("Zacznij od nowa") == null, "w trakcie gry nie ma cofania")
 	await tap(KEY_ESCAPE)
 	ok(g.hud._mastery_screen == null and g.hud._pause == null, "Esc zamyka drzewko maestrii")
@@ -755,6 +756,9 @@ func click(button: MouseButton) -> void:
 func _input_run() -> void:
 	var g := await start("archer", Classes.default_abilities("archer", Mastery.path_nodes("archer", 0)))
 	var p := g.me()
+	p.learn(["pierce"])  # Nothing at the start: the first node brings Wielostrzał.
+	await frames(2)
+	ok(p.abil == ["multishot", "pierce"], "pierwszy wezel uczy wielostrzalu")
 	p.yaw = 0.0
 	p.pitch = -0.3  # Beyond arm's reach: nothing to pick up there.
 	await secs(0.5)
@@ -1126,7 +1130,7 @@ func _lobby_run() -> void:
 	await press(at_node("Slot_2"))
 	ok(Net.me().abil == ["meteor", "chain", "nova"], "dwa klikniecia zamieniaja klawisze")
 	await press(find_button("Rozdaj od nowa"))
-	ok(Net.me().perks.is_empty() and Net.me().abil == ["nova"], "rozdanie od nowa zwraca punkty")
+	ok(Net.me().perks.is_empty() and Net.me().abil.is_empty(), "rozdanie od nowa zwraca punkty i umiejetnosci")
 	await press(at_node("Perk_meteor"))
 	ok(Net.me().perks.is_empty(), "dalszy wezel jest zamkniety")
 	await press(at_node("Perk_chain"))

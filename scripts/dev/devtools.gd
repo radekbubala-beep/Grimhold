@@ -601,8 +601,10 @@ func _fill_abilities() -> void:
 		c.queue_free()
 	var p := _me()
 	var known := Classes.unlocked(p.cls, _known(p.cls))
-	# In the order of the mastery tree: the starting one, then each subclass from its first node to its last.
-	_abil_row("Na start", Classes.DB[p.cls].pool.slice(0, 1))
+	# In the order of the mastery tree: the one the first node brings, then each subclass from its first node to its last.
+	_abil_row("Z pierwszym punktem", Classes.DB[p.cls].pool.slice(0, 1).filter(func(id: String) -> bool: return id in known))
+	if known.is_empty():
+		_abil_box.add_child(UI.label("Brak umiejętności: na start gracz nie ma żadnej.", 15, UI.DIM))
 	for i in 2:
 		_abil_row(Mastery.PATHS[p.cls][i].name, Mastery.path_nodes(p.cls, i).filter(func(id: String) -> bool: return id in known))
 

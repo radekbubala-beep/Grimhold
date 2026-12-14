@@ -369,7 +369,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     Źródła (rig, klipy, części) leżą w `art/warrior_src`.
   - Dalej: modele łucznika i maga w stylu wojownika (z tym samym rigiem i dłońmi), więcej skórek i podmiana części na inne siatki.
 
-| Klasa (na start) | Podklasa | Umiejętności | Cechy, działają same |
+| Klasa (z pierwszym punktem) | Podklasa | Umiejętności | Cechy, działają same |
 | --- | --- | --- | --- |
 | Wojownik (Szarża) | **Strażnik**, tank | Okrzyk bojowy, Wstrząs | Odbicie, Niezłomny, Mur tarcz |
 | | **Berserker**, obrażenia z bliska | Wir ostrza, Szał krwi | Krwiopijca, Egzekucja, Rzeź |
