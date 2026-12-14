@@ -34,7 +34,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   ściana 2,50 × 2,75 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.
   Drzwi (7 drewna) dają przejście 1,40 × 2,20 m nad podłogą, duża brama (9 drewna) otwiera oba skrzydła
   na 2,50 × 2,45 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
-  Schody mają 1,55 m szerokości i 13 stopni. Zajmują środek pola i dochodzą do powierzchni podłogi piętra.
+  Schody mają 1,55 m szerokości i 13 stopni. Na podłodze celownik płynnie przesuwa je w bok. Celuj w ścianę,
+  aby dosunąć je do niej równolegle, albo w ostatnie 20 cm krawędzi piętra, by dostawić schody od dołu.
+  Alt pozwala dowolnie przesuwać i obracać schody. Na ziemi stoją pod celownikiem.
   Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
   z siatek 2 i 3 m względem artefaktu. Górne i dolne zastrzały są lustrzane, sznur okala wszystkie
   cztery strony słupa, a dwa nitowane zawiasy łączą skrzydło drzwi z ościeżnicą.
@@ -48,6 +50,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   na jego zewnętrznej krawędzi postaw blanki, a wystające naroża podeprzyj słupami. Narożne baszty
   podnieś o piętro i nakryj każdą dachem wieżowym na jedno pole. Dwie połacie skośne obrócone względem
   siebie o 180° tworzą dach dwuspadowy. Każda wznosi się o pół piętra.
+  Ściana trójkątna (2 drewna) dopasowuje się do wskazanego boku połaci. Półściana (3 drewna, 1,375 m)
+  zamyka środek pod dachem wieżowym. Celuj w jego dolną krawędź. Połacie mają ciemne wiatrownice
+  i belkę przy kalenicy, a dach wieżowy ma ośmiokątne zwieńczenie z mosiężnymi obręczami.
   Drabinę celuj w ścianę lub krawędź górnego podestu. Zostaw nad nią wolne miejsce.
   Idź w stronę szczebli, żeby wejść. Cofaj się przy drabinie, żeby zejść.
   - Gotowe modele są w [models/timber](models/timber). Podgląd pod młotkiem i postawiony element używają tych samych

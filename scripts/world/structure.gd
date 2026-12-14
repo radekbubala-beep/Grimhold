@@ -3,6 +3,8 @@ extends StaticBody3D
 ## One built piece. Lives on every peer; hp and state are pushed by Structures.
 
 const TIMBER := {
+	"gable": preload("res://models/timber/gable.res"),
+	"half_wall": preload("res://models/timber/half_wall.res"),
 	"battlement": preload("res://models/timber/battlement.res"),
 	"flat_roof": preload("res://models/timber/flat_roof.res"),
 	"roof": preload("res://models/timber/roof.res"),
@@ -162,6 +164,14 @@ func _timber_collision(p: String, size: Vector3) -> void:
 			for side: float in [-1, 1]:
 				Grey.col_box(self, Vector3(Parts.TOOTH, size.y - Parts.SILL, size.z),
 					Vector3(side * (size.x - Parts.TOOTH) * 0.5, (size.y + Parts.SILL) * 0.5, 0))
+		"gable":
+			var wedge := ConvexPolygonShape3D.new()
+			var points := PackedVector3Array()
+			for z: float in [-size.z * 0.5, size.z * 0.5]:
+				for corner in Parts.snaps(p):
+					points.append(corner + Vector3.BACK * z)
+			wedge.points = points
+			Grey.col(self, wedge, Vector3.ZERO)
 		"roof":
 			var length := Vector2(size.z, Parts.RISE).length()
 			var panel := Grey.col_box(self, Vector3(size.x, Parts.BOARD, length), Vector3.UP * size.y * 0.5)

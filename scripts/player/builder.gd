@@ -216,6 +216,44 @@ func _before_wall(pos: Vector3, hit: Dictionary) -> Array:
 	return [out, wall.rotation.y]
 
 
+## Keep the rise and run fixed while the crosshair controls the lateral offset.
+func _stair_joint(s: Structure, point: Vector3, quarters: float) -> Array:
+	var half := Parts.MODULE * 0.5
+	var width: float = Parts.DB.stairs.size.x * 0.5
+	var yaw := s.rotation.y - snappedf(s.rotation.y, QUARTER) + quarters
+	var local := s.to_local(point)
+	if s.def().get("snap") == "floor":
+		var drop := 0.0
+		if s.position.y >= Parts.STOREY - 0.05 and maxf(absf(local.x), absf(local.z)) > half - 0.2:
+			# The top tread lands on the edge being pointed at.
+			yaw = s.rotation.y + snappedf(atan2(local.x, local.z), QUARTER)
+			drop = Parts.STOREY
+		var axis := Basis(Vector3.UP, yaw)
+		var slide := (point - s.global_position).dot(axis.x)
+		slide = 0.0 if absf(slide) < 0.05 else clampf(slide, width - half, half - width)
+		# Leave room for a parallel wall on either side of the run.
+		var center := s.global_position + axis * Vector3(0, -drop, Parts.MODULE if drop > 0.0 else 0.0)
+		var bay := Vector3(Parts.MODULE, Parts.STOREY, Parts.MODULE)
+		for wall: Structure in Game.inst.structures.touching(Transform3D(axis, center), bay, bay):
+			if wall.def().get("snap") != "wall" or absf(wall.basis.z.dot(axis.x)) < 0.999:
+				continue
+			if wall.position.y >= center.y + Parts.STOREY - 0.01 or wall.position.y + wall.def().size.y <= center.y + 0.01:
+				continue
+			var distance := (wall.position - center).dot(axis.x)
+			var limit: float = absf(distance) - width - wall.def().size.z * 0.5 - 0.035
+			if limit >= 0.0 and slide * signf(distance) > limit:
+				slide = signf(distance) * limit
+		return [center + axis.x * slide, yaw]
+	if s.def().get("snap") == "wall":
+		var face := 1.0 if s.to_local(player.eye()).z >= 0.0 else -1.0
+		var along := s.rotation.y + QUARTER
+		if posmod(roundi(quarters / QUARTER), 2) == 1:
+			along += PI
+		var clearance: float = width + s.def().size.z * 0.5 + 0.035
+		return [s.to_global(Vector3(0, 0, face * clearance)), along]
+	return []
+
+
 ## Free joint closest to the crosshair as [position, yaw], or [] when there is none nearby.
 ## Two pieces join when one of their snap points meets and they share the same right-angled grid.
 func _joint(p: String, hit: Dictionary) -> Array:
@@ -228,6 +266,17 @@ func _joint(p: String, hit: Dictionary) -> Array:
 	var height := Vector3(0, Parts.DB[p].size.y, 0)
 	var quarters := floorf(_turn / QUARTER + 0.5) * QUARTER
 	var aimed := hit.get("collider") as Structure
+	if p == "stairs" and hit:
+		return _stair_joint(aimed, end, quarters) if aimed else []
+	if aimed and p == "gable" and aimed.part == "roof":
+		# The tall end of the triangle (+X) points up the pitch (-Z).
+		var side := 1.0 if aimed.to_local(end).x >= 0 else -1.0
+		return [aimed.to_global(Vector3.RIGHT * side * Parts.MODULE * 0.5), aimed.rotation.y + QUARTER]
+	if aimed and p == "half_wall" and aimed.part == "spire":
+		var local := aimed.to_local(end)
+		var angle := snappedf(atan2(local.x, local.z), QUARTER)
+		var below := Vector3(0, -Parts.RISE, Parts.MODULE * 0.5).rotated(Vector3.UP, angle)
+		return [aimed.to_global(below), aimed.rotation.y + angle]
 	if p == "ladder" and aimed:
 		var local_hit := aimed.to_local(end)
 		var offset := Parts.LADDER_OFFSET

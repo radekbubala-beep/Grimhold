@@ -41,7 +41,31 @@ func _run() -> void:
 	await frames(65)
 	Input.action_release("move_back")
 	ok(p.position.y < 0.25, "ladder exit")
-	for id in ["battlement","roof","spire","pillar","flat_roof","ladder"]:
+	var floor_tile: Structure = builds.all[builds.place("floor", Vector3(-4, 0, 4), 0)]
+	var side_wall: Structure = builds.all[builds.place("wall", Vector3(-2.75, 0, 4), PI / 2)]
+	var roof: Structure = builds.all[builds.place("roof", Vector3(-4, Parts.STOREY, 4), PI / 2)]
+	var spire: Structure = builds.all[builds.place("spire", Vector3(-6.5, Parts.STOREY + Parts.RISE, 4), 0)]
+	await frames(2)
+	for dx: float in [-0.39, -0.17, 0.0, 0.13, 0.26]:
+		joint = p.builder._joint("stairs", {"collider":floor_tile, "position":floor_tile.position + Vector3(dx, 0.15, 0)})
+		ok(joint[0].is_equal_approx(floor_tile.position + Vector3.RIGHT * dx), "stair offset " + str(dx))
+	joint = p.builder._joint("stairs", {"collider":floor_tile, "position":floor_tile.position + Vector3.RIGHT})
+	ok(is_equal_approx(joint[0].x, -3.71), "stair clearance at side wall")
+	joint = p.builder._joint("stairs", {"collider":side_wall, "position":side_wall.position})
+	ok(is_equal_approx(joint[0].x, -1.79), "stairs on player's side of wall")
+	var upper: Structure = builds.all[builds.place("floor", Vector3(8, Parts.STOREY, 4), 0)]
+	joint = p.builder._joint("stairs", {"collider":upper, "position":upper.position + Vector3(0.23, 0, 1.2)})
+	ok(joint[0].is_equal_approx(Vector3(8.23, 0, 6.5)), "offset stair landing")
+	for side: float in [-1, 1]:
+		joint = p.builder._joint("gable", {"collider":roof, "position":roof.to_global(Vector3.RIGHT * side)})
+		var xf := Transform3D(Basis(Vector3.UP, joint[1]), joint[0])
+		var peak := xf * Vector3(1.25, Parts.RISE, 0)
+		ok(peak.is_equal_approx(roof.to_global(Vector3(side * 1.25, Parts.RISE, -1.25))), "gable high corner")
+		builds.place("gable", joint[0], joint[1])
+	joint = p.builder._joint("half_wall", {"collider":spire, "position":spire.position + Vector3.BACK})
+	ok(joint[0].is_equal_approx(Vector3(-6.5, Parts.STOREY, 5.25)), "half wall below cap")
+	builds.place("half_wall", joint[0], joint[1])
+	for id in ["gable","half_wall","battlement","roof","spire","pillar","flat_roof","ladder"]:
 		ok(Structure.TIMBER[id].get_surface_count() == 1 and not Parts.snaps(id).is_empty(),id)
 	print("RESULT ",_checks," checks, ",_fails," failed")
 	get_tree().quit(_fails)

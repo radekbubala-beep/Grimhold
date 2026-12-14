@@ -18,7 +18,7 @@ var _surface := SurfaceTool.new()
 
 
 func _ready() -> void:
-	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf", "battlement", "flat_roof", "roof", "spire", "ladder", "pillar"]:
+	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf", "battlement", "flat_roof", "roof", "gable", "half_wall", "spire", "ladder", "pillar"]:
 		_rng.seed = part.hash()
 		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_surface.set_smooth_group(-1)
@@ -27,6 +27,8 @@ func _ready() -> void:
 				_battlement()
 			"flat_roof", "roof":
 				_roof(part == "roof")
+			"gable", "half_wall":
+				_attic(part == "gable")
 			"spire":
 				_spire()
 			"ladder":
@@ -60,7 +62,7 @@ func _ready() -> void:
 
 ## The long axis is local Y. Cut the corners and bevel the end grain before
 ## rotating the plank, so the grain follows even the diagonal braces.
-func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, bevel := 0.022, wood := true) -> void:
+func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, bevel := 0.022, wood := true, top_slope := 0.0) -> void:
 	var b := minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.28)
 	var x := size.x * 0.5
 	var y := size.y * 0.5
@@ -84,6 +86,9 @@ func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, be
 				rings[k][i], rings[k+1][j], rings[k][j]])
 		points.append_array([Vector3.UP*y, rings[3][j], rings[3][i], Vector3.DOWN*y, rings[0][i], rings[0][j]])
 	for p in points:
+		# Saw the upper end of each upright to the pitch of the roof.
+		if top_slope != 0.0 and p.y > 0.0:
+			p.y += p.x * top_slope
 		_surface.set_uv(Vector2(p.x + 0.35*p.z, p.y))
 		_surface.add_vertex(at + basis * p)
 
@@ -368,6 +373,36 @@ func _pillar() -> void:
 		_plank(rot*Vector3(0.62,TOP-0.085,0),Vector3(0.17,0.98,0.21),BEAM,rot*ACROSS)
 
 
+func _attic(triangle: bool) -> void:
+	var rise := Parts.RISE
+	if not triangle:
+		_panel(0, Parts.MODULE - 0.36, 0.17, rise - 0.17)
+		for y: float in [0.09, rise - 0.09]:
+			_plank(Vector3(0, y, 0), Vector3(0.18, Parts.MODULE - 0.36, 0.26), BEAM, ACROSS)
+		for side: float in [-1, 1]:
+			_post(side * (HALF - 0.105), rise, 0.21)
+			for face: float in [-1, 1]:
+				_brace(Vector2(side * 1.06, 0.47), Vector2(side * 0.38, rise - 0.16), face * 0.113, 0.135, 0.075)
+				_peg(side * 0.98, 0.56, face * 0.155)
+		return
+	var width := Parts.MODULE / 12.0
+	for i in range(1, 12):
+		var x := (i + 0.5) * width - HALF
+		var height := rise * (i + 0.5) / 12.0
+		var tint := BEAM if i == 11 else PINE.darkened(_rng.randf_range(0.02, 0.21))
+		_plank(Vector3(x, height * 0.5, 0), Vector3(width, height, 0.19), tint,
+			Basis.IDENTITY, 0.012, true, rise / Parts.MODULE)
+	for face: float in [-1, 1]:
+		var z := face * 0.128
+		_plank(Vector3(0, 0.07, z), Vector3(0.14, Parts.MODULE, 0.09), BEAM, ACROSS)
+		_brace(Vector2(-HALF, 0.03), Vector2(HALF, rise + 0.03), z, 0.16, 0.10)
+		for x: float in [0.0, HALF - 0.105]:
+			var h := (x + HALF) * rise / Parts.MODULE
+			_plank(Vector3(x, h * 0.5, z), Vector3(0.16, h, 0.105), BEAM)
+			_peg(x, 0.085, face * 0.19)
+			_peg(x, h - 0.055, face * 0.19)
+
+
 func _roof(sloped: bool) -> void:
 	var rise := Parts.RISE if sloped else 0.0
 	var length := Vector2(Parts.MODULE,rise).length()
@@ -378,10 +413,27 @@ func _roof(sloped: bool) -> void:
 		var rot := tilt*Basis(Vector3.RIGHT,0.105 if sloped else 0.0)
 		_plank(center+tilt*Vector3(0,0,z),Vector3(0.145,Parts.MODULE,length/10.0+0.012),
 			SHINGLE.lightened(_rng.randf_range(0,0.085)),rot*ACROSS,0.012)
+	if sloped:
+		# A dark fascia hides the end grain of the individual courses.
+		for side: float in [-1, 1]:
+			var edge := center + tilt * Vector3(side * (HALF - 0.015), 0, 0)
+			_plank(edge, Vector3(0.105, length + 0.09, 0.215), PEG, tilt * FLAT)
+			_plank(edge + tilt * Vector3(side * 0.05, 0.045, 0), Vector3(0.034, length, 0.045), BEAM, tilt * FLAT)
+		_plank(center + tilt * Vector3(0, 0.035, -length * 0.5), Vector3(0.21, Parts.MODULE, 0.18), PEG, tilt * ACROSS)
 	for x: float in [-1.14,0,1.14]:
 		_plank(center+tilt*Vector3(x,-0.15,0),Vector3(0.17,length,0.18),BEAM,tilt*FLAT)
 	for side: float in [-1,1]:
 		_plank(center+tilt*Vector3(0,-0.135,side*(length*0.5-0.07)),Vector3(0.19,Parts.MODULE,0.14),PEG,tilt*ACROSS)
+
+
+func _crown(bottom: float, top: float, y: float, h: float, color: Color) -> void:
+	var cap := CylinderMesh.new()
+	cap.radial_segments = 8
+	cap.rings = 0
+	cap.height = h
+	cap.bottom_radius = bottom
+	cap.top_radius = top
+	_fitting(cap, Vector3.UP * y, color, Basis.IDENTITY)
 
 
 func _spire() -> void:
@@ -401,5 +453,10 @@ func _spire() -> void:
 		var tip := Vector3(0,2.48,0)
 		_plank(rot*((ridge+tip)*0.5),Vector3(0.13,ridge.distance_to(tip),0.13),PEG,
 			rot*Basis(Quaternion(Vector3.UP,ridge.direction_to(tip))))
-	_plank(Vector3(0,2.49,0),Vector3(0.17,0.52,0.17),BEAM)
-	_plank(Vector3(0,2.61,0),Vector3(0.21,0.10,0.21),ROPE)
+	# Octagonal metal socket, brass bands and a faceted finial.
+	_crown(0.32, 0.15, 2.385, 0.19, IRON)
+	_crown(0.32, 0.31, 2.31, 0.045, ROPE)
+	_crown(0.16, 0.13, 2.49, 0.07, PEG)
+	_crown(0.17, 0.17, 2.53, 0.05, ROPE)
+	_crown(0.09, 0.145, 2.59, 0.08, ROPE.darkened(0.22))
+	_crown(0.145, 0.0, 2.69, 0.12, ROPE)

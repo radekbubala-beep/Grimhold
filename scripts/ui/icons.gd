@@ -195,6 +195,13 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			poly.call([0.14, 0.16, 0.86, 0.16, 0.86, 0.88, 0.14, 0.88], dark)
 			poly.call([0.28, 0.3, 0.72, 0.3, 0.72, 0.88, 0.28, 0.88])
 			dot.call(0.63, 0.6, 0.05, dark)
+		"gable":
+			poly.call([0.06,0.78, 0.92,0.22, 0.92,0.78])
+			line.call([0.55,0.51, 0.55,0.78], dark)
+		"half_wall":
+			poly.call([0.1,0.36, 0.9,0.36, 0.9,0.8, 0.1,0.8])
+			for x: float in [0.2,0.8]:
+				line.call([x,0.36,x,0.8], dark)
 		"battlement":
 			poly.call([0.1,0.84, 0.1,0.2, 0.3,0.2, 0.3,0.46, 0.4,0.46, 0.4,0.2, 0.6,0.2, 0.6,0.46, 0.7,0.46, 0.7,0.2, 0.9,0.2, 0.9,0.84])
 		"flat_roof", "roof", "spire":

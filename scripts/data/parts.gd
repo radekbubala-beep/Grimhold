@@ -38,6 +38,10 @@ static var DB: Dictionary = {
 		"snap": "floor", "color": Color("8b7558"), "icon": "flat_roof"},
 	"roof": {"name": "Dach skośny", "cat": 0, "cost": {"wood": 5}, "hp": 155, "size": Vector3(MODULE, RISE + BOARD, MODULE),
 		"snap": "roof", "color": Color("8b7558"), "icon": "roof"},
+	"gable": {"name": "Ściana trójkątna", "cat": 0, "cost": {"wood": 2}, "hp": 105, "size": Vector3(MODULE, RISE, 0.30),
+		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "gable"},
+	"half_wall": {"name": "Półściana", "cat": 0, "cost": {"wood": 3}, "hp": 140, "size": Vector3(MODULE, RISE, 0.30),
+		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "half_wall"},
 	"spire": {"name": "Dach wieżowy", "cat": 0, "cost": {"wood": 9}, "hp": 210, "size": Vector3(MODULE, STOREY, MODULE),
 		"snap": "spire", "color": Color("8b7558"), "icon": "spire"},
 	"ladder": {"name": "Drabina", "cat": 0, "cost": {"wood": 3}, "hp": 95, "size": Vector3(0.86, STOREY + BOARD, 0.20),
@@ -96,7 +100,7 @@ static func snaps(id: String) -> PackedVector3Array:
 		"roof":
 			return [Vector3(x, 0, x), Vector3(-x, 0, x), Vector3(x, RISE, -x), Vector3(-x, RISE, -x)]
 		"floor", "stairs", "spire":
-			# Narrow stairs occupy the middle of a full bay.
+			# The stair run spans one bay, even when shifted sideways.
 			var half := MODULE * 0.5
 			var points := PackedVector3Array([Vector3(half, 0, half), Vector3(-half, 0, half),
 				Vector3(half, 0, -half), Vector3(-half, 0, -half)])
@@ -105,6 +109,8 @@ static func snaps(id: String) -> PackedVector3Array:
 				points.append(Vector3(-half, STOREY, -half))
 			return points
 		"wall":
+			if id == "gable":
+				return [Vector3(-x, 0, 0), Vector3(x, 0, 0), Vector3(x, RISE, 0)]
 			return [Vector3(x, 0, 0), Vector3(-x, 0, 0), Vector3(x, size.y, 0), Vector3(-x, size.y, 0)]
 		"wall_low":
 			return [Vector3(x, 0, 0), Vector3(-x, 0, 0)]
