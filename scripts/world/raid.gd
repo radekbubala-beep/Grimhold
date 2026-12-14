@@ -217,8 +217,16 @@ func kill(e: Enemy, by: int) -> void:
 	var pos := e.global_position
 	if e.kind == "boss":
 		g.drops.spawn("crystal", 6, pos)
-		var p: Player = g.players.values().pick_random()
-		g.drops.spawn("%s_3" % Items.lines_of(p.cls).pick_random(), 1, pos + Vector3(0.8, 0, 0))
+		if not g.players.is_empty():
+			var p: Player = g.players.values().pick_random()
+			var lines := Items.lines_of(p.cls)
+			if not lines.is_empty():
+				var line: String = lines.pick_random()
+				for tier in range(3, -1, -1):
+					var item := "%s_%d" % [line, tier]
+					if Items.DB.has(item):
+						g.drops.spawn(item, 1, pos + Vector3(0.8, 0, 0))
+						break
 	elif randf() < 0.2:
 		var loot: String = ["fiber", "herb", "fiber", "iron", "crystal"].pick_random()
 		g.drops.spawn(loot, 1, pos)

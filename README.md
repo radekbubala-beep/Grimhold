@@ -12,6 +12,9 @@ i wypuszcza widoczną bursztynową strzałę. Wilk ma identyfikator `stalker`.
 Modele w `scripts/world/monster_rig.gd` współdzielą siatki części ciała.
 Ruch kończyn zależy od przebytej drogi, a zamach od czasu ataku w bestiariuszu.
 Każdy gatunek ma własne ostrzeżenie i odgłos śmierci z ElevenLabs Sound Effects v3.
+Rogaty Kolos po pokonaniu upuszcza sześć kryształów i losowy sprzęt dla klasy
+jednego z graczy. Poziom sprzętu jest ograniczony do najwyższej dostępnej
+rzadkości, maksymalnie epickiej.
 
 ## Game feel — wojownik
 

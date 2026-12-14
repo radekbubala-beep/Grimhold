@@ -55,6 +55,8 @@ func start(cls: String, abil: Array, equipped := true) -> Game:
 
 
 func _run() -> void:
+	print("== łup Rogatego Kolosa")
+	await _boss_loot_run()
 	print("== maestria i drzewko")
 	await _progress_run()
 	for cls in Classes.ORDER:
@@ -88,6 +90,25 @@ func _run() -> void:
 	print("  nie zagraly w tescie: ", Sfx.CLIPS.keys().filter(func(id: String) -> bool: return not Sfx._last.has(id)))
 	print("RESULT %d checks, %d failed" % [_checks, _fails])
 	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _boss_loot_run() -> void:
+	for cls: String in Classes.ORDER:
+		var g := await start(cls, [])
+		var p := g.me()
+		var boss := g.raid.spawn_at("boss", p.global_position + Vector3(8, 0, 0))
+		boss.take(boss.hp * 2.0, p.pid)
+		ok(not g.raid.all.has(boss.eid), "Kolos znika z najazdu (" + cls + ")")
+		var crystals := 0
+		var class_gear := 0
+		for drop in g.drops.all.values():
+			if drop.item == "crystal":
+				crystals += drop.n
+			elif Items.DB.has(drop.item) and Items.DB[drop.item].get("cls") == cls:
+				class_gear += drop.n
+		ok(crystals == 6 and class_gear == 1, "Kolos upuszcza 6 kryształów i sprzęt klasy " + cls)
+		await until(func() -> bool: return not is_instance_valid(boss))
+		ok(not is_instance_valid(boss), "Kolos znika po animacji śmierci (" + cls + ")")
 
 
 func _progress_run() -> void:
