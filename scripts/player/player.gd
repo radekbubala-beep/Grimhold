@@ -8,7 +8,7 @@ const F_BLOCK := 1
 const F_TOOL_SHIFT := 1  ## Bits 1-2 of the move flags: what the hand holds (PlayerActions.TOOLS).
 const STEP := 0.4
 const LOW_STEP := 0.2  ## Tried when a ceiling leaves no room for a full step.
-const HEIGHT := 1.7  ## Fits a storey (2 m) with floor boards underfoot.
+const HEIGHT := 1.7
 
 var pid := 1
 var nick := ""

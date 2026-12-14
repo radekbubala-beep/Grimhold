@@ -11,7 +11,7 @@ var links: Array[int] = []  ## sids touching this piece (server)
 var cooldown := 0.0
 var ready_at := 0.0  ## Run time at which a bell, ballista or the artifact can act again.
 var fire_t := -99.0  ## Burning tar, seconds left; negative = seconds since it went out (server).
-var _door: Node3D
+var _leaves: Array[Node3D] = []
 var _door_col: CollisionShape3D
 var _glow: MeshInstance3D
 var _vis := Node3D.new()
@@ -43,28 +43,20 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 	var mat := Grey.grid(d.color, true, 0.5)
 	var dark := Grey.flat(Color(d.color).darkened(0.35))
 	match p:
-		"gate":
-			for x: float in [-0.9, 0.9]:
-				Grey.box(v, Vector3(0.2, 2, 0.25), Vector3(x, 1, 0), dark)
-			Grey.box(v, Vector3(1.6, 0.1, 0.25), Vector3(0, 1.95, 0), dark)
-			var hinge := Node3D.new()
-			hinge.position = Vector3(-0.8, 0, 0)
-			v.add_child(hinge)
-			Grey.box(hinge, Vector3(1.6, 1.9, 0.12), Vector3(0.8, 0.95, 0), mat)
-			Grey.ball(hinge, 0.07, Vector3(1.4, 0.9, 0.1), Grey.flat(Color("c9a53b")))
-			if body:
-				for x: float in [-0.9, 0.9]:
-					Grey.col_box(body, Vector3(0.2, 2, 0.25), Vector3(x, 1, 0))
-				# The lintel does not collide: on a floor it would hang lower than a head.
-				body._door = hinge
-				body._door_col = Grey.col_box(body, Vector3(1.6, 2.0, 0.2), Vector3(0, 1.0, 0))
+		"wall", "floor":
+			_boards(v, s, d.color, p == "floor")
+		"door", "gate":
+			_entrance(v, body, d, dark)
 		"slit":
-			# Opening 1.25-1.85 m above the ground: eye level.
-			for b: Array in [[Vector3(2, 1.25, 0.25), Vector3(0, 0.625, 0)], [Vector3(2, 0.15, 0.25), Vector3(0, 1.925, 0)],
-					[Vector3(0.25, 0.6, 0.25), Vector3(-0.875, 1.55, 0)], [Vector3(0.25, 0.6, 0.25), Vector3(0.875, 1.55, 0)]]:
-				Grey.box(v, b[0], b[1], mat)
-				if body:
-					Grey.col_box(body, b[0], b[1])
+			# Keep the slit at eye level on bare ground and on boards.
+			var sill := 1.25
+			var head := 1.95
+			var side := (s.x - 1.5) * 0.5
+			_frame(v, body, Vector3(s.x, sill, s.z), Vector3(0, sill * 0.5, 0), dark)
+			_frame(v, body, Vector3(s.x, s.y - head, s.z), Vector3(0, (s.y + head) * 0.5, 0), dark)
+			for sign_x: float in [-1.0, 1.0]:
+				_frame(v, body, Vector3(side, head - sill, s.z),
+					Vector3(sign_x * (s.x - side) * 0.5, (sill + head) * 0.5, 0), dark)
 		"tar":
 			Grey.box(v, Vector3(3, 0.05, 3), Vector3(0, 0.025, 0), Grey.flat(Color("14110f")))
 			for i in 9:
@@ -102,14 +94,18 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				_light(v, Color("a479e8"), 0.9, 6.0, 1.2)
 		"stairs":
 			# The top ends level with the surface of a floor joined to it, not with its underside.
-			var top: float = s.y + Parts.DB["floor"].size.y
-			for i in 8:
-				var h := (i + 1) * top / 8.0
-				Grey.box(v, Vector3(2, h, 0.25), Vector3(0, h * 0.5, 0.875 - i * 0.25), mat)
+			var top := s.y + Parts.BOARD
+			var steps := 16
+			var depth := s.z / steps
+			for i in steps:
+				var h := (i + 1) * top / steps
+				Grey.box(v, Vector3(s.x, h, depth), Vector3(0, h * 0.5, s.z * 0.5 - (i + 0.5) * depth), dark)
 			if body:
 				var ramp := ConvexPolygonShape3D.new()
-				ramp.points = PackedVector3Array([Vector3(-1, 0, 1), Vector3(1, 0, 1), Vector3(-1, 0, -1),
-					Vector3(1, 0, -1), Vector3(-1, top, -1), Vector3(1, top, -1)])
+				var x := s.x * 0.5
+				var z := s.z * 0.5
+				ramp.points = PackedVector3Array([Vector3(-x, 0, z), Vector3(x, 0, z), Vector3(-x, 0, -z),
+					Vector3(x, 0, -z), Vector3(-x, top, -z), Vector3(x, top, -z)])
 				Grey.col(body, ramp, Vector3.ZERO)
 		"spikes":
 			for i in 5:
@@ -155,8 +151,59 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				_light(v, Color("8f5cf0"), 2.4, 13.0, 1.6)
 		_:
 			Grey.box(v, s, Vector3(0, s.y * 0.5, 0), mat)
-	if body and p not in ["gate", "stairs", "slit"]:
+	if body and p not in ["door", "gate", "stairs", "slit"]:
 		Grey.col_box(body, s, Vector3(0, s.y * 0.5, 0))
+
+
+static func _boards(v: Node3D, size: Vector3, color: Color, horizontal := false) -> void:
+	var count := roundi(size.x / 0.3)
+	var edge := -size.x * 0.5
+	for i in count:
+		var next := size.x * (float(i + 1) / count - 0.5)
+		if i + 1 < count:
+			next += sin(i * 4.1) * 0.035
+		var board := Vector3(next - edge, size.y, size.z)
+		var offset := Vector3((edge + next) * 0.5, size.y * 0.5, 0)
+		if not horizontal:
+			board.z -= 0.012 * (i % 3)
+		Grey.box(v, board, offset, Grey.flat(color.darkened(0.04 * ((i * 3) % 5))))
+		edge = next
+
+
+static func _frame(v: Node3D, body: Structure, size: Vector3, pos: Vector3, mat: Material) -> void:
+	Grey.box(v, size, pos, mat)
+	if body:
+		Grey.col_box(body, size, pos)
+
+
+static func _entrance(v: Node3D, body: Structure, d: Dictionary, dark: Material) -> void:
+	var size: Vector3 = d.size
+	var opening: Vector2 = d.opening
+	var head := Parts.BOARD + opening.y
+	var side := (size.x - opening.x) * 0.5
+	_frame(v, body, Vector3(size.x, size.y - head, size.z), Vector3(0, (size.y + head) * 0.5, 0), dark)
+	if side > 0.0:
+		for sign_x: float in [-1.0, 1.0]:
+			_frame(v, body, Vector3(side, head, size.z), Vector3(sign_x * (size.x - side) * 0.5, head * 0.5, 0), dark)
+	var count := 2 if side == 0.0 else 1
+	var width := opening.x / count
+	for i in count:
+		var direction := 1.0 if i == 0 else -1.0
+		var hinge := Node3D.new()
+		hinge.position.x = -direction * opening.x * 0.5
+		v.add_child(hinge)
+		var leaf := Node3D.new()
+		leaf.position.x = direction * width * 0.5
+		hinge.add_child(leaf)
+		_boards(leaf, Vector3(width, head, 0.14), d.color)
+		for y: float in [0.55, head - 0.5]:
+			Grey.box(leaf, Vector3(width - 0.04, 0.14, 0.2), Vector3(0, y, 0), dark)
+		for z: float in [-0.1, 0.1]:
+			Grey.ball(leaf, 0.07, Vector3(direction * (width * 0.5 - 0.2), 1.15, z), Grey.flat(Color("c9a53b")))
+		if body:
+			body._leaves.append(hinge)
+	if body:
+		body._door_col = Grey.col_box(body, Vector3(opening.x, head, 0.14), Vector3(0, head * 0.5, 0))
 
 
 static func _light(v: Node3D, c: Color, energy: float, reach: float, y: float) -> void:
@@ -191,6 +238,8 @@ func prompt(p: Player) -> String:
 		"heart":
 			if p.knows("wrath") and Game.inst.hostile():
 				return "Artefakt odpoczywa: %d s" % wait() if wait() > 0 else "[E]  Gniew artefaktu (kryształy: %d)" % Structures.WRATH_COST
+		"door":
+			return "[E]  Zamknij drzwi" if is_open else "[E]  Otwórz drzwi"
 		"gate":
 			return "[E]  Zamknij bramę" if is_open else "[E]  Otwórz bramę"
 		"chest":
@@ -206,7 +255,7 @@ func interact(p: Player) -> void:
 			Game.inst.structures.req_activate.rpc_id(1, sid, p.aim_dir())
 		"portal":
 			Game.inst.structures.walk_portal(self, p)
-		"gate":
+		"door", "gate":
 			Game.inst.structures.req_toggle.rpc_id(1, sid)
 		"chest":
 			Game.inst.hud.open_inventory(sid)
@@ -231,7 +280,10 @@ func show_fire(seconds: float) -> void:
 
 func set_open(v: bool) -> void:
 	is_open = v
-	create_tween().tween_property(_door, "rotation:y", -1.7 if v else 0.0, 0.25)
+	var tween := create_tween().set_parallel()
+	for i in _leaves.size():
+		var angle := -1.7 if i == 0 else 1.7
+		tween.tween_property(_leaves[i], "rotation:y", angle if v else 0.0, 0.25)
 	_door_col.set_deferred("disabled", v)
 
 

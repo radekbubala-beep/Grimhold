@@ -6,6 +6,14 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 ## Pomysły i zasady (aktualizowane przy każdej zmianie)
 
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
+- **Proporcje budowli (14.12.2026).** Kapsuła gracza ma 1,70 m. Podłoga ma 3 × 3 m i 15 cm grubości,
+  ściana 3 × 3,50 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.
+  Drzwi (7 drewna) dają przejście 1,70 × 2,85 m nad podłogą, duża brama (9 drewna) otwiera oba skrzydła
+  na 3 × 3,20 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
+  Schody mają 1,80 m szerokości i 16 stopni. Zajmują środek pola i dochodzą do powierzchni podłogi piętra.
+  Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
+  ze starej siatki 2 m względem artefaktu. Docelowy wygląd drewna jest do wyboru. Deski mogą mieć różne
+  szerokości i nierówne krawędzie przy regularnych punktach łączenia.
 - **Start od zera (14.12.2026).** Zaczynasz z pustymi rękami i bez żadnej umiejętności: klawisze Q, R, F są puste. Wszystko
   zdobywasz. Pierwszy punkt maestrii (poziom 2) uczy pierwszego węzła wybranej podklasy i razem z nim umiejętności klasy
   (Szarża, Wielostrzał, Lodowa nova). Dzięki temu pierwsza noc to sama broń i budowle, a umiejętności są nagrodą.

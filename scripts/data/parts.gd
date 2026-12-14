@@ -1,23 +1,29 @@
 class_name Parts
 ## `node` = needs that unlock of the progression tree (Progress.TREE).
-## Buildable pieces. Origin = bottom centre. Modules follow a 2 m lattice so snap points line up.
+## Buildable pieces. Origin = bottom centre. Modules follow a 3 m lattice so snap points line up.
 
+const MODULE := 3.0
+const STOREY := 3.5
+const BOARD := 0.15
+const WALL_SIZE := Vector3(MODULE, STOREY, 0.30)
 const CATS: Array[String] = ["Konstrukcje", "Funkcjonalne", "Magiczne"]
 
 static var DB: Dictionary = {
-	"floor": {"name": "Podłoga", "cat": 0, "cost": {"wood": 3}, "hp": 140, "size": Vector3(2, 0.15, 2),
+	"floor": {"name": "Podłoga", "cat": 0, "cost": {"wood": 3}, "hp": 140, "size": Vector3(MODULE, BOARD, MODULE),
 		"snap": "floor", "color": Color("8b7558"), "icon": "floor"},
-	"wall": {"name": "Ściana", "cat": 0, "cost": {"wood": 5}, "hp": 220, "size": Vector3(2, 2, 0.2),
+	"wall": {"name": "Ściana", "cat": 0, "cost": {"wood": 5}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "wall"},
-	"wall_stone": {"name": "Mur kamienny", "cat": 0, "cost": {"stone": 8}, "hp": 600, "size": Vector3(2, 2, 0.4),
+	"wall_stone": {"name": "Mur kamienny", "cat": 0, "cost": {"stone": 8}, "hp": 600, "size": Vector3(MODULE, STOREY, 0.4),
 		"snap": "wall", "color": Color("83868a"), "blocks": true, "icon": "wall"},
-	"gate": {"name": "Brama", "cat": 0, "cost": {"wood": 9}, "hp": 280, "size": Vector3(2, 2, 0.25),
-		"snap": "wall", "color": Color("7a6244"), "blocks": true, "icon": "gate"},
-	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 6}, "hp": 180, "size": Vector3(2, 2, 2),
+	"door": {"name": "Drzwi", "cat": 0, "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
+		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "door", "opening": Vector2(1.7, 2.85)},
+	"gate": {"name": "Duża brama", "cat": 0, "cost": {"wood": 9}, "hp": 280, "size": WALL_SIZE,
+		"snap": "wall", "color": Color("7a6244"), "blocks": true, "icon": "gate", "opening": Vector2(MODULE, 3.2)},
+	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 6}, "hp": 180, "size": Vector3(1.8, STOREY, MODULE),
 		"snap": "stairs", "color": Color("8b7558"), "blocks": true, "icon": "stairs"},
 	"spikes": {"name": "Kolce", "cat": 0, "cost": {"wood": 6}, "hp": 160, "size": Vector3(2, 0.9, 0.9),
 		"snap": "wall_low", "color": Color("6e5a42"), "blocks": true, "icon": "spikes"},
-	"slit": {"name": "Strzelnica", "cat": 0, "node": "slit", "cost": {"wood": 7}, "hp": 220, "size": Vector3(2, 2, 0.25),
+	"slit": {"name": "Strzelnica", "cat": 0, "node": "slit", "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "slit"},
 	"tar": {"name": "Dół ze smołą", "cat": 0, "node": "tar", "cost": {"wood": 6, "fiber": 5}, "hp": 90, "size": Vector3(3, 0.08, 3),
 		"color": Color("2a2422"), "icon": "tar"},
@@ -60,14 +66,20 @@ static func known(id: String, p: Player) -> bool:
 
 
 static func snaps(id: String) -> PackedVector3Array:
+	var size: Vector3 = DB[id].size
+	var x := size.x * 0.5
 	match DB[id].get("snap", ""):
-		"floor":
-			return [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]
+		"floor", "stairs":
+			# Narrow stairs occupy the middle of a full bay.
+			var half := MODULE * 0.5
+			var points := PackedVector3Array([Vector3(half, 0, half), Vector3(-half, 0, half),
+				Vector3(half, 0, -half), Vector3(-half, 0, -half)])
+			if id == "stairs":
+				points.append(Vector3(half, STOREY, -half))
+				points.append(Vector3(-half, STOREY, -half))
+			return points
 		"wall":
-			return [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(1, 2, 0), Vector3(-1, 2, 0)]
+			return [Vector3(x, 0, 0), Vector3(-x, 0, 0), Vector3(x, size.y, 0), Vector3(-x, size.y, 0)]
 		"wall_low":
-			return [Vector3(1, 0, 0), Vector3(-1, 0, 0)]
-		"stairs":
-			return [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1),
-				Vector3(1, 2, -1), Vector3(-1, 2, -1)]
+			return [Vector3(x, 0, 0), Vector3(-x, 0, 0)]
 	return []

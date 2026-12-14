@@ -27,23 +27,24 @@ func shot(n: String) -> void:
 func fort(g: Game, c: Vector3) -> void:
 	for i in 4:
 		for j in 4:
-			g.structures.place("floor", c + Vector3(-3 + i * 2, 0, -3 + j * 2), 0.0)
+			g.structures.place("floor", c + Vector3(i - 1.5, 0, j - 1.5) * Parts.MODULE, 0.0)
 	for side in 4:
 		var rot := Basis(Vector3.UP, side * PI / 2.0)
 		for i in 4:
 			var part := "gate" if side == 0 and i == 1 else ("wall_stone" if side % 2 == 1 else "wall")
-			g.structures.place(part, c + rot * Vector3(-3 + i * 2, 0, 4), side * PI / 2.0)
+			var at := c + rot * Vector3(i - 1.5, 0, 2) * Parts.MODULE
+			g.structures.place(part, at, side * PI / 2.0)
 			if side != 0:
-				g.structures.place("wall", c + rot * Vector3(-3 + i * 2, 2, 4), side * PI / 2.0, 0.85)
+				g.structures.place("wall", at + Vector3.UP * Parts.STOREY, side * PI / 2.0, 0.85)
 	for x: float in [-3.0, 3.0]:
 		g.structures.place("turret", c + Vector3(x, 0.15, -2.6), 0.0)
 		g.structures.place("torch", c + Vector3(x, 0.15, 3.2), 0.0)
-		g.structures.place("torch", c + Vector3(x, 0, 5.5), 0.0)
-		g.structures.place("spikes", c + Vector3(x * 1.4, 0, 7), 0.0)
+		g.structures.place("torch", c + Vector3(x, 0, 7.5), 0.0)
+		g.structures.place("spikes", c + Vector3(x * 1.4, 0, 9), 0.0)
 	g.structures.place("workbench", c + Vector3(-2.6, 0.15, 0), PI / 2)
 	g.structures.place("forge", c + Vector3(2.6, 0.15, 0.6), -PI / 2)
 	g.structures.place("chest", c + Vector3(2.6, 0.15, -1.2), -PI / 2)
-	g.structures.place("stairs", c + Vector3(0, 0, -2.0), 0.0)
+	g.structures.place("stairs", c + Vector3(0, 0, -4.5), 0.0)
 
 
 func begin(cls: String) -> Game:

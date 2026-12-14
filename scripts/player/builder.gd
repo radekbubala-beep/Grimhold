@@ -5,11 +5,13 @@ extends Node3D
 ## crosshair. Only the player turns it (R or wheel, a quarter turn each); looking around never does.
 
 const AIM := 7.5  ## How far the crosshair reaches.
-const JOIN_DIST := 1.2  ## How far from the crosshair a joint may be when aiming at the ground or the air...
+const JOIN_DIST := Parts.MODULE * 0.6  ## How far from the crosshair a joint may be when aiming at the ground or the air...
 const JOIN_DIST_AIMED := 3.0  ## ...and when aiming straight at a piece that has joints.
 const STICKY := 0.12  ## Head start of the current joint, so the ghost does not flicker between two.
 const QUARTER := PI / 2.0
 const FINE := PI / 12.0  ## Wheel step while joining is switched off.
+## Opposite corners of a bay can meet one storey up or down.
+static var _bay_diagonal := Vector3(Parts.MODULE, Parts.STOREY, Parts.MODULE).length()
 
 var player: Player
 var part := "wall"
@@ -226,15 +228,18 @@ func _joint(p: String, hit: Dictionary) -> Array:
 	var height := Vector3(0, Parts.DB[p].size.y, 0)
 	var quarters := floorf(_turn / QUARTER + 0.5) * QUARTER
 	var aimed := hit.get("collider") as Structure
-	var best := JOIN_DIST_AIMED if aimed and not Parts.snaps(aimed.part).is_empty() and (p == "spikes") == (aimed.part == "spikes") else JOIN_DIST
+	var direct := aimed != null and not Parts.snaps(aimed.part).is_empty() and (p == "spikes") == (aimed.part == "spikes")
+	var best := JOIN_DIST_AIMED if direct else JOIN_DIST
 	var out := []
 	for s: Structure in structures.all.values():
+		# A nearby off-grid structure must not steal a joint from the piece under the cursor.
+		if direct and s != aimed:
+			continue
 		# Spikes only join other spikes; next to a wall they stand in front of it.
 		if (p == "spikes") != (s.part == "spikes"):
 			continue
 		var theirs := Parts.snaps(s.part)
-		# Joined pieces are at most 4.5 m apart, so anything further from the crosshair cannot matter.
-		if theirs.is_empty() or Geometry3D.get_closest_point_to_segment(s.position, eye, end).distance_to(s.position) > best + 4.5:
+		if theirs.is_empty() or Geometry3D.get_closest_point_to_segment(s.position, eye, end).distance_to(s.position) > best + _bay_diagonal:
 			continue
 		# The neighbour sets the grid, the player picks one of its four directions.
 		var grid := s.rotation.y - floorf(s.rotation.y / QUARTER + 0.49) * QUARTER

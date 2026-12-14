@@ -224,7 +224,7 @@ func req_toggle(sid: int) -> void:
 		return
 	var p := Game.inst.sender_player()
 	var s: Structure = all[sid]
-	if p and s.part == "gate" and s.position.distance_to(p.global_position) < 6.0:
+	if p and s.part in ["door", "gate"] and s.position.distance_to(p.global_position) < 6.0:
 		_toggle.rpc(sid, not s.is_open)
 		_update_nav(s)
 

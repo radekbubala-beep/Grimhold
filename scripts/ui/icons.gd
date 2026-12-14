@@ -186,6 +186,12 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			for i in 3:
 				line.call([0.16, 0.31 + i * 0.21, 0.84, 0.31 + i * 0.21], c, 1.6)
 		"gate":
+			poly.call([0.08, 0.14, 0.92, 0.14, 0.92, 0.88, 0.08, 0.88])
+			line.call([0.5, 0.14, 0.5, 0.88], dark)
+			for y: float in [0.3, 0.72]:
+				line.call([0.08, y, 0.35, y], dark)
+				line.call([0.65, y, 0.92, y], dark)
+		"door":
 			poly.call([0.14, 0.16, 0.86, 0.16, 0.86, 0.88, 0.14, 0.88], dark)
 			poly.call([0.28, 0.3, 0.72, 0.3, 0.72, 0.88, 0.28, 0.88])
 			dot.call(0.63, 0.6, 0.05, dark)

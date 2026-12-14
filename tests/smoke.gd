@@ -257,16 +257,16 @@ func _tree_run() -> void:
 	ok(e2.hp <= hp2 - 59.0 and p.inv.box.count("crystal") == gems - 3, "gniew artefaktu")
 	# The hook carries to the top of a tall wall.
 	g.structures.place("wall", Vector3(0, 0, 14), 0.0)
-	g.structures.place("wall", Vector3(0, 2, 14), 0.0)
+	g.structures.place("wall", Vector3(0, Parts.STOREY, 14), 0.0)
 	p.global_position = Vector3(0, 0.1, 6.5)
-	look_at_point(p, Vector3(0, 3.8, 14))
+	look_at_point(p, Vector3(0, 6.8, 14))
 	await secs(0.5)
 	await tap(KEY_7)
 	var top := 0.0
 	for i in 60:
 		await frames(1)
 		top = maxf(top, p.global_position.y)
-	ok(top > 2.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
+	ok(top > 5.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
 	p.inv.req_craft.rpc_id(1, "potion_mana")
 	p.mana = 10.0
 	var flasks := p.inv.box.count("potion_mana")
@@ -638,9 +638,9 @@ func _night_run() -> void:
 	await frames(2)
 	ok(g.structures.all.size() == 2, "nie mozna postawic dwoch scian w jednym miejscu")
 	ok(not g.structures.check("wall", Transform3D(Basis(), c + Vector3(3, 4, 3)), p).ok, "sciana w powietrzu nie ma podparcia")
-	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 2, 3), 0.0)
+	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 3.5, 3), 0.0)
 	await frames(2)
-	g.structures.req_place.rpc_id(1, "floor", c + Vector3(0, 4, 4), 0.0)
+	g.structures.req_place.rpc_id(1, "floor", c + Vector3(0, 7, 4.5), 0.0)
 	await frames(2)
 	ok(g.structures.all.size() == 4, "pietro i podloga na scianie")
 	var low: Structure = null
@@ -902,24 +902,24 @@ func _build_run() -> void:
 	# Walls: sideways, on top, round the corner.
 	g.structures.place("wall", Vector3.ZERO, 0.0)
 	await frames(3)
-	await aim(p, Vector3(1.5, 0, 0.5))
-	ok(p.builder.joined and ghost_at(p, Vector3(2, 0, 0)), "ziemia obok sciany: przedluzenie muru")
-	await aim(p, Vector3(0.9, 0.8, 0.1))
-	ok(ghost_at(p, Vector3(2, 0, 0)), "bok sciany: przedluzenie muru")
-	await aim(p, Vector3(0.2, 1.7, 0.1))
-	ok(ghost_at(p, Vector3(0, 2, 0)), "gora sciany: nastepne pietro")
+	await aim(p, Vector3(2.25, 0, 0.5))
+	ok(p.builder.joined and ghost_at(p, Vector3(3, 0, 0)), "ziemia obok sciany: przedluzenie muru")
+	await aim(p, Vector3(1.4, 0.8, 0.15))
+	ok(ghost_at(p, Vector3(3, 0, 0)), "bok sciany: przedluzenie muru")
+	await aim(p, Vector3(0.2, 3.2, 0.15))
+	ok(ghost_at(p, Vector3(0, 3.5, 0)), "gora sciany: nastepne pietro")
 	await tap(KEY_R)
-	await aim(p, Vector3(0.9, 0.8, 0.1))
-	ok(ghost_at(p, Vector3(1, 0, 1)) and is_equal_approx(absf(p.builder._yaw), PI / 2.0), "obrocona sciana tworzy naroznik")
+	await aim(p, Vector3(1.4, 0.8, 0.15))
+	ok(ghost_at(p, Vector3(1.5, 0, 1.5)) and is_equal_approx(absf(p.builder._yaw), PI / 2.0), "obrocona sciana tworzy naroznik")
 	await click(MOUSE_BUTTON_LEFT)
-	ok(g.structures.all.size() == 3 and g.structures.taken("wall", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(1, 0, 1))), "naroznik postawiony")
+	ok(g.structures.all.size() == 3 and g.structures.taken("wall", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(1.5, 0, 1.5))), "naroznik postawiony")
 	p.builder.choose("floor")
-	await aim(p, Vector3(0, 1.8, 0.1))
-	ok(ghost_at(p, Vector3(0, 2, 1)) and p.builder.ok, "podloga opiera sie o szczyt sciany")
+	await aim(p, Vector3(0, 3.3, 0.15))
+	ok(ghost_at(p, Vector3(0, 3.5, 1.5)) and p.builder.ok, "podloga opiera sie o szczyt sciany")
 	p.builder.choose("gate")
 	await tap(KEY_R)
-	await aim(p, Vector3(-0.9, 0.8, 0.1))
-	ok(ghost_at(p, Vector3(-2, 0, 0)), "brama wpasowuje sie w linie muru")
+	await aim(p, Vector3(-1.4, 0.8, 0.15))
+	ok(ghost_at(p, Vector3(-3, 0, 0)), "brama wpasowuje sie w linie muru")
 
 	# Far from any piece nothing pulls the ghost away, and Alt always wins.
 	await aim(p, Vector3(-4, 0, 3))
@@ -933,8 +933,8 @@ func _build_run() -> void:
 	g.structures.place("floor", Vector3(-4, 0, 1), 0.4)
 	await frames(3)
 	p.builder.choose("floor")
-	await aim(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0.1, 0.15, 0.8))
-	ok(ghost_at(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0, 0, 2)), "podloga laczy sie z podloga pod katem")
+	await aim(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0.1, 0.15, 1.4))
+	ok(ghost_at(p, Vector3(-4, 0, 1) + Basis(Vector3.UP, 0.4) * Vector3(0, 0, 3)), "podloga laczy sie z podloga pod katem")
 	p.builder.choose("chest")
 	await aim(p, Vector3(0, 0.6, 0.1))
 	ok(not p.builder.joined and p.builder._ghost.global_position.z > 0.3, "skrzynia staje przed sciana, nie w niej")
@@ -942,7 +942,7 @@ func _build_run() -> void:
 	await frames(5)
 
 
-## Walks through a gate with real keys: bare, with floors, with a storey above, off-centre, both ways.
+## Walks through doors and gates with real keys: bare, with floors, with a storey above, off-centre, both ways.
 func _gate_run() -> void:
 	var g := await start("warrior", Classes.default_abilities("warrior", Mastery.path_nodes("warrior", 0)))
 	var p := g.me()
@@ -955,43 +955,53 @@ func _gate_run() -> void:
 	for parts: Array in [[], [-1], [1], [-1, 1], [-1, 1, "roof"], [-1, "roof"], ["wall"]]:
 		var at := Vector3(-18.0 + i * 6.0, 0, 8)
 		i += 1
-		var gate: Structure = g.structures.all[g.structures.place("gate", at, 0.0)]
+		var gate: Structure = g.structures.all[g.structures.place("door", at, 0.0)]
 		for x: Variant in parts:
 			if x is int:
-				g.structures.place("floor", at + Vector3(0, 0, x), 0.0)
+				g.structures.place("floor", at + Vector3(0, 0, x * 1.5), 0.0)
 			elif x == "wall":
-				g.structures.place("wall", at + Vector3(0, 2, 0), 0.0)
+				g.structures.place("wall", at + Vector3(0, 3.5, 0), 0.0)
 			else:
 				for z: int in [-1, 1]:
-					g.structures.place("floor", at + Vector3(0, 2, z), 0.0)
+					g.structures.place("floor", at + Vector3(0, 3.5, z * 1.5), 0.0)
 		await frames(5)
-		ok(not await _walk_through(p, at, 0.0), "zamknieta brama zatrzymuje %s" % [parts])
-		g.structures._toggle.rpc(gate.sid, true)
+		ok(not await _walk_through(p, at, 0.0), "zamkniete drzwi zatrzymuje %s" % [parts])
+		g.structures.req_toggle.rpc_id(1, gate.sid)
 		await secs(0.4)
 		for yaw: float in [0.0, PI]:
 			for off: float in [-0.35, 0.0, 0.35]:
-				ok(await _walk_through(p, at + Vector3(off, 0, 0), yaw), "otwarta brama przepuszcza %s kierunek %.0f bok %.2f" % [parts, yaw, off])
+				ok(await _walk_through(p, at + Vector3(off, 0, 0), yaw), "otwarte drzwi przepuszcza %s kierunek %.0f bok %.2f" % [parts, yaw, off])
+	var entrance := Vector3(0, 0, -15)
+	var large := g.structures.place("gate", entrance, 0.0)
+	ok(not await _walk_through(p, entrance, 0.0), "zamknieta brama zatrzymuje")
+	g.structures.req_toggle.rpc_id(1, large)
+	await secs(0.4)
+	for offset: float in [-1.05, 0.0, 1.05]:
+		ok(await _walk_through(p, entrance + Vector3.RIGHT * offset, 0.0), "oba skrzydla bramy otwarte %.2f" % offset)
+	g.structures.req_toggle.rpc_id(1, large)
+	await secs(0.4)
+	ok(not await _walk_through(p, entrance, PI), "ponownie zamknieta brama zatrzymuje")
 	# Stairs up to a floor: one held key, no jump, and the same way down.
 	for low: float in [0.0, 0.15]:
 		for above: bool in [false, true]:
 			var at := Vector3(-12.0 + low * 80.0 + (6.0 if above else 0.0), low, 20)
 			g.structures.place("stairs", at, 0.0)
-			for x: float in [-4.0, -2.0]:
-				g.structures.place("floor", at + Vector3(0, 2, x + low), 0.0) if low == 0.0 else g.structures.place("floor", Vector3(at.x, 2, at.z + x), 0.0)
+			for x: float in [-6.0, -3.0]:
+				g.structures.place("floor", Vector3(at.x, 3.5, at.z + x), 0.0)
 			if low > 0.0:
-				for z: float in [0.0, 2.0]:
+				for z: float in [0.0, 3.0]:
 					g.structures.place("floor", Vector3(at.x, 0, at.z + z), 0.0)
 			if above:
-				g.structures.place("wall", at + Vector3(0, 0, -1), 0.0)
+				g.structures.place("wall", at + Vector3(0, 0, -1.5), 0.0)
 			p.velocity = Vector3.ZERO
-			p.global_position = at + Vector3(0.2, 0.1, 2.0)
+			p.global_position = at + Vector3(0.2, 0.1, 2.5)
 			p.yaw = 0.0
 			await frames(20)
 			var slowest := INF
 			var last := p.global_position
 			key(KEY_W, true)
 			await frames(15)
-			for n in 130:
+			for n in 175:
 				await frames(1)
 				if p.global_position.z < at.z - 3.5:
 					break
@@ -1001,14 +1011,14 @@ func _gate_run() -> void:
 					last = p.global_position
 			key(KEY_W, false)
 			await frames(15)
-			ok(p.global_position.z < at.z - 2.0 and absf(p.global_position.y - 2.15) < 0.1, "schody na podloge bez skoku (%.2f, sciana %s)" % [low, above])
+			ok(p.global_position.z < at.z - 2.0 and absf(p.global_position.y - 3.65) < 0.1, "schody na podloge bez skoku (%.2f, sciana %s)" % [low, above])
 			ok(slowest > 0.35, "bez zaciecia na krawedzi: %.2f m na 10 klatek" % slowest)
-			p.global_position = at + Vector3(0.2, 2.25, -2.0)
+			p.global_position = at + Vector3(0.2, 3.75, -2.5)
 			p.velocity = Vector3.ZERO
 			p.yaw = PI
 			await frames(20)
 			key(KEY_W, true)
-			await frames(70)
+			await frames(95)
 			key(KEY_W, false)
 			await frames(15)
 			ok(p.global_position.z > at.z + 0.8 and p.global_position.y < 0.6, "zejscie schodami")

@@ -53,7 +53,7 @@ func _stage() -> void:
 	_heart.add_child(l)
 	for i in 5:
 		var wall := Node3D.new()
-		wall.position = Vector3(-1.2 + i * 2.0, 0, -4.0)
+		wall.position = Vector3(2.8 + (i - 2) * Parts.MODULE, 0, -4.0)
 		add_child(wall)
 		Structure.build_visual(wall, "gate" if i == 2 else "wall")
 	var cam := Camera3D.new()

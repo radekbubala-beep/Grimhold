@@ -47,12 +47,12 @@ func _play(cls: String, fort: bool, tempo: int) -> bool:
 			var rot := Basis(Vector3.UP, side * PI / 2.0)
 			for i in 4:
 				if side != 0 or i == 0 or i == 3:
-					g.structures.place("wall", rot * Vector3(-3 + i * 2, 0, 4), side * PI / 2.0)
+					g.structures.place("wall", rot * Vector3(i - 1.5, 0, 2) * Parts.MODULE, side * PI / 2.0)
 		for side in 4:
 			var out := Basis(Vector3.UP, side * PI / 2.0)
 			for x: float in ([-2.0, 2.0] if side == 0 else [0.0]):
-				g.structures.place("spikes", out * Vector3(x, 0, 5.5 if side == 0 else 4.9), side * PI / 2.0)
-		g.structures.place("spikes", Vector3(0, 0, 6.8), 0.0)
+				g.structures.place("spikes", out * Vector3(x, 0, 7.5 if side == 0 else 6.9), side * PI / 2.0)
+		g.structures.place("spikes", Vector3(0, 0, 8.8), 0.0)
 	await frames(5)
 	g.start_night("")
 	var total := g.raid.left()

@@ -387,13 +387,24 @@ func save_fort() -> void:
 			out.append([s.part, s.position.x, s.position.y, s.position.z, s.rotation.y, s.support])
 	var f := FileAccess.open(FORT_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(out))
+		f.store_string(JSON.stringify({"pieces": out}))
 	_game().hud.toast("Zapisano układ: %d elementów" % out.size() if f else "Nie udało się zapisać układu")
 
 
 func load_fort() -> void:
 	var f := FileAccess.open(FORT_PATH, FileAccess.READ)
 	var data: Variant = JSON.parse_string(f.get_as_text()) if f else null
+	if data is Array:
+		# Original layouts used 2 m bays around the artifact. Preserve offsets above each floor.
+		var origin := _game().structures.heart().position
+		for piece: Array in data:
+			if piece.size() != 6:
+				continue
+			piece[1] = origin.x + (piece[1] - origin.x) * Parts.MODULE / 2.0
+			piece[3] = origin.z + (piece[3] - origin.z) * Parts.MODULE / 2.0
+			piece[2] += floorf((piece[2] + 0.01) / 2.0) * (Parts.STOREY - 2.0)
+	elif data is Dictionary:
+		data = data.get("pieces")
 	if not data is Array:
 		_game().hud.toast("Nie ma zapisanego układu")
 		return
@@ -418,11 +429,11 @@ func sample_fort() -> void:
 		var rot := Basis(Vector3.UP, side * PI / 2.0)
 		for i in 5:
 			var part := "gate" if i == 2 and side % 2 == 0 else ("wall_stone" if side % 2 == 1 else "wall")
-			for y: float in [0.0, 2.0]:
-				var v := c + rot * Vector3(-4 + i * 2, y, 5)
+			for y: float in [0.0, Parts.STOREY]:
+				var v := c + rot * Vector3((i - 2) * Parts.MODULE, y, 2.5 * Parts.MODULE)
 				out.append(["wall" if y > 0.0 else part, v.x, v.y, v.z, side * PI / 2.0, 1.0 if y < 1.0 else 0.85])
 		for i: float in [-3.0, 3.0]:
-			var v := c + rot * Vector3(i, 0, 7)
+			var v := c + rot * Vector3(i, 0, 2.5 * Parts.MODULE + 2.0)
 			out.append(["spikes", v.x, v.y, v.z, side * PI / 2.0, 1.0])
 	for d: Array in [["turret", -3, -3], ["turret", 3, 3], ["torch", 3, -3.5], ["torch", -3, 3.5], ["workbench", -3.5, 0.5],
 			["forge", 3.5, 0.5], ["alchemy", 3, -1.8], ["chest", -3.2, 2]]:
