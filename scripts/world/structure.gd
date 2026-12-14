@@ -3,6 +3,12 @@ extends StaticBody3D
 ## One built piece. Lives on every peer; hp and state are pushed by Structures.
 
 const TIMBER := {
+	"battlement": preload("res://models/timber/battlement.res"),
+	"flat_roof": preload("res://models/timber/flat_roof.res"),
+	"roof": preload("res://models/timber/roof.res"),
+	"spire": preload("res://models/timber/spire.res"),
+	"ladder": preload("res://models/timber/ladder.res"),
+	"pillar": preload("res://models/timber/pillar.res"),
 	"wall": preload("res://models/timber/wall.res"),
 	"floor": preload("res://models/timber/floor.res"),
 	"slit": preload("res://models/timber/slit.res"),
@@ -146,6 +152,26 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 
 func _timber_collision(p: String, size: Vector3) -> void:
 	match p:
+		"ladder":
+			# Include the mounting blocks so a ladder hung off a deck touches its edge.
+			var back := Parts.LADDER_OFFSET
+			Grey.col_box(self, Vector3(size.x, size.y, back + size.z*0.5),
+				Vector3(0, size.y*0.5, (size.z*0.5 - back)*0.5))
+		"battlement":
+			Grey.col_box(self, Vector3(size.x, Parts.SILL, size.z), Vector3.UP * Parts.SILL * 0.5)
+			for side: float in [-1, 1]:
+				Grey.col_box(self, Vector3(Parts.TOOTH, size.y - Parts.SILL, size.z),
+					Vector3(side * (size.x - Parts.TOOTH) * 0.5, (size.y + Parts.SILL) * 0.5, 0))
+		"roof":
+			var length := Vector2(size.z, Parts.RISE).length()
+			var panel := Grey.col_box(self, Vector3(size.x, Parts.BOARD, length), Vector3.UP * size.y * 0.5)
+			panel.rotation.x = atan2(Parts.RISE, size.z)
+		"spire":
+			var pyramid := ConvexPolygonShape3D.new()
+			var points := Parts.snaps(p)
+			points.append(Vector3.UP * size.y)
+			pyramid.points = points
+			Grey.col(self, pyramid, Vector3.ZERO)
 		"stairs":
 			# The ramp meets the walking surface of the upper floor.
 			var top := size.y + Parts.BOARD

@@ -6,9 +6,13 @@ const MODULE := 2.5
 const STOREY := 2.75
 const BOARD := 0.15
 const WALL_SIZE := Vector3(MODULE, STOREY, 0.30)
-const SLIT_WIDTH := 1.5
+const SLIT_WIDTH := 0.56
 const SLIT_BOTTOM := 1.25
 const SLIT_TOP := 1.95
+const RISE := STOREY * 0.5
+const SILL := 1.05
+const TOOTH := 0.68
+const LADDER_OFFSET := 0.25
 const CATS: Array[String] = ["Konstrukcje", "Funkcjonalne", "Magiczne"]
 
 static var DB: Dictionary = {
@@ -28,6 +32,18 @@ static var DB: Dictionary = {
 		"snap": "wall_low", "color": Color("6e5a42"), "blocks": true, "icon": "spikes"},
 	"slit": {"name": "Strzelnica", "cat": 0, "node": "slit", "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "slit"},
+	"battlement": {"name": "Blanki", "cat": 0, "cost": {"wood": 5}, "hp": 190, "size": Vector3(MODULE, 1.75, 0.30),
+		"snap": "wall", "color": Color("8b7558"), "icon": "battlement"},
+	"flat_roof": {"name": "Dach płaski", "cat": 0, "cost": {"wood": 4}, "hp": 165, "size": Vector3(MODULE, BOARD, MODULE),
+		"snap": "floor", "color": Color("8b7558"), "icon": "flat_roof"},
+	"roof": {"name": "Dach skośny", "cat": 0, "cost": {"wood": 5}, "hp": 155, "size": Vector3(MODULE, RISE + BOARD, MODULE),
+		"snap": "roof", "color": Color("8b7558"), "icon": "roof"},
+	"spire": {"name": "Dach wieżowy", "cat": 0, "cost": {"wood": 9}, "hp": 210, "size": Vector3(MODULE, STOREY, MODULE),
+		"snap": "spire", "color": Color("8b7558"), "icon": "spire"},
+	"ladder": {"name": "Drabina", "cat": 0, "cost": {"wood": 3}, "hp": 95, "size": Vector3(0.86, STOREY + BOARD, 0.20),
+		"snap": "ladder", "color": Color("8b7558"), "icon": "ladder"},
+	"pillar": {"name": "Słup z podporami", "cat": 0, "cost": {"wood": 4}, "hp": 240, "size": Vector3(0.36, STOREY, 0.36),
+		"snap": "pillar", "color": Color("8b7558"), "icon": "pillar"},
 	"tar": {"name": "Dół ze smołą", "cat": 0, "node": "tar", "cost": {"wood": 6, "fiber": 5}, "hp": 90, "size": Vector3(3, 0.08, 3),
 		"color": Color("2a2422"), "icon": "tar"},
 	"torch": {"name": "Pochodnia", "cat": 1, "cost": {"wood": 2, "fiber": 1}, "hp": 40, "size": Vector3(0.2, 1.5, 0.2),
@@ -72,7 +88,14 @@ static func snaps(id: String) -> PackedVector3Array:
 	var size: Vector3 = DB[id].size
 	var x := size.x * 0.5
 	match DB[id].get("snap", ""):
-		"floor", "stairs":
+		"pillar":
+			return [Vector3.ZERO, Vector3.UP * STOREY]
+		"ladder":
+			var foot := Vector3.FORWARD * LADDER_OFFSET
+			return [foot, foot + Vector3.UP * STOREY]
+		"roof":
+			return [Vector3(x, 0, x), Vector3(-x, 0, x), Vector3(x, RISE, -x), Vector3(-x, RISE, -x)]
+		"floor", "stairs", "spire":
 			# Narrow stairs occupy the middle of a full bay.
 			var half := MODULE * 0.5
 			var points := PackedVector3Array([Vector3(half, 0, half), Vector3(-half, 0, half),

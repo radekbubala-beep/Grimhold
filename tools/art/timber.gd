@@ -18,11 +18,21 @@ var _surface := SurfaceTool.new()
 
 
 func _ready() -> void:
-	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf"]:
+	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf", "battlement", "flat_roof", "roof", "spire", "ladder", "pillar"]:
 		_rng.seed = part.hash()
 		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_surface.set_smooth_group(-1)
 		match part:
+			"battlement":
+				_battlement()
+			"flat_roof", "roof":
+				_roof(part == "roof")
+			"spire":
+				_spire()
+			"ladder":
+				_ladder()
+			"pillar":
+				_pillar()
 			"floor":
 				_floorboards()
 			"wall", "slit":
@@ -312,3 +322,84 @@ func _stairs() -> void:
 	for side: float in [-1, 1]:
 		var center := Vector3(side * (size.x * 0.5 - 0.034), rise * (steps * 0.5 - 1), 0)
 		_plank(center, Vector3(0.058, stringer_length, 0.172), BEAM, slope)
+
+
+const SHINGLE := Color("58434a")
+
+
+func _battlement() -> void:
+	var height: float = Parts.DB.battlement.size.y
+	_panel(0, Parts.MODULE, 0.16, Parts.SILL - 0.12)
+	for y: float in [0.09, Parts.SILL - 0.08]:
+		_plank(Vector3(0, y, 0), Vector3(0.18, Parts.MODULE, 0.30), BEAM, ACROSS)
+	for sign_x: float in [-1, 1]:
+		var x := sign_x * (HALF - Parts.TOOTH * 0.5)
+		for j in 3:
+			_plank(Vector3(x + (j-1)*0.22, height*0.5, 0), Vector3(0.22, height-0.09, 0.25),
+				BEAM if j != 1 else PINE.darkened(0.23))
+		_plank(Vector3(x, height-0.065, 0), Vector3(0.13, Parts.TOOTH+0.07, 0.37), PEG, ACROSS)
+		for face: float in [-1, 1]:
+			for y: float in [0.35, height-0.27]:
+				_plank(Vector3(x,y,face*0.135), Vector3(0.115,Parts.TOOTH,0.038), IRON, ACROSS, 0.01, false)
+				for dx: float in [-0.22,0.22]:
+					_peg(x+dx,y,face*0.16,ROPE)
+
+
+func _ladder() -> void:
+	for x: float in [-0.37,0.37]:
+		_plank(Vector3(x,(TOP+Parts.BOARD)*0.5,0), Vector3(0.12,TOP+Parts.BOARD,0.16),BEAM)
+		for y: float in [0.24,TOP-0.11]:
+			_plank(Vector3(x,y,-0.16),Vector3(0.12,0.12,0.18),PEG)
+			_plank(Vector3(x,y,0),Vector3(0.14,0.09,0.19),IRON,Basis.IDENTITY,0.01,false)
+	for i in 9:
+		var y := (i+1)*0.30
+		_plank(Vector3(0,y,0), Vector3(0.09,0.83,0.105),PINE,ACROSS)
+		for x: float in [-0.37,0.37]:
+			_peg(x,y,0.08)
+
+
+func _pillar() -> void:
+	_post(0,TOP,0.36)
+	for y: float in [0.11,TOP-0.11]:
+		_plank(Vector3(0,y,0),Vector3(0.45,0.22,0.45),PEG)
+	for i in 4:
+		var rot := Basis(Vector3.UP,i*PI/2)
+		_plank(rot*Vector3(0.57,TOP-0.47,0),Vector3(0.19,1.22,0.19),BEAM,rot*Basis(Vector3.BACK,-PI/4))
+		_plank(rot*Vector3(0.62,TOP-0.085,0),Vector3(0.17,0.98,0.21),BEAM,rot*ACROSS)
+
+
+func _roof(sloped: bool) -> void:
+	var rise := Parts.RISE if sloped else 0.0
+	var length := Vector2(Parts.MODULE,rise).length()
+	var tilt := Basis(Vector3.RIGHT,atan2(rise,Parts.MODULE))
+	var center := Vector3(0,(rise+Parts.BOARD)*0.5,0)
+	for i in 10:
+		var z := length*((i+0.5)/10.0-0.5)
+		var rot := tilt*Basis(Vector3.RIGHT,0.105 if sloped else 0.0)
+		_plank(center+tilt*Vector3(0,0,z),Vector3(0.145,Parts.MODULE,length/10.0+0.012),
+			SHINGLE.lightened(_rng.randf_range(0,0.085)),rot*ACROSS,0.012)
+	for x: float in [-1.14,0,1.14]:
+		_plank(center+tilt*Vector3(x,-0.15,0),Vector3(0.17,length,0.18),BEAM,tilt*FLAT)
+	for side: float in [-1,1]:
+		_plank(center+tilt*Vector3(0,-0.135,side*(length*0.5-0.07)),Vector3(0.19,Parts.MODULE,0.14),PEG,tilt*ACROSS)
+
+
+func _spire() -> void:
+	_floorboards()
+	for i in 9:
+		var tier := CylinderMesh.new()
+		tier.radial_segments = 4
+		tier.rings = 0
+		tier.height = 0.28
+		tier.bottom_radius = (1.51-i*0.16)*sqrt(2.0)
+		tier.top_radius = tier.bottom_radius-0.29
+		_fitting(tier,Vector3(0,0.28+i*0.25,0),SHINGLE.lightened(0.025*(i%3)),Basis(Vector3.UP,PI/4))
+	for i in 4:
+		var rot := Basis(Vector3.UP,i*PI/2)
+		_plank(rot*Vector3(0,0.12,1.34),Vector3(0.19,2.85,0.18),BEAM,rot*ACROSS)
+		var ridge := Vector3(1.46,0.18,1.46)
+		var tip := Vector3(0,2.48,0)
+		_plank(rot*((ridge+tip)*0.5),Vector3(0.13,ridge.distance_to(tip),0.13),PEG,
+			rot*Basis(Quaternion(Vector3.UP,ridge.direction_to(tip))))
+	_plank(Vector3(0,2.49,0),Vector3(0.17,0.52,0.17),BEAM)
+	_plank(Vector3(0,2.61,0),Vector3(0.21,0.10,0.21),ROPE)

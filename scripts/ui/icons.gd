@@ -195,6 +195,22 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			poly.call([0.14, 0.16, 0.86, 0.16, 0.86, 0.88, 0.14, 0.88], dark)
 			poly.call([0.28, 0.3, 0.72, 0.3, 0.72, 0.88, 0.28, 0.88])
 			dot.call(0.63, 0.6, 0.05, dark)
+		"battlement":
+			poly.call([0.1,0.84, 0.1,0.2, 0.3,0.2, 0.3,0.46, 0.4,0.46, 0.4,0.2, 0.6,0.2, 0.6,0.46, 0.7,0.46, 0.7,0.2, 0.9,0.2, 0.9,0.84])
+		"flat_roof", "roof", "spire":
+			if icon == "spire":
+				poly.call([0.06,0.69, 0.5,0.14, 0.94,0.69, 0.94,0.8, 0.06,0.8])
+			else:
+				var high := 0.21 if icon == "roof" else 0.61
+				poly.call([0.08,0.61, 0.92,high, 0.92,high+0.16, 0.08,0.77])
+		"ladder":
+			for x: float in [0.3, 0.7]:
+				line.call([x,0.1,x,0.9], c, 1.5)
+			for i in 4:
+				line.call([0.3,0.2+i*0.2,0.7,0.2+i*0.2])
+		"pillar":
+			line.call([0.5,0.9,0.5,0.1], c, 2.0)
+			line.call([0.12,0.14,0.5,0.5,0.88,0.14])
 		"stairs":
 			poly.call([0.1, 0.86, 0.1, 0.68, 0.36, 0.68, 0.36, 0.48, 0.62, 0.48, 0.62, 0.28, 0.9, 0.28, 0.9, 0.86])
 		"spikes":

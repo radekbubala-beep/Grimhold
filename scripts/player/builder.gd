@@ -193,7 +193,7 @@ func _before_wall(pos: Vector3, hit: Dictionary) -> Array:
 	var aimed := hit.get("collider") as Structure
 	if aimed and aimed.def().get("snap", "") == "wall" and absf(hit.normal.y) < 0.5:
 		wall = aimed
-	elif not aimed or aimed.part == "floor":
+	elif not aimed or aimed.def().get("snap", "") == "floor":
 		var xf := Transform3D(Basis(Vector3.UP, _turn), pos)
 		var best := INF
 		for s: Structure in structures.touching(xf, size, size):
@@ -228,6 +228,17 @@ func _joint(p: String, hit: Dictionary) -> Array:
 	var height := Vector3(0, Parts.DB[p].size.y, 0)
 	var quarters := floorf(_turn / QUARTER + 0.5) * QUARTER
 	var aimed := hit.get("collider") as Structure
+	if p == "ladder" and aimed:
+		var local_hit := aimed.to_local(end)
+		var offset := Parts.LADDER_OFFSET
+		if aimed.def().get("snap") == "wall" and aimed.def().size.y == Parts.STOREY:
+			var side := 1.0 if aimed.to_local(eye).z >= 0.0 else -1.0
+			return [aimed.to_global(Vector3(0, 0, side * offset)), aimed.rotation.y + (PI if side < 0 else 0.0)]
+		if aimed.def().get("snap") == "floor":
+			var angle := snappedf(atan2(local_hit.x, local_hit.z), QUARTER)
+			var drop := Parts.STOREY if aimed.position.y >= Parts.STOREY - 0.05 else 0.0
+			var foot := Vector3(0, -drop, Parts.MODULE * 0.5 + offset).rotated(Vector3.UP, angle)
+			return [aimed.to_global(foot), aimed.rotation.y + angle]
 	var direct := aimed != null and not Parts.snaps(aimed.part).is_empty() and (p == "spikes") == (aimed.part == "spikes")
 	var best := JOIN_DIST_AIMED if direct else JOIN_DIST
 	var out := []
@@ -245,6 +256,10 @@ func _joint(p: String, hit: Dictionary) -> Array:
 		var grid := s.rotation.y - floorf(s.rotation.y / QUARTER + 0.49) * QUARTER
 		var yaw := grid + quarters
 		var turned := Basis(Vector3.UP, yaw)
+		if s == aimed and s.part == "ladder" and Parts.DB[p].get("snap") == "floor":
+			var landing := s.to_global(Vector3(0, Parts.STOREY, -Parts.LADDER_OFFSET - Parts.MODULE * 0.5))
+			if not structures.taken(p, Transform3D(turned, landing)):
+				return [landing, yaw]
 		for a: Vector3 in theirs:
 			for b: Vector3 in mine:
 				var pos := s.position + s.basis * a - turned * b

@@ -317,6 +317,32 @@ func _hook_move(delta: float) -> void:
 		velocity = (to * Vector3(1, 0, 1)).normalized() * 5.0 + Vector3.UP * 5.0
 
 
+## Local +Z points away from the wall. Keep the capsule outside the rungs
+## until its feet clear the landing, then allow ordinary forward movement.
+func _climb(wish: Vector3) -> bool:
+	if wish.is_zero_approx() or Input.is_action_just_pressed("jump"):
+		return false
+	var reach := Vector3(1.6, 1.4, 1.6)
+	var feet := Transform3D(Basis.IDENTITY, global_position - Vector3.UP * 0.7)
+	for s: Structure in Game.inst.structures.touching(feet, reach, reach):
+		if s.part != "ladder":
+			continue
+		var at := s.to_local(global_position)
+		var top := Parts.STOREY + Parts.BOARD
+		var toward := -wish.dot(s.global_basis.z)
+		if absf(at.x) > 0.48 or at.z < 0.32 or at.z > 0.66 or at.y < -0.15 or at.y > top + 0.12:
+			continue
+		if toward > 0.6 and at.y < top:
+			velocity = Vector3.UP * 3.0 - s.global_basis.z * 0.8
+		elif toward < -0.6 and at.y > 0.18 and not is_on_floor():
+			velocity = Vector3.DOWN * 2.6 - s.global_basis.z * 0.6
+		else:
+			continue
+		move_and_slide()
+		return true
+	return false
+
+
 func _local_move(delta: float) -> void:
 	if Devtools.on("fly"):
 		_fly(delta)
@@ -340,6 +366,8 @@ func _local_move(delta: float) -> void:
 		if Input.is_action_just_pressed("jump") and is_on_floor() and spend(8.0):
 			velocity.y = 5.6
 			Sfx.play("step", 0.0, 1.2)
+	if _climb(wish):
+		return
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	flat = flat.move_toward(wish * speed, (45.0 if is_on_floor() else 14.0) * delta)
 	_dash_t -= delta

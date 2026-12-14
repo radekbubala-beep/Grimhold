@@ -71,6 +71,8 @@ func taken(part: String, xf: Transform3D) -> bool:
 
 func _same_spot(part: String, s: Structure, xf: Transform3D) -> bool:
 	var mine: String = Parts.DB[part].get("snap", part)
+	if part in ["roof", "spire", "floor", "flat_roof"] and s.part in ["roof", "spire", "floor", "flat_roof"]:
+		return true
 	if mine != s.def().get("snap", s.part):
 		return false
 	if mine != "wall":

@@ -32,7 +32,14 @@ przeciwnika walczącego wręcz na 0,6 s.
 - **Drewno (14.12.2026).** Wybrany styl [A · Leśna osada](art/concepts/timber/pine.jpg) jest wzorem dla większości
   drewnianych budowli. Jasne deski mają różną szerokość, ścięte krawędzie, słoje i sęki. Ciemniejsze słupy i ukośne
   podpory łączą drewniane kołki i jasne wiązania. Ten zestaw obejmuje ścianę pełną, strzelnicę, drzwi, dwuskrzydłową
-  bramę, podłogę i schody. Bardziej zaawansowane konstrukcje czekają na osobny etap.
+  bramę, podłogę i schody. Strzelnica ma otwór o szerokości 56 cm.
+- **Drewniana warownia.** W menu młotka od początku dostępne są też blanki (5 drewna), dach płaski (4),
+  skośny (5), wieżowy (9), drabina (3) i słup z podporami (4). Na murze ułóż płaski dach jako chodnik,
+  na jego zewnętrznej krawędzi postaw blanki, a wystające naroża podeprzyj słupami. Narożne baszty
+  podnieś o piętro i nakryj każdą dachem wieżowym na jedno pole. Dwie połacie skośne obrócone względem
+  siebie o 180° tworzą dach dwuspadowy. Każda wznosi się o pół piętra.
+  Drabinę celuj w ścianę lub krawędź górnego podestu. Zostaw nad nią wolne miejsce.
+  Idź w stronę szczebli, żeby wejść. Cofaj się przy drabinie, żeby zejść.
   - Gotowe modele są w [models/timber](models/timber). Podgląd pod młotkiem i postawiony element używają tych samych
     siatek. Każda sztywna część ma jedną powierzchnię ze wspólnym materiałem `pine.tres`. Skrzydła obracają się osobno.
     Po zmianach w generatorze lub wymiarach modułów odtwórz modele poleceniem

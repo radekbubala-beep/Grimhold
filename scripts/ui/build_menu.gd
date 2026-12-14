@@ -47,7 +47,7 @@ func _tile(id: String, me: Player, can_build: bool) -> Button:
 	var b := UI.button("", func() -> void:
 		me.builder.choose(id)
 		picked.emit())
-	b.custom_minimum_size = Vector2(256, 84)
+	b.custom_minimum_size = Vector2(256, 74)
 	b.disabled = not can_build
 	if me.builder.part == id:
 		b.add_theme_stylebox_override("normal", UI.box(UI.RAISED, UI.EMBER, 2))
