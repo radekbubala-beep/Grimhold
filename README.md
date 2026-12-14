@@ -14,6 +14,12 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
   ze starej siatki 2 m względem artefaktu. Docelowy wygląd drewna jest do wyboru. Deski mogą mieć różne
   szerokości i nierówne krawędzie przy regularnych punktach łączenia.
+  - **Podglądy drewna (14.12.2026).** W każdym ujęciu z Godota mag stoi w drzwiach między ścianą a bramą.
+    Punktem odniesienia są [obecne moduły w nowej skali](art/concepts/timber/scale.jpg). Trzy propozycje do wyboru
+    pokazują, jak mogą wyglądać deski, słupy, nadproża i okucia.
+    - [A · Leśna osada](art/concepts/timber/pine.jpg) ma jasne, poziome deski, ukośne podpory i wiązania ze sznura.
+    - [B · Warownia](art/concepts/timber/fortress.jpg) ma ciemne, pionowe deski, nitowane okucia i czerwony proporzec.
+    - [C · Runiczna cytadela](art/concepts/timber/runes.jpg) ma barwione drewno, łukowe zdobienia i świecące runy.
 - **Start od zera (14.12.2026).** Zaczynasz z pustymi rękami i bez żadnej umiejętności: klawisze Q, R, F są puste. Wszystko
   zdobywasz. Pierwszy punkt maestrii (poziom 2) uczy pierwszego węzła wybranej podklasy i razem z nim umiejętności klasy
   (Szarża, Wielostrzał, Lodowa nova). Dzięki temu pierwsza noc to sama broń i budowle, a umiejętności są nagrodą.
