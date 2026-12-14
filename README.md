@@ -52,7 +52,8 @@ przeciwnika walczącego wręcz na 0,6 s.
   siebie o 180° tworzą dach dwuspadowy. Każda wznosi się o pół piętra.
   Ściana trójkątna (2 drewna) dopasowuje się do wskazanego boku połaci. Półściana (3 drewna, 1,375 m)
   zamyka środek pod dachem wieżowym. Celuj w jego dolną krawędź. Połacie mają ciemne wiatrownice
-  i belkę przy kalenicy, a dach wieżowy ma ośmiokątne zwieńczenie z mosiężnymi obręczami.
+  i belkę przy kalenicy. Dolna krawędź połaci jest wysunięta o 36 cm w poziomie, tworząc okap.
+  Dach wieżowy ma ośmiokątne zwieńczenie z mosiężnymi obręczami.
   Drabinę celuj w ścianę lub krawędź górnego podestu. Zostaw nad nią wolne miejsce.
   Idź w stronę szczebli, żeby wejść. Cofaj się przy drabinie, żeby zejść.
   - Gotowe modele są w [models/timber](models/timber). Podgląd pod młotkiem i postawiony element używają tych samych

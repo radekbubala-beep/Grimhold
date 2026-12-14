@@ -408,6 +408,11 @@ func _roof(sloped: bool) -> void:
 	var length := Vector2(Parts.MODULE,rise).length()
 	var tilt := Basis(Vector3.RIGHT,atan2(rise,Parts.MODULE))
 	var center := Vector3(0,(rise+Parts.BOARD)*0.5,0)
+	if sloped:
+		# Extend only the downhill end. The ridge and wall joints stay on the grid.
+		var overhang := length * 0.36 / Parts.MODULE
+		center += tilt * Vector3.BACK * (overhang * 0.5)
+		length += overhang
 	for i in 10:
 		var z := length*((i+0.5)/10.0-0.5)
 		var rot := tilt*Basis(Vector3.RIGHT,0.105 if sloped else 0.0)
