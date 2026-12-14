@@ -383,6 +383,23 @@ func _sandbox() -> void:
 	await frames(2)
 	ok(_fp_shoulders_off(p), "  bark poza ekranem, reka wchodzi w kadr od dolu (z ciala, nie z powietrza)")
 	ok(view._rp.get_child_count() > 0 and fp.is_visible_in_tree(), "  bron w dloni widoczna")
+	# In a swing or a punch too: the top of the arm follows a hand that goes further than the arm reaches, but stays off
+	# the screen (it used to stop short of the shoulder and show in the air in the middle of the screen).
+	for tool: String in ["weapon", "fists", "axe"]:
+		view.show_tool(tool)
+		await frames(2)
+		view.swing()
+		var all_off := true
+		for i in 30:
+			await frames(1)
+			all_off = all_off and _fp_shoulders_off(p)
+		ok(all_off, "  w zamachu (%s) reka nie odrywa sie od ciala, bark caly czas poza ekranem" % tool)
+	view.show_tool("weapon")
+	t.slow_swing()
+	ok(Engine.time_scale < 1.0 and view._swing < 1.0, "  poligon: zamach w zwolnionym tempie")
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	ok(is_equal_approx(Engine.time_scale, 1.0), "  i czas wraca do normy")
+	await frames(2)
 	if _out != "":
 		await shot("fp_hands")
 	# The archer and the mage: models in the warrior's style, each holding its own weapon its own way (the bow in the

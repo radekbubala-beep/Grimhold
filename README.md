@@ -102,13 +102,20 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       (`ViewModel.SHOULDER`), poza kadrem, a ramię i przedramię sięgają z niego do dłoni (odwrotna kinematyka dwóch kości w
       `FPHand.reach`, łokieć na zewnątrz i w dół, `ViewModel.ELBOW_OUT`). Dłoń zostaje tam, gdzie była, więc chwyt się nie
       zmienia, a ręka wchodzi w kadr od dolnej krawędzi ekranu.
+    - **Ręka nie odrywa się od ciała w zamachu (14.12.2026)**: w zamachu i ciosie pięścią dłoń wychodzi dalej, niż
+      sięga ramię, i ramię urywało się w powietrzu na środku ekranu (jego koniec było widać). Teraz bark idzie za dłonią,
+      najbliżej przypiętego barku, ile sięga ramię, ale zawsze poza kadrem (`FPHand.shoulder_point`, skręca od barku w dół
+      i do tyłu). Gdy dłoń jest tak wysoko, że w zasięgu ramienia nie ma miejsca poza kadrem, dłoń z bronią schodzi
+      w dół tylko tyle, ile trzeba (`FPHand.pull`). Sandbox sprawdza w każdej klatce zamachu (broń, pięści, siekiera),
+      że bark jest poza ekranem; Poligon ma „Zamach w zwolnionym tempie”, a `fp_shots` robi też zdjęcie w połowie
+      zamachu (`<klasa>_<rzecz>_swing.png`).
     - **Broń w twoich rękach nie wchodzi w innych ani w ściany**: cały widok z pierwszej osoby jest narysowany w 1/10
       wielkości tuż przed okiem (`ViewModel.SHRINK`; kamera widzi od 5 mm). Obraz jest ten sam, ale bryły są kilka
       centymetrów od oka, więc nic ze świata nie stoi bliżej i nie przecina miecza, nawet gdy ktoś stoi tuż przed tobą.
       Dłonie mają własną warstwę i własną lampę (`ViewModel.LAYER`), bo lampa przy kamerze świeciłaby na tak bliskie
       bryły za mocno.
     - Scena `tests/fp_shots.tscn` robi zdjęcia z pierwszej osoby: każda klasa, każda rzecz w dłoni (broń, siekiera,
-      kilof, młotek, pięści), na wprost, w dół i z wojownikiem tuż przed tobą
+      kilof, młotek, pięści), na wprost, w dół, z wojownikiem tuż przed tobą i w połowie zamachu
       (`godot --path . res://tests/fp_shots.tscn -- <folder> [klasy...]`). Dłoń stoi tak, że jej uchwyt pokrywa się z
     trzonkiem trzymanej rzeczy, i zamyka palce na nim. Przedramię jest prostopadłe do trzonka, więc gdy trzonek stał
     pionowo, ręka celowała prosto w kamerę. Dlatego dłoń z przedmiotem jest odchylona (`ViewModel.HAND_TILT`: trzonek

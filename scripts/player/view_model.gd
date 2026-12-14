@@ -198,6 +198,13 @@ func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: S
 
 
 func _process(delta: float) -> void:
+	_pose(delta)
+	# A hand too high in a swing for its arm to start off the screen comes down just enough (FPHand.pull).
+	for s: String in hands:
+		(_right if s == "R" else _left).position += (hands[s] as FPHand).pull()
+
+
+func _pose(delta: float) -> void:
 	_swing = minf(1.0, _swing + delta / 0.38)
 	_raise = minf(1.0, _raise + delta / 0.22)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()

@@ -181,6 +181,15 @@ func set_flag(flag: String, v: bool) -> void:
 			_game().hud.visible = not v
 
 
+## One first-person swing at a seventh of the speed, to see that the arm comes from below the screen all the way
+## through it (FPHand.shoulder_point / pull).
+func slow_swing() -> void:
+	Engine.time_scale = 0.15
+	_me().view.swing()
+	await get_tree().create_timer(0.4, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
 ## Lets a paused game run for a single physics step.
 func step() -> void:
 	get_tree().paused = false
@@ -567,6 +576,7 @@ func _tab_player() -> void:
 	for hs: Array in hand_sets(_me().cls):
 		_btn(f, hs[0], func() -> void: arm(hs[1], hs[2], _gear_r))
 	_btn(f, "Puste ręce", arm.bind("", "", 0))
+	_btn(f, "Zamach w zwolnionym tempie (ręka z ciała)", slow_swing)
 	_choice(v, [0, 1, 2, 3, 4], Items.RARITY_NAMES, _gear_r, func(r: int) -> void: _gear_r = r)
 	_head(v, "Pancerz: cały komplet (ikona napierśnika przy pasku, w drużynie i nad głową manekina)")
 	f = _flow(v)
