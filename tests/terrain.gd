@@ -1,0 +1,108 @@
+extends "res://tests/smoke.gd"
+## Headless: --fixed-fps 60 res://tests/terrain.tscn
+## Screenshots and timing: --disable-vsync --resolution 1600x900 res://tests/terrain.tscn -- <folder>
+
+const VIEWS := [
+	[Vector3(4, 12, 12), Vector3(0, 0, -4)],
+	[Vector3(2, 1.65, 3), Vector3(-1, -0.5, -4)],
+	[Vector3(23, 5, 23), Vector3(18, 0, 14)],
+]
+
+
+func _run() -> void:
+	if not OS.get_cmdline_user_args().is_empty():
+		await _shots(OS.get_cmdline_user_args()[0])
+		get_tree().quit()
+		return
+	Net.start_sandbox(452)
+	await frames(14)
+	var game := Game.inst
+	var world := game.world
+	var ground := world.get_node("Ground")
+	var space := world.get_world_3d().direct_space_state
+	var misses := 0
+	var high := 0
+	var counts := {}
+	for n in world.nodes:
+		counts[n.kind] = counts.get(n.kind, 0) + 1
+		var hit := _ray(space, n.position)
+		if not hit or absf(hit.position.y - n.position.y) > 0.001:
+			misses += 1
+		if n.position.y > 0.05:
+			high += 1
+	var expected := World.COUNTS.duplicate()
+	expected.merge(World.LITTER)
+	ok(counts == expected, "resource counts " + str(counts))
+	ok(misses == 0 and high > 0, "resource height mismatches %d, raised %d" % [misses, high])
+	var errors := 0
+	for z in range(-79, 80, 2):
+		for x in range(-79, 80, 2):
+			var p := Vector3(x + 0.25, 0, z + 0.39)
+			var hit := _ray(space, p)
+			if not hit:
+				errors += 1
+			elif ground.is_ancestor_of(hit.collider):
+				var y: float = ground.height_at(p)
+				if absf(hit.position.y - y) > 0.001 or y < 0 or y >= 0.25 or hit.normal.y < 0.96:
+					errors += 1
+				if maxf(absf(p.x), absf(p.z)) < 18 and y != 0:
+					errors += 1
+	ok(errors == 0, "terrain sampling errors across 6400 rays: " + str(errors))
+	game.structures.place("heart", Vector3(0,0,-6), 0)
+	await frames(3)
+	var player := game.me()
+	player.position = Vector3(0, 0.15, -16)
+	player.yaw = 0
+	player.velocity = Vector3.ZERO
+	await frames(20)
+	Input.action_press("move_forward")
+	var airborne := 0
+	var peak := 0.0
+	for i in 170:
+		await frames(1)
+		if not player.is_on_floor():
+			airborne += 1
+		peak = maxf(peak, player.position.y)
+	Input.action_release("move_forward")
+	ok(airborne == 0 and peak > 0.05 and player.position.z < -27, "walk over seam and hill %s peak %.3f airborne %d" % [player.position, peak, airborne])
+	var site := Vector3(0, 0, -24)
+	site.y = ground.height_at(site)
+	var xf := Transform3D(Basis.IDENTITY, site)
+	var result := game.structures.check("floor", xf)
+	ok(result.ok and result.support == 1.0 and site.y > 0.0, "supported floor %s %s" % [site, result])
+	print("RESULT ", _checks, " checks, ", _fails, " failed")
+	get_tree().quit(_fails)
+
+
+func _ray(space: PhysicsDirectSpaceState3D, p: Vector3) -> Dictionary:
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP, p + Vector3.DOWN, Tuning.L_WORLD))
+
+
+func _shots(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var sky := SkyCycle.new()
+	add_child(sky)
+	sky.show_state(false, 0.45, "", 2.0)
+	var world := World.new()
+	add_child(world)
+	var start := Time.get_ticks_msec()
+	world.generate(452)
+	print("generation ms ", Time.get_ticks_msec() - start)
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.fov = 65
+	var file := FileAccess.open(folder.path_join("resources.txt"), FileAccess.WRITE)
+	for n in world.nodes:
+		file.store_line(str(n.kind, " ", n.position.x, " ", n.position.z))
+	for i in VIEWS.size():
+		camera.look_at_from_position(VIEWS[i][0], VIEWS[i][1])
+		for j in 35:
+			await RenderingServer.frame_post_draw
+		var times := []
+		for j in 100:
+			var tick := Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			times.append(Time.get_ticks_usec() - tick)
+		times.sort()
+		print("view ", i, " median ms ", times[50] / 1000.0, " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		get_viewport().get_texture().get_image().save_png(folder.path_join("%d.png" % i))

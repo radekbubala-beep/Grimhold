@@ -76,6 +76,11 @@ przeciwnika walczącego wręcz na 0,6 s.
   ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
   `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Przy celowaniu z narzędziem w torbie nie ma żadnego
   napisu (tylko bez siekiery/kilofa podpowiedź „wytwórz [Tab]”); trafienie w znak sypie złotymi iskrami i brzmi wyżej.
+- **Leśne podłoże (14.12.2026).** Ziemia, przygaszona trawa i mech przenikają się na jednej powierzchni low-poly.
+  Pod drzewami przeważa mech, a przy skałach odsłania się ziemia. Środkowy plac 36 × 36 m jest płaski.
+  Dalej grunt wznosi się najwyżej o 22 cm. Surowce zachowują pozycje X/Z i trafiają na wysokość trójkątów kolizji.
+  Test ruchu, podparcia i rozmieszczenia surowców uruchamia `godot --headless --fixed-fps 60 res://tests/terrain.tscn`.
+  Trzy stałe ujęcia mapy 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
 - **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).
   Drzewa rosną w 10 lasach o gęstszym środku (trzy blisko startu), tylko co ósme stoi samotnie na łące, a wokół artefaktu
   jest pusta polana (9 m). Gałązki leżą pod koronami drzew (1,8–3,2 m od pnia), kamyki jako piarg u stóp skał i jako

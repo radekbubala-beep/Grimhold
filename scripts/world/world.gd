@@ -42,7 +42,6 @@ func generate(match_seed: int) -> void:
 	nav.region = Rect2i(-h, -h, h * 2, h * 2)
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	nav.update()
-	_ground(h)
 	_cliffs(rng, h)
 	_ruins(rng)
 	_woods(rng, h)
@@ -50,6 +49,10 @@ func generate(match_seed: int) -> void:
 	_ores(rng, h)
 	_undergrowth(rng, h)
 	_litter(rng, h)
+	var ground := preload("res://scripts/world/ground.gd").new()
+	ground.name = "Ground"
+	ground.build(match_seed, ruin_sites, nodes)
+	add_child(ground)
 
 
 ## Trees first (tests take nodes[0] for a tree): stands with denser middles, then the lone ones.
@@ -244,10 +247,6 @@ func _static(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
 		Grey.box(b, size, Vector3.ZERO, Grey.grid(color))
 	add_child(b)
 	return b
-
-
-func _ground(h: int) -> void:
-	_static(Vector3(h * 2 + 60, 2, h * 2 + 60), Vector3(0, -1, 0), Color("62685c"))
 
 
 func _cliffs(rng: RandomNumberGenerator, h: int) -> void:
