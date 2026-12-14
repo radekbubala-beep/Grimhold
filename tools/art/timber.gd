@@ -192,12 +192,27 @@ func _wall(window: bool) -> void:
 					_peg(pin.x, pin.y, face * 0.169)
 
 
+func _pin(at: Vector3, radius: float, height: float) -> void:
+	var pin := CylinderMesh.new()
+	pin.top_radius = radius
+	pin.bottom_radius = radius
+	pin.height = height
+	pin.radial_segments = 10
+	pin.rings = 0
+	_fitting(pin, at, IRON, Basis.IDENTITY)
+
+
 func _frame(part: String) -> void:
 	var opening: Vector2 = Parts.DB[part].opening
 	var head := opening.y + Parts.BOARD
 	var lintel := TOP - head
 	_plank(Vector3(0, TOP - lintel * 0.5, 0), Vector3(lintel, Parts.MODULE, 0.30), BEAM, ACROSS)
 	if part == "gate":
+		# The full-width gate hangs from the lintel, even without adjacent walls.
+		for x: float in [-HALF, HALF]:
+			_pin(Vector3(x, (TOP + 0.50) * 0.5, 0.15), 0.025, TOP - 0.50)
+			for y: float in [0.60, head - 0.53]:
+				_pin(Vector3(x, y, 0.15), 0.048, 0.23)
 		return
 	var jamb := opening.x * 0.5
 	for side: float in [-1, 1]:
@@ -207,13 +222,7 @@ func _frame(part: String) -> void:
 	for y: float in [0.60, head - 0.53]:
 		_plank(Vector3(-jamb - 0.09, y, 0.166), Vector3(0.18, 0.13, 0.04), IRON, Basis.IDENTITY, 0.01, false)
 		_peg(-jamb - 0.13, y, 0.19, ROPE, 0.021)
-		var pin := CylinderMesh.new()
-		pin.top_radius = 0.044
-		pin.bottom_radius = 0.044
-		pin.height = 0.23
-		pin.radial_segments = 10
-		pin.rings = 0
-		_fitting(pin, Vector3(-jamb, y, 0.15), IRON, Basis.IDENTITY)
+		_pin(Vector3(-jamb, y, 0.15), 0.044, 0.23)
 	for face: float in [-1, 1]:
 		for side: float in [-1, 1]:
 			_brace(Vector2(0, TOP - 0.07), Vector2(side * (jamb - 0.04), head + 0.08), face * 0.16, 0.105, 0.067)
@@ -222,7 +231,7 @@ func _frame(part: String) -> void:
 		_peg(0, head + 0.16, face * 0.213, PEG, 0.048)
 
 
-## Both leaves of the gate use this mesh. The right leaf turns 180 degrees about Y.
+## The right leaf mirrors the left so both hinge straps face the front.
 func _leaf(part: String) -> void:
 	var gate := part == "gate"
 	var opening: Vector2 = Parts.DB[part].opening
@@ -249,7 +258,7 @@ func _leaf(part: String) -> void:
 		_brace(Vector2(outer + 0.10, bottom), Vector2(inner, top), face * 0.083, 0.14, 0.071)
 		for y: float in [bottom, top]:
 			_plank(Vector3(0, y, face * 0.107), Vector3(0.168, width - 0.08, 0.09), BEAM, ACROSS)
-			if not gate and face > 0:
+			if face > 0:
 				_plank(Vector3(outer + 0.12, y, 0.167), Vector3(0.44, 0.098, 0.038), IRON, Basis.IDENTITY, 0.01, false)
 				_peg(outer + 0.25, y, 0.19, ROPE, 0.023)
 				_peg(outer + 0.02, y, 0.19, ROPE, 0.023)

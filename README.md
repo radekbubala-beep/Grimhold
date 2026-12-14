@@ -14,6 +14,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   Celowanie w element wybiera jego punkty łączenia, Alt pozwala budować swobodnie. Poligon przelicza układy
   z siatek 2 i 3 m względem artefaktu. Górne i dolne zastrzały są lustrzane, sznur okala wszystkie
   cztery strony słupa, a dwa nitowane zawiasy łączą skrzydło drzwi z ościeżnicą.
+  Każde skrzydło bramy ma dwa nitowane zawiasy na osi mocowanej do nadproża.
 - **Drewno (14.12.2026).** Wybrany styl [A · Leśna osada](art/concepts/timber/pine.jpg) jest wzorem dla większości
   drewnianych budowli. Jasne deski mają różną szerokość, ścięte krawędzie, słoje i sęki. Ciemniejsze słupy i ukośne
   podpory łączą drewniane kołki i jasne wiązania. Ten zestaw obejmuje ścianę pełną, strzelnicę, drzwi, dwuskrzydłową

@@ -190,7 +190,7 @@ static func _entrance(v: Node3D, body: Structure, d: Dictionary) -> void:
 		var center := Vector3(direction * width * 0.5, 0, -hinge.position.z)
 		var leaf := Grey.mesh(hinge, GATE_LEAF if count == 2 else DOOR_LEAF, center, null)
 		if i == 1:
-			leaf.rotation.y = PI
+			leaf.scale.x = -1.0
 		if body:
 			body._leaves.append(hinge)
 
