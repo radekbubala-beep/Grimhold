@@ -76,9 +76,11 @@ przeciwnika walczącego wręcz na 0,6 s.
   ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
   `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Przy celowaniu z narzędziem w torbie nie ma żadnego
   napisu (tylko bez siekiery/kilofa podpowiedź „wytwórz [Tab]”); trafienie w znak sypie złotymi iskrami i brzmi wyżej.
-- **Leśne podłoże (14.12.2026).** Ziemia, przygaszona trawa i mech przenikają się na jednej powierzchni low-poly.
-  Pod drzewami przeważa mech, a przy skałach odsłania się ziemia. Środkowy plac 36 × 36 m jest płaski.
-  Dalej grunt wznosi się najwyżej o 22 cm. Surowce zachowują pozycje X/Z i trafiają na wysokość trójkątów kolizji.
+- **Leśne podłoże F+C (14.12.2026).** Przygaszoną trawę, mech i ziemię łączą nieregularne przejścia.
+  Pod drzewami przeważa mech. Skały, fundamenty i wejścia odsłaniają ziemię. Po rozbiórce znikają tylko ślady
+  usuniętych elementów. Pod uniesionymi krawędziami podłóg widać wąski nasyp. Kolizje zapewniają grunt i podłoga.
+  Plac 36 × 36 m pozostaje płaski. Poza nim grunt wznosi się do 22 cm, w tym do 3 cm drobnych nierówności.
+  Surowce zachowują pozycje X/Z i trafiają na wysokość trójkątów kolizji.
   Test ruchu, podparcia i rozmieszczenia surowców uruchamia `godot --headless --fixed-fps 60 res://tests/terrain.tscn`.
   Trzy stałe ujęcia mapy 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
 - **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).

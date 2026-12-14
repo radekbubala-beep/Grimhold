@@ -69,7 +69,7 @@ func _ready() -> void:
 	drops = _add(Drops.new(), "Drops")
 	shots = _add(Shots.new(), "Shots")
 	fx = _add(Fx.new(), "Fx")
-	world.generate(Net.match_seed)
+	world.generate(Net.match_seed, structures)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	for i in ids.size():

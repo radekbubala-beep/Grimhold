@@ -70,8 +70,29 @@ func _run() -> void:
 	var xf := Transform3D(Basis.IDENTITY, site)
 	var result := game.structures.check("floor", xf)
 	ok(result.ok and result.support == 1.0 and site.y > 0.0, "supported floor %s %s" % [site, result])
+	var floor_id := game.structures.place("floor", site, 0.0)
+	var wall_id := game.structures.place("wall", site + Vector3.RIGHT * 1.25, PI / 2)
+	var edge := site + Vector3.RIGHT * 1.25
+	await frames(3)
+	ok(ground._fill.mesh != null and _wear(ground, edge) > 64, "bank and overlapping footprints")
+	var along := _wear(ground, edge + Vector3.BACK)
+	game.structures.remove(floor_id)
+	await frames(24)
+	ok(ground._fill.mesh == null and _wear(ground, site) == 0, "raised floor removed")
+	ok(_wear(ground, edge + Vector3.BACK) == 64 and along > 64, "rotated wall still grounded")
+	game.structures.remove(wall_id)
+	await frames(24)
+	ok(_wear(ground, edge) == 0, "soil recovers after demolition")
+	var roof_id := game.structures.place("flat_roof", site + Vector3.UP * Parts.STOREY, 0.0)
+	ok(_wear(ground, site) == 0, "upper storey does not wear the soil")
+	game.structures.remove(roof_id)
 	print("RESULT ", _checks, " checks, ", _fails, " failed")
 	get_tree().quit(_fails)
+
+
+func _wear(ground: Node, p: Vector3) -> int:
+	var pixel: Vector2i = Vector2i((Vector2(p.x, p.z) * ground.DENSITY).floor()) + Vector2i.ONE * ground.EXTENT
+	return roundi(ground._wear.get_pixelv(pixel).r)
 
 
 func _ray(space: PhysicsDirectSpaceState3D, p: Vector3) -> Dictionary:

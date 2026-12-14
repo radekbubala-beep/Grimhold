@@ -35,7 +35,7 @@ var _weights := {}  ## structure sid -> {cells, w}
 var _taken := {}  ## Vector2i bucket of 4 m -> [Vector3(x, z, room)]
 
 
-func generate(match_seed: int) -> void:
+func generate(match_seed: int, structures: Structures = null) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = match_seed
 	var h := Tuning.MAP_HALF
@@ -53,6 +53,8 @@ func generate(match_seed: int) -> void:
 	ground.name = "Ground"
 	ground.build(match_seed, ruin_sites, nodes)
 	add_child(ground)
+	if structures:
+		ground.watch_foundations(structures)
 
 
 ## Trees first (tests take nodes[0] for a tree): stands with denser middles, then the lone ones.

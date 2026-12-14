@@ -5,9 +5,15 @@ const STEP := 2
 const HALF := Tuning.MAP_HALF / STEP + 1
 const SIDE := HALF * 2 + 1
 const CLEAR := 18
-const RELIEF := 0.22
+const DENSITY := 6  # Contact samples per metre.
+const EXTENT := Tuning.MAP_HALF * DENSITY
 
 var _vertices := PackedVector3Array()
+var _wear := Image.create_empty(2 * EXTENT, 2 * EXTENT, false, Image.FORMAT_RH)
+var _texture: ImageTexture
+var _pending := false
+var _banks := {}
+var _fill := MeshInstance3D.new()
 
 
 func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) -> void:
@@ -32,7 +38,9 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 			for site in sites:
 				weight = minf(weight, smoothstep(10.0, 14.0, p.distance_to(site)))
 			weight *= smoothstep(0.0, 5.0, Tuning.MAP_HALF - edge)
-			var y := RELIEF * weight * smoothstep(-0.28, 0.65, noise.get_noise_2d(x, z))
+			var rise := 0.19 * smoothstep(-0.28, 0.65, noise.get_noise_2d(x, z))
+			var ripple := 0.03 * smoothstep(-0.55, 0.55, noise.get_noise_2d(z * 2.7, -x * 2.7))
+			var y := weight * (rise + ripple)
 			_vertices[i] = Vector3(x, y, z)
 			if absi(col) == HALF:
 				_vertices[i].x = signi(x) * (Tuning.MAP_HALF + 30)
@@ -71,10 +79,91 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://scripts/world/ground.gdshader")
 	material.set_shader_parameter("loam", preload("res://scripts/world/loam.png"))
+	_texture = ImageTexture.create_from_image(_wear)
+	material.set_shader_parameter("wear", _texture)
+	material.set_shader_parameter("span", float(Tuning.MAP_HALF * 2))
 	var surface := MeshInstance3D.new()
 	surface.mesh = mesh
 	surface.material_override = material
 	add_child(surface)
+	_fill.material_override = material
+	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_fill)
+
+
+func watch_foundations(structures: Structures) -> void:
+	structures.child_entered_tree.connect(_stamp.bind(1))
+	structures.child_exiting_tree.connect(_stamp.bind(-1))
+
+
+## Accumulate integer weights so removing one piece preserves overlapping footprints.
+## Only the local rectangle is repainted. Batch simultaneous changes into one upload.
+func _stamp(node: Node, direction: int) -> void:
+	var s := node as Structure
+	if not s or s.position.y >= 0.25 or s.def().cat != 0:
+		return
+	var center := Vector2(s.position.x, s.position.z)
+	var size: Vector3 = s.def().size
+	var half_size := Vector2(size.x, size.z) * 0.5
+	if s.part == "floor" and s.position.y > 0.0:
+		if direction > 0:
+			_banks[s.sid] = _bank(s.transform, half_size)
+		else:
+			_banks.erase(s.sid)
+	var fade := 1.35 if s.part in ["door", "gate"] else 0.78
+	var radius := ceili((half_size.length() + fade) * DENSITY)
+	var pixel := Vector2i((center * DENSITY).floor()) + Vector2i.ONE * EXTENT
+	var rotation_2d := Transform2D(s.rotation.y, Vector2.ZERO)
+	for z in range(maxi(0, pixel.y - radius), mini(EXTENT * 2, pixel.y + radius + 1)):
+		for x in range(maxi(0, pixel.x - radius), mini(EXTENT * 2, pixel.x + radius + 1)):
+			var p := (Vector2(x, z) + Vector2.ONE * (0.5 - EXTENT)) / DENSITY
+			var local := rotation_2d * (p - center)
+			var dist := (local.abs() - half_size).max(Vector2.ZERO).length()
+			var amount := roundi(64.0 * (1.0 - smoothstep(0.0, fade, dist)))
+			if amount:
+				var value := _wear.get_pixel(x, z).r + direction * amount
+				_wear.set_pixel(x, z, Color(value, 0, 0))
+	if not _pending:
+		_pending = true
+		_upload.call_deferred()
+
+
+func _upload() -> void:
+	_pending = false
+	_texture.update(_wear)
+	if _banks.is_empty():
+		_fill.mesh = null
+		return
+	var faces := PackedVector3Array()
+	for bank: PackedVector3Array in _banks.values():
+		faces.append_array(bank)
+	var colors := PackedColorArray()
+	colors.resize(faces.size())
+	colors.fill(Color(0, 0, 1))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = faces
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_fill.mesh = mesh
+
+
+## On a slope, tuck a narrow bank under the slab and let the existing terrain
+## hide the buried edge. Only the original ground and the floor carry collision.
+func _bank(xf: Transform3D, half_size: Vector2) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var top := PackedVector3Array()
+	var foot := PackedVector3Array()
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p: Vector2 = corner * (half_size - Vector2.ONE * 0.035)
+		top.append(xf * Vector3(p.x, 0.006, p.y))
+		p += corner * 0.23
+		foot.append(xf * Vector3(p.x, -xf.origin.y - 0.015, p.y))
+	for i in 4:
+		var j := (i + 1) % 4
+		faces.append_array(PackedVector3Array([foot[i], foot[j], top[i], top[i], foot[j], top[j]]))
+	return faces
 
 
 func _tint(colors: PackedColorArray, p: Vector3, tree: bool) -> void:
