@@ -881,14 +881,14 @@ func _tab_items() -> void:
 	_btn(f, "+30 wszystkich surowców  [F7]", func() -> void: give_materials(30))
 	_btn(f, "Opróżnij plecak", clear_inventory)
 	_btn(f, "Komplet klasy", func() -> void: _me().inv.full_kit())
-	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:
-		_head(v, group[0])
 	_head(v, "Zbieranie: drzewa i skały (słaby punkt po pierwszym ciosie)")
 	f = _flow(v)
 	_btn(f, "Odnów wszystkie surowce", regrow_all)
 	_btn(f, "Pokaż słabe punkty", show_weak_points)
 	_head(v, "Obrażenia ciosu w słaby punkt")
 	_choice(v, [1, 2, 3, 5], ["×1 (wyłączone)", "×2", "×3 (gra)", "×5"], ResNode.weak_dmg, func(x: int) -> void: ResNode.weak_dmg = x)
+	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:
+		_head(v, group[0])
 		f = _flow(v)
 		for id: String in Items.DB:
 			var d: Dictionary = Items.DB[id]
@@ -1044,6 +1044,17 @@ func _tab_view() -> void:
 				roundi(maxf(g.shifted.R, g.shifted.L) * 100.0)])
 		spawn_mannequin()
 		_game().hud.toast("Broń w ciele (cm, po obrocie nadgarstka): " + ", ".join(parts)))
+	_btn(f, "Sprawdź ręce w tułowiu", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		var parts := []
+		for c: Array in [["idle", "stoi"], ["ready", "gotowość"], ["walk", "chód"], ["attack", "cios"], ["block", "blok"], ["show", "pokaz"]]:
+			var worst := 0
+			for k in 10:
+				worst = maxi(worst, ModelChecks.arm_clip(mannequin, c[0], k / 10.0)[0])
+			parts.append("%s %d" % [c[1], worst])
+		spawn_mannequin()
+		_game().hud.toast("Ręce w tułowiu (cm, najgorsza chwila ruchu): " + ", ".join(parts)))
 	_btn(f, "Sprawdź chwyt dłoni", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()
@@ -1427,8 +1438,6 @@ func _info_text(p: Player) -> String:
 	return out
 
 
-func _label_of(n: Variant) -> String:
-	if not is_instance_valid(n):
 ## Brings back every felled tree, rock and pickup on the map, at full strength.
 func regrow_all() -> void:
 	var w := _game().world
@@ -1449,6 +1458,8 @@ func show_weak_points() -> void:
 			w._hit_fx.rpc(n.rid, n.hp, n.roll_weak(_me().global_position, w._rng), false)
 
 
+func _label_of(n: Variant) -> String:
+	if not is_instance_valid(n):
 		return "brak"
 	if n is Structure:
 		return n.def().name

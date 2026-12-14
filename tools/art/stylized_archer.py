@@ -10,6 +10,7 @@ of the symmetry check), legs, boots, arm_*, forearm_* (sleeve, bracer), hand_*. 
 hood), trim (hems, cowl edge), leather, glove, trousers, boot, brass, feather (fletching).
 """
 import os, sys, math
+import bmesh
 sys.path.insert(0, os.path.join(os.getcwd(), "tools", "art"))
 import stylized as S
 from stylized import Vector, X, Y, Z
@@ -58,25 +59,53 @@ def hood_at(z, rx, rf, rb, ang, out=0.0):
 	return Vector((HD.x + rx * math.cos(ang), HD.y + ry * math.sin(ang), z)) + nrm * out
 
 
-rings = []
-SEGS = 30
-for i in range(SEGS + 1):
-	t = i / SEGS
-	outer, inner = [], []
-	for z, rx, rf, rb, w in HOOD:
-		ang = math.radians(-90 + w + t * (360 - 2 * w))
-		inner.append(hood_at(z, rx, rf, rb, ang))
-		outer.append(hood_at(z, rx, rf, rb, ang, HOOD_T))
-	rings.append(outer + inner[::-1])
-S.loft("hood", rings, "cloth", "Head", "hood")
+def hood_shell(segs=30):
+	"""The hood as one closed shell (outside and inside, HOOD_T apart) with a hole only for the face. Each row runs
+	round the head from one edge of the face opening to the other; where a row is closed (no opening) its two ends are
+	one vertex, so the cloth is joined over the forehead. (It used to be lofted as a "C" whose two ends only met there:
+	smoothing pulled them apart into a slit up the front.) The top row is a point."""
+	bm = bmesh.new()
+	rows = HOOD[:-1]
+	cols = {}  # (side, row, column) -> vert; side 0 outside, 1 inside
+	for side, out in ((0, HOOD_T), (1, 0.0)):
+		for i, (z, rx, rf, rb, w) in enumerate(rows):
+			for j in range(segs + 1):
+				if j == segs and w == 0:
+					cols[side, i, j] = cols[side, i, 0]
+					continue
+				ang = math.radians(-90 + w + j / segs * (360 - 2 * w))
+				cols[side, i, j] = bm.verts.new(hood_at(z, rx, rf, rb, ang, out))
+	z, rx, rf, rb, w = HOOD[-1]
+	tips = [bm.verts.new(Vector((HD.x, HD.y, z + out))) for out in (HOOD_T, 0.0)]
+	last = len(rows) - 1
+	for side in (0, 1):
+		for i in range(last):
+			for j in range(segs):
+				bm.faces.new((cols[side, i, j], cols[side, i, j + 1], cols[side, i + 1, j + 1], cols[side, i + 1, j]))
+		for j in range(segs):
+			bm.faces.new((cols[side, last, j], cols[side, last, j + 1], tips[side]))
+	# The bottom edge, and the edges of the face opening (only between rows where it is open).
+	for j in range(segs):
+		bm.faces.new((cols[0, 0, j], cols[0, 0, j + 1], cols[1, 0, j + 1], cols[1, 0, j]))
+	for i in range(last):
+		if rows[i][4] == 0 and rows[i + 1][4] == 0:
+			continue
+		for j in (0, segs):
+			bm.faces.new((cols[0, i, j], cols[0, i + 1, j], cols[1, i + 1, j], cols[1, i, j]))
+	return S.mesh_object("hood", bm, "cloth", "Head", "hood", 2)
+
+
+hood_shell()
 # The rim round the face along the opening's edge, from the chin up over the forehead and down the other side.
 right = [hood_at(z, rx, rf, rb, math.radians(-90 - w), HOOD_T * 0.5) for z, rx, rf, rb, w in HOOD[:5]]
 left = [hood_at(z, rx, rf, rb, math.radians(-90 + w), HOOD_T * 0.5) for z, rx, rf, rb, w in HOOD[:5]]
 rim = right + left[::-1]
 S.sweep("hood_rim", rim, [(0.011, 0.009)] * len(rim), "trim", "Head", "hood", hint=Y, n=10)
 # The seam from the top of the face opening over the crown to the back, where the point hangs.
-seam = [hood_at(z, rx, rf, rb, math.radians(-90), HOOD_T * 0.6) for z, rx, rf, rb, w in HOOD[4:8]]
-seam += [hood_at(z, rx, rf, rb, math.radians(90), HOOD_T * 0.6) for z, rx, rf, rb, w in HOOD[7:3:-1]]
+# It stands a little proud of the cloth and goes over the very top (it sank into the smoothed crown there).
+seam = [hood_at(z, rx, rf, rb, math.radians(-90), HOOD_T + 0.002) for z, rx, rf, rb, w in HOOD[4:8]]
+seam += [Vector((HD.x, HD.y, HOOD[-1][0] + HOOD_T + 0.001))]
+seam += [hood_at(z, rx, rf, rb, math.radians(90), HOOD_T + 0.002) for z, rx, rf, rb, w in HOOD[7:3:-1]]
 S.sweep("hood_seam", seam, [(0.006, 0.005)] * len(seam), "trim", "Head", "hood", hint=X, n=10)
 S.sweep("hood_point", [HD + Vector((0, 0.1, 0.11)), HD + Vector((0, 0.15, 0.06)), HD + Vector((0, 0.185, -0.02)),
 	HD + Vector((0, 0.2, -0.1))], [(0.05, 0.04), (0.038, 0.03), (0.022, 0.018), (0.008, 0.007)], "cloth", "Head", "hood", hint=X, n=14)
@@ -265,14 +294,21 @@ idle0 = {**S.idle_pose(0.0), **_hold}
 aim_base = with_legs(S.spine_turn(-38, 2), 8)
 BOW_AT = Vector((MID + 0.06, -0.66, 1.43))
 AIM = S.arm_to("L", aim_base, BOW_AT, Vector((0.12, 0, 1)), r=BOW_R, pole=Vector((1, 0.3, -0.4)), name="aim")
-NOCK = S.arm_to("R", AIM, BOW_AT + Vector((-0.1, 0.24, 0.0)), Vector((0, -1, 0.2)), r=0.0, pole=Vector((-1, 0.2, -1)), name="nock")
+# Nocking: the body only a little turned and the bow lower and nearer; it turns side-on only as it draws. (Nocked from the
+# side-on stance, the right shoulder was behind the chest and the straight arm reaching forward went through it.)
+nock_base = with_legs(S.spine_turn(-18, 2), 8)
+NOCK_BOW = Vector((MID + 0.1, -0.44, 1.3))
+NOCK = S.arm_to("L", nock_base, NOCK_BOW, Vector((0.12, 0, 1)), r=BOW_R, pole=Vector((1, 0.3, -0.6)), name="nock")
+NOCK = S.arm_to("R", NOCK, NOCK_BOW + Vector((-0.1, 0.14, 0.02)), Vector((0, -1, 0.2)), r=0.0, pole=Vector((-1, 0.3, -0.5)), name="nock")
 DRAW = S.arm_to("R", AIM, Vector((MID - 0.03, -0.13, 1.56)), Vector((0, -1, 0.15)), r=0.0, pole=Vector((-1, 0.9, 0.15)), name="draw")
 LOOSE = S.arm_to("R", AIM, Vector((MID - 0.1, -0.02, 1.56)), Vector((-0.3, -0.6, 0.6)), r=0.0, pole=Vector((-1, 0.9, 0.1)), name="loose")
-# Ready (start screen): the bow held low and slanted in front, an arrow nocked, the body half turned.
-low_base = with_legs(S.spine_turn(-20, 3), 8)
-READY = S.arm_to("L", low_base, Vector((MID + 0.17, -0.42, 1.08)), Vector((0.35, -0.3, 1)), r=BOW_R, pole=Vector((1, 0.2, -1)),
+# Ready (start screen): the bow held low and slanted in front, an arrow nocked, the body a little turned. The string
+# hand stays within 0.42 m of its shoulder, so the elbow bends out beside the body (at full reach, from a shoulder the
+# turn had pulled back, the arm ran straight through the chest).
+low_base = with_legs(S.spine_turn(-10, 3), 8)
+READY = S.arm_to("L", low_base, Vector((MID + 0.07, -0.37, 1.18)), Vector((0.35, -0.3, 1)), r=BOW_R, pole=Vector((1, 0.2, -1)),
 	name="ready")
-READY = S.arm_to("R", READY, Vector((MID + 0.02, -0.3, 1.12)), Vector((0.3, -1, 0.2)), r=0.0, pole=Vector((-1, 0.4, -1)), name="ready")
+READY = S.arm_to("R", READY, Vector((MID - 0.08, -0.25, 1.22)), Vector((0.3, -1, 0.2)), r=0.0, pole=Vector((-0.8, 0.0, -0.6)), name="ready")
 
 
 def breathe(pose, ph):

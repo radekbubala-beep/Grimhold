@@ -161,7 +161,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       rozciąga się ponad 1,6 raza albo zgniata poniżej 0,4. Sandbox wymaga mniej niż 9%; nowy wojownik ma ok. 1%.
     Scena `tests/model_shots.tscn` robi zdjęcia modelu klasy w świecie gry, ze światłem gry, w wybranych klatkach każdej
     animacji, z przodu, z boków, od tyłu i z bliska na biodra, barki (z przodu i z tyłu), głowę i stopy
-    (`godot --path . res://tests/model_shots.tscn -- <folder> [klasa]`). Sama szuka miejsca, gdzie w promieniu 4 m nic
+    (`godot --path . res://tests/model_shots.tscn -- <folder> [klasa] [klatki] [widoki]`; np. `"attack:0.15,0.25;show:0.25"
+    "front,br,shoulder"` robi tylko te klatki i te widoki). Sama szuka miejsca, gdzie w promieniu 4 m nic
     nie stoi (drzewa i skały zasłaniały model), z dala od artefaktu, którego fioletowe światło barwiło szatę na zrzutach.
   - **Łucznik i mag (13.12.2026)** w tym samym stylu co wojownik: gładkie bryły w płaskich kolorach na tym samym rigu,
     dłonie-rękawice, części pod skórki. Budują je `tools/art/stylized_archer.py` i `tools/art/stylized_mage.py`
@@ -199,8 +200,10 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     - **Poprawki łucznika i maga (14.12.2026)**:
       - Łucznik bez kaptura miał łysinę: włosy były tylko pasem dookoła głowy. Teraz czubek głowy przykrywa czapka włosów
         (`stylized.crown`).
-      - Kaptur miał z góry dziurę, a nad czołem szczelinę. Teraz jest zamknięty na czubku, a od otworu na twarz przez
-        czubek do szpica z tyłu biegnie szew.
+      - Kaptur miał z góry dziurę, a nad czołem szczelinę. Teraz jest jedną zamkniętą skorupą (z zewnątrz i od środka)
+        z otworem tylko na twarz: gdzie otworu nie ma, oba brzegi materiału to te same wierzchołki, więc nad czołem jest
+        zszyty. Wcześniej był ‚C’, którego końce tylko się stykały z przodu, a wygładzanie rozsuwało je w szczelinę, przez
+        którą prześwitywało. Od otworu na twarz przez czubek do szpica z tyłu biegnie szew, lekko nad materiałem.
       - Szaty przy barkach wchodziły w ramiona. Bark i rękaw do łokcia są teraz rysowane dla ręki opuszczonej w spokojnym
         staniu i do niej przypięte (`stylized.hanging_sleeve`, jak naramienniki wojownika). Wcześniej ramię w T-pozie
         wyginało materiał w dół. Pelerynka maga i kołnierz łucznika są szersze na bokach (przykrywają górę ramion), a
@@ -208,8 +211,21 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       - Paski sięgają do końca. Ciemny pas maga nad guzikiem zaczyna się w szarfie i stoi 3 mm nad szatą, bo w pasie
         szata się wybrzusza i pas w niej znikał. Pas łucznika przez pierś schodzi pod pas biodrowy i z tyłu wchodzi w
         kołczan.
-      Sandbox sprawdza, że kaptur i kapelusz są zamknięte na czubku (`ModelChecks.top_gap`) i że włosy łucznika sięgają
-      wyżej niż czubek głowy.
+      - Mag: dłoń wychodziła z szerokiego, pustego mankietu na cienkim nadgarstku i wyglądała, jakby wisiała w
+        powietrzu. Teraz przedramię jest pełne i przechodzi w dłoń, rękaw rozszerza się mniej (mankiet 8 cm zamiast 9,4), a
+        w środku ma ciemną podszewkę, więc wnętrze nie świeci jak pusty pierścień.
+      - Ręce wchodziły w tułów. Łucznik w gotowości (ekran startowy) trzymał łuk i cięciwę tak daleko przed sobą, że
+        wyprostowana prawa ręka szła z barku, cofniętego przez obrót ciała, prosto przez pierś. Teraz łuk jest bliżej,
+        ciało mniej obrócone i łokieć wychodzi w bok. Strzałę nakłada z ciałem tylko lekko obróconym i łukiem niżej, a
+        bokiem staje dopiero przy naciąganiu (tak jak prawdziwy łucznik). Mag w gotowości i w ciosie trzyma otwartą lewą
+        dłoń trochę dalej w bok, bo przyciskał ramię do boku.
+      Sandbox sprawdza, że kaptur i kapelusz są zamknięte na czubku (`ModelChecks.top_gap`), że włosy łucznika sięgają
+      wyżej niż czubek głowy i że kaptur nic nie przepuszcza: promienie ze środka głowy przez czoło i przód kaptura
+      muszą trafić w materiał, a na wysokości oczu wyjść przez otwór na twarz (`ModelChecks.rays_through`; stary kaptur
+      przepuszczał środkowy promień). Sprawdza też ręce w tułowiu (`ModelChecks.arm_clip`): ile centymetrów ramienia i
+      przedramienia (bez barku, który zaczyna się w ciele przy obojczyku) jest pod tuniką lub pasem, w 10 chwilach
+      każdej animacji. Najwyżej 40; stojąc ręce opierają się o boki na ok. 25, łucznik w gotowości miał ok. 270, przy
+      nakładaniu strzały ok. 200, a mag ok. 45. Na Poligonie liczy to przycisk „Sprawdź ręce w tułowiu”.
   - **Broń nie wchodzi w swoją postać (14.12.2026)**, niezależnie od animacji i od rzeczy w dłoni. Robi to `PropGuard`,
     modyfikator szkieletu działający po animacji i palcach:
     - Ciało to kawałki wzdłuż kości: biodra, pierś, głowa, uda, łydki, stopy, ramiona i przedramiona. Każdy kawałek ma

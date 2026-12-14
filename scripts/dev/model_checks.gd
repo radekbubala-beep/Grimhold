@@ -323,3 +323,112 @@ static func top_gap(body: ClassBody, slot: String) -> float:
 	for v in pts:
 		gap = minf(gap, Vector2(v.x, v.z).distance_to(mid))
 	return gap
+
+
+## The body's surface for inside tests: triangle centres and outward normals of the posed slots `slots` in 3 cm cells.
+static func surface_cells(p: Dictionary, slots: Array) -> Dictionary:
+	var cells := {}
+	for slot: String in p:
+		if slot not in slots:
+			continue
+		var e: Dictionary = p[slot]
+		for s in e.posed.size():
+			var pos: PackedVector3Array = e.posed[s]
+			var idx: PackedInt32Array = e.index[s]
+			for k in range(0, idx.size() - 2, 3):
+				var a := pos[idx[k]]
+				var b := pos[idx[k + 1]]
+				var c := pos[idx[k + 2]]
+				var nrm := (b - a).cross(c - a)
+				if nrm.length_squared() < 1e-12:
+					continue
+				var mid := (a + b + c) / 3.0
+				var key := Vector3i((mid / 0.03).floor())
+				if not cells.has(key):
+					cells[key] = []
+				cells[key].append([mid, -nrm.normalized(), slot])
+	return cells
+
+
+## Whether q lies behind the nearest piece of `cells` (within 6 cm) by more than `depth`.
+static func behind(cells: Dictionary, q: Vector3, depth := 0.003) -> bool:
+	var best := 0.06
+	var hit: Array = []
+	var key := Vector3i((q / 0.03).floor())
+	for dx in range(-2, 3):
+		for dy in range(-2, 3):
+			for dz in range(-2, 3):
+				for f: Array in cells.get(key + Vector3i(dx, dy, dz), []):
+					var d := q.distance_to(f[0])
+					if d < best:
+						best = d
+						hit = f
+	return not hit.is_empty() and (q - hit[0]).dot(hit[1]) < -depth
+
+
+const SHOULDER_ZONE := 0.07  ## arm_clip counts the arm only this far down it from the shoulder joint (m).
+
+
+## How many points of the arms (upper arms and forearms, sleeves included) are inside the trunk (torso and
+## belt) at `at` of `clip`, by more than 5 mm; every vertex is tested, in 1 cm cells, from SHOULDER_ZONE down the
+## arm from the shoulder joint and away from the collarbone. Returns [cells, arm slot hit most].
+static func arm_clip(body: ClassBody, clip: String, at: float) -> Array:
+	var p := posed(body, clip, at, true)
+	# Not the collar or capelet: it lies over the top of the arm on purpose.
+	var cells := surface_cells(p, ["torso", "belt"])
+	var skel := body.hands.get_skeleton()
+	var seen := {}
+	var by := {}
+	for slot: String in ["arm_L", "arm_R", "forearm_L", "forearm_R"]:
+		if not p.has(slot):
+			continue
+		var joint := skel.get_bone_global_pose(skel.find_bone(slot.right(1) + "_Upperarm")).origin
+		var clav := skel.get_bone_global_pose(skel.find_bone(slot.right(1) + "_Clavicle")).origin
+		var down := (skel.get_bone_global_pose(skel.find_bone(slot.right(1) + "_Forearm")).origin - joint).normalized()
+		var e: Dictionary = p[slot]
+		for s in e.posed.size():
+			for q: Vector3 in e.posed[s]:
+				# The shoulder piece starts inside the body at the collarbone on purpose: neither the arm's first
+				# SHOULDER_ZONE nor the cap round the collarbone counts.
+				if (q - joint).dot(down) < SHOULDER_ZONE \
+						or q.distance_to(Geometry3D.get_closest_point_to_segment(q, clav, joint)) < SHOULDER_ZONE + 0.02:
+					continue
+				var cell := Vector3i((q / 0.01).floor())
+				if not seen.has(cell) and behind(cells, q, 0.005):
+					seen[cell] = true
+					by[slot] = by.get(slot, 0) + 1
+	var most := ""
+	for s: String in by:
+		if most == "" or by[s] > by[most]:
+			most = s
+	return [seen.size(), most]
+
+
+## Rays from the middle of the head (8 cm above the Head bone) forward at the elevations `ups` (degrees above level),
+## each also 2° to either side; returns for each elevation how many of its three rays pass through `slot` without
+## hitting it (standing). The archer's hood had a slit up the front that the top test did not see.
+static func rays_through(body: ClassBody, slot: String, ups: Array) -> Array:
+	var p := posed(body, "idle", 0.0)
+	var skel := body.hands.get_skeleton()
+	var from := skel.get_bone_global_pose(skel.find_bone("Head")).origin + Vector3(0, 0.08, 0)
+	var tris := PackedVector3Array()
+	if p.has(slot):
+		var e: Dictionary = p[slot]
+		for s in e.posed.size():
+			var pos: PackedVector3Array = e.posed[s]
+			for k: int in e.index[s]:
+				tris.append(pos[k])
+	var out := []
+	for up: float in ups:
+		var miss := 0
+		for side: float in [-2.0, 0.0, 2.0]:
+			var dir := Vector3(0, 0, 1).rotated(Vector3.RIGHT, -deg_to_rad(up)).rotated(Vector3.UP, deg_to_rad(side))
+			var hit := false
+			for k in range(0, tris.size() - 2, 3):
+				if Geometry3D.ray_intersects_triangle(from, dir, tris[k], tris[k + 1], tris[k + 2]) != null:
+					hit = true
+					break
+			if not hit:
+				miss += 1
+		out.append(miss)
+	return out

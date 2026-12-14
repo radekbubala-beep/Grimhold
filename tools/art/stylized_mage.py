@@ -144,10 +144,14 @@ def build_arm(side):
 	S.hanging_sleeve(side, "cloth", [(0.065, 0.065), (0.06, 0.06), (0.058, 0.058), (0.056, 0.056)])
 	fd = (wr - el).normalized()
 	# Under the wide sleeve: the bare forearm (seen through the cuff).
-	S.sweep("forearm", [el + fd * 0.03, wr + fd * 0.005], [(0.038, 0.038), (0.03, 0.03)], "skin", fb, "forearm_" + side, hint=Y)
-	S.tube("wide_sleeve", [el - fd * 0.01, el.lerp(wr, 0.45), wr - fd * 0.03], [(0.058, 0.058), (0.072, 0.072), (0.088, 0.088)], "cloth",
+	# A full wrist that runs on into the hand (a thin one left the hand floating in the cuff).
+	S.sweep("forearm", [el + fd * 0.03, wr + fd * 0.016], [(0.038, 0.038), (0.035, 0.035)], "skin", fb, "forearm_" + side, hint=Y)
+	S.tube("wide_sleeve", [el - fd * 0.01, el.lerp(wr, 0.45), wr - fd * 0.03], [(0.058, 0.058), (0.068, 0.068), (0.076, 0.076)], "cloth",
 		fb, "forearm_" + side, 0.008, hint=Y, n=20)
-	S.tube("cuff", [wr - fd * 0.052, wr - fd * 0.026], [(0.093, 0.093), (0.094, 0.094)], "trim", fb, "forearm_" + side, 0.012, hint=Y, n=20)
+	S.tube("cuff", [wr - fd * 0.052, wr - fd * 0.026], [(0.081, 0.081), (0.082, 0.082)], "trim", fb, "forearm_" + side, 0.012, hint=Y, n=20)
+	# A dark lining inside the open end, so the sleeve reads as deep (its lit inside looked like an empty ring).
+	S.tube("lining", [el.lerp(wr, 0.5), wr - fd * 0.034], [(0.058, 0.058), (0.066, 0.066)], "trim", fb, "forearm_" + side, 0.004,
+		hint=Y, n=20)
 	S.build_hand(side, mat="skin")
 
 
@@ -193,14 +197,15 @@ IDLE_L = idle_arm_l()
 # Ready (start screen): the staff held forward and slanted, the left hand raised palm up at the chest.
 ready_base = with_legs(S.spine_turn(10, 4), 7)
 READY = S.arm_to("R", ready_base, at(0.02, -0.34, 1.2), Vector((0.3, -0.35, 1)), r=STAFF_R, pole=Vector((-1, 0.3, -0.6)))
-READY = S.arm_to("L", READY, Vector((MID + 0.12, -0.36, 1.27)), Vector((0.2, -1, 0.3)), r=0.03, pole=Vector((1, 0.2, -1)))
+# The open left hand out to the side a little, near enough for the elbow to bend out (it pressed the arm into the side).
+READY = S.arm_to("L", READY, Vector((MID + 0.22, -0.3, 1.22)), Vector((0.2, -1, 0.3)), r=0.03, pole=Vector((1, 0.1, -0.7)))
 # Attack: wind back with the staff raised, then thrust its head forward at the enemy (a cast), then back to the hold.
 wind_base = with_legs(S.spine_turn(-14, -4), 4)
 WIND = S.arm_to("R", wind_base, at(-0.12, -0.04, 1.64), Vector((0, 0.35, 1)), r=STAFF_R, pole=Vector((-1, 0.4, -0.5)), name="wind")
 WIND = S.arm_to("L", WIND, Vector((MID + 0.2, -0.2, 1.15)), Vector((0, -1, 0.5)), r=0.03)
 thrust_base = with_legs(S.spine_turn(16, 10), 4)
 THRUST = S.arm_to("R", thrust_base, at(0.08, -0.52, 1.36), Vector((0, -1, 0.75)), r=STAFF_R, pole=Vector((-1, 0.3, -0.8)))
-THRUST = S.arm_to("L", THRUST, Vector((MID + 0.19, -0.35, 1.28)), Vector((0.1, -0.6, 1)), r=0.03, pole=Vector((1, 0.4, -0.6)))
+THRUST = S.arm_to("L", THRUST, Vector((MID + 0.27, -0.3, 1.26)), Vector((0.1, -0.6, 1)), r=0.03, pole=Vector((1, 0.3, -0.6)))
 idle0 = {**S.idle_pose(0.0), **_hold}
 # Show (start screen): the staff raised high, then planted in front.
 RAISE = S.arm_to("R", with_legs(S.spine_turn(-6, -6), 7), at(-0.1, -0.16, 1.74), Vector((-0.3, 0, 1)), r=STAFF_R, pole=Vector((-1, 0.2, 0)), name="raise")

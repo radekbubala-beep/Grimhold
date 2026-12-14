@@ -7,6 +7,9 @@ var _out := ""
 
 
 const PROP_LIMIT := 12  ## 1 cm cells of a held prop inside its own body in the worst move (the handle by its own wrist).
+## 1 cm cells of an arm (below the shoulder cap) inside its own tunic in the worst moment of any move; standing, the
+## hanging arms touch the sides for up to ~25. The archer's start pose had ~270, its nocking ~200, the mage's ~45.
+const ARM_LIMIT := 40
 const SKIRT_LIMIT := 200  ## Trouser points through the tabard in the worst frame of any move: 114 now (attack lunge).
 const STRETCH_LIMIT := 0.09  ## Share of hip edges (20-45 % of the height) torn or squashed in the worst pose.
 
@@ -283,6 +286,7 @@ func _sandbox() -> void:
 	ok(wrap == 12, "  i obejmuja cale ramie dookola (%d z 12 wycinkow po 30 stopni)" % wrap)
 	# Whatever the animation does, a weapon does not go into its own body: the wrist turns and the arm moves it out.
 	_props_inside(m, "wojownik")
+	_arms_inside(m, "wojownik")
 	# Standing at ease in the game, the fighting stance only on the start screen.
 	var skel: Skeleton3D = m.hands.get_skeleton()
 	ok(m.anim.has_animation("idle") and m.anim.has_animation("ready") and m.stance == "idle", "w grze wojownik stoi spokojnie (idle), gotowosc do walki to osobna animacja")
@@ -427,6 +431,7 @@ func _sandbox() -> void:
 		# Nearly: a bow along the forearm is turned off it at the wrist (PropGuard).
 		ok(upright > 0.8, "  stojac trzyma bron prawie pionowo (%.2f)" % upright)
 		_props_inside(cm, cls)
+		_arms_inside(cm, cls)
 		# A closed top: the archer's hood had a hole on top and a slit over the forehead, the hair only a band round a bald
 		# crown (it showed with the hood off).
 		var gap := ModelChecks.top_gap(cm, c[3])
@@ -435,6 +440,11 @@ func _sandbox() -> void:
 			var hair := ModelChecks.top_of(cm, "body", "hair")
 			var scalp := ModelChecks.top_of(cm, "body", "skin")
 			ok(hair > scalp + 0.002, "  wlosy na czubku glowy, bez lysiny (wlosy do %.3f m, glowa do %.3f m)" % [hair, scalp])
+			# Rays from inside the head: out through the face opening at eye level, but nowhere through the hood over the
+			# forehead (it had a slit up the front there that the top test did not see).
+			var rays: Array = ModelChecks.rays_through(cm, "hood", [0, 35, 50, 65, 90])
+			ok(rays[0] == 3 and rays.slice(1).all(func(n: int) -> bool: return n == 0),
+				"  kaptur zszyty nad czolem, nic nie przeswituje (promienie przez kaptur: %s)" % [rays.slice(1)])
 		if _out != "":
 			t.turn_mannequin(-40.0)
 			await shot("mannequin_" + cls)
@@ -801,6 +811,18 @@ func _props_inside(body: ClassBody, who: String) -> void:
 	var t: Array = ModelChecks.worst_prop_clip(body, clips.slice(0, 4))
 	body.hold(was)
 	ok(t[0] <= PROP_LIMIT, "  ani kilof (%d punktow, %s)" % [t[0], t[1]])
+
+
+## A class body's arms kept out of its own tunic in every move (ModelChecks.arm_clip, at ten moments of each).
+func _arms_inside(body: ClassBody, who: String) -> void:
+	var worst := [0, ""]
+	for clip: String in ["idle", "ready", "walk", "run", "attack", "block", "show"]:
+		for k in 10:
+			var r := ModelChecks.arm_clip(body, clip, k / 10.0)
+			if r[0] > worst[0]:
+				worst = [r[0], "%s %d%% %s" % [clip, k * 10, r[1]]]
+	print("    %s: reka w tulowiu najwyzej %d cm (%s)" % [who, worst[0], worst[1]])
+	ok(worst[0] <= ARM_LIMIT, "  rece nie wchodza w tulow w zadnym ruchu (%d punktow, %s)" % worst)
 
 
 ## Whether the tops of the visible first-person arms (the upper arm's head) are off the screen.

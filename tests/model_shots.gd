@@ -1,7 +1,8 @@
 extends "res://tests/tour.gd"
 ## Screenshots of a class model in the game world, lit like the game, from several sides in chosen frames of each
 ## animation (the model stands still at that frame). Needs a window:
-##   godot --path . --resolution 1280x1280 res://tests/model_shots.tscn -- <output folder> [class]
+##   godot --path . --resolution 1280x1280 res://tests/model_shots.tscn -- <output folder> [class] [clips] [views]
+## clips, if given, replaces CLIPS: "attack:0.15,0.25;show:0.25"; views picks views by name: "front,br,shoulder".
 ## Files: <clip>_<frame%>_<view>.png. Views: whole body from the front, front-left, left, back and back-right, and close
 ## ups of the hips (front, side, back), of the back of the shoulders, the head, the shoulders and the feet.
 
@@ -32,7 +33,18 @@ func _tour() -> void:
 	g.add_child(cam)
 	cam.current = true
 	var face := -body.global_basis.z  # Towards the model's front.
-	for c: Array in CLIPS:
+	var clips := CLIPS
+	if args.size() > 2 and args[2] != "":
+		clips = []
+		for part: String in args[2].split(";"):
+			var frs := []
+			for f: String in part.get_slice(":", 1).split(","):
+				frs.append(f.to_float())
+			clips.append([part.get_slice(":", 0), frs])
+	var views := VIEWS
+	if args.size() > 3:
+		views = VIEWS.filter(func(v: Array) -> bool: return v[0] in args[3].split(","))
+	for c: Array in clips:
 		var clip: String = c[0]
 		if not body.anim.has_animation(clip):
 			continue
@@ -40,7 +52,7 @@ func _tour() -> void:
 			body.anim.play(clip)
 			body.anim.seek(body.anim.current_animation_length * fr, true)
 			body.anim.pause()
-			for v: Array in VIEWS:
+			for v: Array in views:
 				var dir := face.rotated(Vector3.UP, deg_to_rad(v[1]))
 				var target := at + Vector3(0, v[2], 0)
 				cam.global_position = target + dir * v[4] + Vector3(0, v[3] * v[4], 0)
