@@ -1004,6 +1004,17 @@ func _tab_view() -> void:
 			parts.append("%s %.1f cm, dookoła %d/12" % [c[1], fit.x * 100.0, ModelChecks.pauldron_wrap(mannequin, c[0], 0.5)])
 		spawn_mannequin()
 		_game().hud.toast("Środek naramienników od barku: " + ", ".join(parts)))
+	_btn(f, "Sprawdź broń w ciele", func() -> void:
+		if not is_instance_valid(mannequin):
+			spawn_mannequin()
+		var parts := []
+		for c: Array in [["idle", 0.25, "stoi"], ["walk", 0.25, "chód"], ["run", 0.0, "bieg"], ["attack", 0.5, "cios"], ["block", 0.5, "blok"], ["show", 0.3, "pokaz"]]:
+			var r := ModelChecks.prop_clip(mannequin, c[0], c[1])
+			var g := mannequin.guard
+			parts.append("%s %d (nadgarstek %d°, ręka %d cm)" % [c[2], r[0], roundi(rad_to_deg(maxf(g.turned.R, g.turned.L))),
+				roundi(maxf(g.shifted.R, g.shifted.L) * 100.0)])
+		spawn_mannequin()
+		_game().hud.toast("Broń w ciele (cm, po obrocie nadgarstka): " + ", ".join(parts)))
 	_btn(f, "Sprawdź chwyt dłoni", func() -> void:
 		if not is_instance_valid(mannequin):
 			spawn_mannequin()

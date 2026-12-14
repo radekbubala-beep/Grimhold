@@ -6,6 +6,7 @@ extends "res://tests/smoke.gd"
 var _out := ""
 
 
+const PROP_LIMIT := 12  ## 1 cm cells of a held prop inside its own body in the worst move (the handle by its own wrist).
 const SKIRT_LIMIT := 200  ## Trouser points through the tabard in the worst frame of any move: 114 now (attack lunge).
 const STRETCH_LIMIT := 0.09  ## Share of hip edges (20-45 % of the height) torn or squashed in the worst pose.
 
@@ -280,6 +281,8 @@ func _sandbox() -> void:
 	for c: String in ["idle", "ready", "attack"]:
 		wrap = mini(wrap, ModelChecks.pauldron_wrap(m, c, 0.5))
 	ok(wrap == 12, "  i obejmuja cale ramie dookola (%d z 12 wycinkow po 30 stopni)" % wrap)
+	# Whatever the animation does, a weapon does not go into its own body: the wrist turns and the arm moves it out.
+	_props_inside(m, "wojownik")
 	# Standing at ease in the game, the fighting stance only on the start screen.
 	var skel: Skeleton3D = m.hands.get_skeleton()
 	ok(m.anim.has_animation("idle") and m.anim.has_animation("ready") and m.stance == "idle", "w grze wojownik stoi spokojnie (idle), gotowosc do walki to osobna animacja")
@@ -368,8 +371,17 @@ func _sandbox() -> void:
 	ok(view.hands.size() == 2, "wojownik widzi w pierwszej osobie dlonie z modelu")
 	var fp: FPHand = view.hands.R
 	var fp_slots := Skins.parts(fp.model).filter(func(mi: MeshInstance3D) -> bool: return mi.visible).map(func(mi: MeshInstance3D) -> String: return Skins.slot_of(mi))
-	ok(fp_slots == ["forearm_R", "hand_R"], "  z calego modelu widac tylko przedramie i dlon (%s)" % [fp_slots])
-	ok(fp.radius > 0.0 and fp.model.find_child("grip_R", true, false).global_position.distance_to(view._rp.global_position) < 0.04, "  dlon trzyma bron w uchwycie")
+	ok(fp_slots == ["arm_R", "forearm_R", "hand_R"], "  z calego modelu widac ramie, przedramie i dlon (%s)" % [fp_slots])
+	ok(fp.radius > 0.0 and fp.model.find_child("grip_R", true, false).global_position.distance_to(view._rp.global_position) / view.scale.x < 0.04, "  dlon trzyma bron w uchwycie")
+	# The view model is drawn at a tenth of its size right before the eye (the same picture), so a weapon in your hands
+	# never goes into someone in front of you or into a wall; its own lamp lights it like the world.
+	ok(is_equal_approx(view.scale.x, ViewModel.SHRINK) and p.cam.near <= 0.005, "  widok z pierwszej osoby zmniejszony do %.0f%% tuz przed okiem (bron nie wchodzi w innych ani w sciany)" % [view.scale.x * 100.0])
+	ok(p.cam.cull_mask & ViewModel.LAYER != 0 and fp.model.find_children("*", "MeshInstance3D", true, false).all(func(mi: MeshInstance3D) -> bool: return mi.layers == ViewModel.LAYER),
+		"  dlonie na wlasnej warstwie z wlasna lampa")
+	# The arm comes from the body: it reaches for a shoulder fixed below and behind the eye, so the top of the arm is off
+	# the screen and the arm enters the picture from the bottom edge instead of floating in the air.
+	await frames(2)
+	ok(_fp_shoulders_off(p), "  bark poza ekranem, reka wchodzi w kadr od dolu (z ciala, nie z powietrza)")
 	ok(view._rp.get_child_count() > 0 and fp.is_visible_in_tree(), "  bron w dloni widoczna")
 	if _out != "":
 		await shot("fp_hands")
@@ -395,7 +407,17 @@ func _sandbox() -> void:
 		ok(rep.prop == weapon and rep.curl > 35.0 and rep.gap < 0.12, "  palce zaciskaja sie na %s (%d°, %.1f cm)" % [weapon, roundi(rep.curl), rep.gap * 100.0])
 		var cg: Node3D = cm._grip if c[2] == "R" else cm._left_grip
 		var upright := cg.global_basis.y.normalized().dot(Vector3.UP)
-		ok(upright > 0.9, "  stojac trzyma bron pionowo (%.2f)" % upright)
+		# Nearly: a bow along the forearm is turned off it at the wrist (PropGuard).
+		ok(upright > 0.8, "  stojac trzyma bron prawie pionowo (%.2f)" % upright)
+		_props_inside(cm, cls)
+		# A closed top: the archer's hood had a hole on top and a slit over the forehead, the hair only a band round a bald
+		# crown (it showed with the hood off).
+		var gap := ModelChecks.top_gap(cm, c[3])
+		ok(gap < 0.006, "  %s zamkniety na czubku (dziura %.1f cm)" % [c[3], gap * 100.0])
+		if cls == "archer":
+			var hair := ModelChecks.top_of(cm, "body", "hair")
+			var scalp := ModelChecks.top_of(cm, "body", "skin")
+			ok(hair > scalp + 0.002, "  wlosy na czubku glowy, bez lysiny (wlosy do %.3f m, glowa do %.3f m)" % [hair, scalp])
 		if _out != "":
 			t.turn_mannequin(-40.0)
 			await shot("mannequin_" + cls)
@@ -415,6 +437,7 @@ func _sandbox() -> void:
 			"  w pierwszej osobie dlon z modelu trzyma %s" % weapon)
 		if _out != "":
 			await shot("fp_" + cls)
+		ok(_fp_shoulders_off(p), "  reka wchodzi w kadr od dolu ekranu")
 		if cls == "archer":
 			ok(cview._arrow != null and not cview.hands.R.visible, "  strzala lezy na luku, prawa dlon schowana do strzalu")
 		t.clear_mannequin()
@@ -666,3 +689,31 @@ func _natural(saved: Dictionary) -> void:
 	await press(find_button("Profil: Wszystko"))
 	ok(Settings.profile_mode == "mine" and Settings.profile == saved and not Settings._badge.visible, "powrot do mojego profilu")
 	Net.sandbox_profile = "all"
+
+
+## A class body's weapons, and then a pick, kept out of its own body in its moves (ModelChecks.prop_clip: 1 cm cells
+## inside the clothes; a few where the handle meets its own wrist are allowed).
+func _props_inside(body: ClassBody, who: String) -> void:
+	var clips := [["idle", 0.25], ["walk", 0.25], ["attack", 0.5], ["block", 0.5], ["run", 0.0], ["show", 0.3]]
+	var w: Array = ModelChecks.worst_prop_clip(body, clips)
+	print("    %s: bron w ciele najwyzej %d cm (%s, %s)" % [who, w[0], w[1], w[2]])
+	ok(body.guard != null and w[0] <= PROP_LIMIT, "  bron nie wchodzi w model postaci w zadnym ruchu (%d punktow, %s)" % [w[0], w[1]])
+	var was: String = body.held
+	body.hold("pick")
+	var t: Array = ModelChecks.worst_prop_clip(body, clips.slice(0, 4))
+	body.hold(was)
+	ok(t[0] <= PROP_LIMIT, "  ani kilof (%d punktow, %s)" % [t[0], t[1]])
+
+
+## Whether the tops of the visible first-person arms (the upper arm's head) are off the screen.
+func _fp_shoulders_off(p: Player) -> bool:
+	for side: String in p.view.hands:
+		var fp: FPHand = p.view.hands[side]
+		if not fp.is_visible_in_tree():
+			continue
+		var sk: Skeleton3D = fp.model.find_children("*", "Skeleton3D", true, false)[0]
+		var top := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(side + "_Upperarm")).origin
+		if not p.cam.is_position_behind(top) and get_viewport().get_visible_rect().has_point(p.cam.unproject_position(top)):
+			print("    reka %s zaczyna sie na ekranie w %s" % [side, p.cam.unproject_position(top)])
+			return false
+	return true

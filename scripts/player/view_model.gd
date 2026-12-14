@@ -1,8 +1,12 @@
 class_name ViewModel
 extends Node3D
-## First-person hands. Pure presentation. A class with a model uses the model's own forearms and mitten hands (FPHand),
-## which close round each prop; the other classes keep hands of primitives. Props hang in _rp / _lp, which move with
-## the hands: their origin is the centre of the handle the hand grips.
+## First-person hands. Pure presentation. A class with a model uses the model's own arms and mitten hands (FPHand),
+## which close round each prop and reach from the shoulders; the other classes keep hands of primitives. Props hang in
+## _rp / _lp, which move with the hands: their origin is the centre of the handle the hand grips.
+## Everything here is drawn SHRINK times smaller and that much nearer the camera: the picture is the same, but no
+## weapon or hand reaches further than a few centimetres from the eye, so it never goes into another character, a
+## monster or a wall (the bodies keep the camera further away than that). Its own lamp lights it as the camera's lamp
+## lights the world (the near hands would be over-lit by it), and it casts no shadows.
 
 var player: Player
 var _right := Node3D.new()
@@ -24,10 +28,22 @@ var _hands_cls := "-"  ## Class the model hands were made for.
 ## Model hands: how the hand and its prop lean in the view (radians, right hand; the left mirrors it).
 const HAND_TILT := Vector3(0.6, 0.0, 0.5)
 const HAND_LIFT := 0.08  ## Model hands sit this much higher in their holder than the primitive ones did (m).
+const SHRINK := 0.1
+const LAYER := 1 << 19  ## Visual layer of the view model: only its own lamp lights it.
+## Model arms: where the shoulders are (camera axes, m before SHRINK) and which way the elbows point.
+const SHOULDER := Vector3(0.2, -0.3, 0.08)
+const ELBOW_OUT := Vector3(1.0, -1.2, 0.4)
 const ARROW_ON_FIST := 0.075  ## With model hands the arrow lies this high on the bow, over the fist and the wrist (m).
 
 
 func _ready() -> void:
+	scale = Vector3.ONE * SHRINK
+	var lamp := OmniLight3D.new()  # As the camera's lamp (energy 0.5, range 9 m) at SHRINK distances: falloff is 1/d.
+	lamp.light_color = Color("ffd9a8")
+	lamp.light_energy = 0.5 * SHRINK
+	lamp.omni_range = 9.0
+	lamp.light_cull_mask = LAYER
+	add_child(lamp)
 	add_child(_right)
 	add_child(_left)
 	_right.scale = Vector3.ONE * 0.8
@@ -48,6 +64,10 @@ func _make_hands() -> void:
 	for s: String in ["R", "L"]:
 		var h := FPHand.make(player.cls, s, skin)
 		if h:
+			h.view = self
+			var m := 1.0 if s == "R" else -1.0
+			h.shoulder = Vector3(SHOULDER.x * m, SHOULDER.y, SHOULDER.z)
+			h.elbow_out = Vector3(ELBOW_OUT.x * m, ELBOW_OUT.y, ELBOW_OUT.z)
 			hands[s] = h
 			(_rh if s == "R" else _lh).add_child(h)
 	_rh.rotation = Vector3.ZERO
@@ -78,6 +98,7 @@ func show_tool(t: String) -> void:
 		_make_hands()
 	built_for = [player.inv.main(), player.inv.off()]
 	_raise = 0.0
+	_own_layer.call_deferred()
 	for side: Node3D in [_rp, _lp]:
 		for c in side.get_children():
 			c.queue_free()
@@ -144,6 +165,13 @@ func _show_model_hands(t: String) -> void:
 		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
 	if want[1] == "bow":
 		_arrow = _make_arrow(_lp)
+
+
+## Everything drawn here on the view model's layer, without shadows (props are made after the hands).
+func _own_layer() -> void:
+	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).layers = LAYER
+		(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## An arrow along -Z (its head forward), laid on the bow above the fist.

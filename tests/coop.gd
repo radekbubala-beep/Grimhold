@@ -61,10 +61,11 @@ func _host() -> void:
 	ok(other != null and other.cls == "mage", "klient gra magiem")
 	ok(g.me().abil == ["charge"] and other.abil.size() == 3, "maestria kazdego gracza osobno")
 	ok(other.knows("shrine") and not g.me().knows("shrine"), "drzewko kazdego gracza osobno")
-	ok(not other._body._gear.is_empty() and not other._body._gear[0].visible, "postac klienta bez broni")
+	# What the client's body holds, model or greybox alike (the mage has a model since 13.12.2026).
+	ok(other._body.in_hands() == ["", ""], "postac klienta bez broni")
 	other.inv.full_kit()
 	await secs(0.1)
-	ok(other._body._gear[0].visible, "postac klienta z bronia")
+	ok(other._body.in_hands() != ["", ""], "postac klienta z bronia (%s)" % [other._body.in_hands()])
 	g.me().inv.gear.chest = "chest_3"
 	g.me().inv.push()
 	ok(await until(func() -> bool: return g.phase == Game.Phase.DAY), "klient umieszcza artefakt")

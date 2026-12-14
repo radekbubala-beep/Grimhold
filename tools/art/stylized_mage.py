@@ -84,7 +84,10 @@ S.loft("robe_hem", [robe_ring(HEM_TOP + 0.006, 0.002), robe_ring(HEM_TOP, 0.008)
 	robe_ring(HEM_LOW - 0.004, -ROBE_T * 0.5), robe_ring(HEM_LOW + 0.004, -ROBE_T - 0.003), robe_ring(HEM_TOP, -ROBE_T - 0.003)],
 	"trim", robe_w, "torso", loop=True)
 # A dark strip down the front from the collar to the hem.
-S.arc_shell("placket", C, [(z, rx, rf, rb) for z, rx, rf, rb in TUNIC if 1.0 < z < 1.53], -96, -84, 0.006, "trim", S.TORSO_W,
+# The upper strip starts inside the sash (it stopped short above it).
+# It stands 3 mm off the robe, which bulges a little at the waist when smoothed (the strip sank into it there).
+S.arc_shell("placket", C, [(z, rx + 0.003, rf + 0.003, rb + 0.003) for z, rx, rf, rb in TUNIC if z < 1.53], -96, -84, 0.006, "trim",
+	S.TORSO_W,
 	"torso", segs=4)
 S.arc_shell("placket_low", C, [(z,) + robe_r(z) for z in (1.03, 0.9, 0.7, 0.45, 0.28)], -96, -84, 0.006, "trim", robe_w, "torso",
 	segs=4)
@@ -93,8 +96,10 @@ S.arc_shell("collar", Vector((MID, -0.012, 0)), [(1.5, 0.066, 0.062, 0.07), (1.5
 	(1.615, 0.09, 0.084, 0.098)], -60, 240, 0.01, "trim", S.NECK_W, "torso", segs=20)
 
 # --- Capelet over the shoulders, drawn for the hanging arms (bound in the idle) --------------------
-CAPE = [(1.585, 0.068, 0.066, 0.074), (1.56, 0.12, 0.1, 0.11), (1.52, 0.2, 0.148, 0.152), (1.47, 0.255, 0.172, 0.172),
-	(1.41, 0.285, 0.186, 0.184), (1.36, 0.296, 0.19, 0.188)]
+# Wide enough at the sides to cover the tops of the hanging arms (they came out through its edge), and deep at the
+# back: the rig's shoulders sit 6-7 cm behind the middle of the body (they bulged through it there).
+CAPE = [(1.585, 0.068, 0.066, 0.074), (1.56, 0.12, 0.1, 0.112), (1.52, 0.224, 0.15, 0.168), (1.47, 0.294, 0.175, 0.198),
+	(1.41, 0.322, 0.187, 0.206), (1.36, 0.336, 0.19, 0.206)]
 
 
 def cape_w(p):
@@ -136,11 +141,7 @@ def build_arm(side):
 	sh, el, wr, ad, ub, fb, cb = S.arm_joints(side)
 	cl = S.jr(cb)
 	sg = 1 if side == "L" else -1
-	S.sweep("shoulder", [cl + Vector((0, -0.008, 0.0)), cl.lerp(sh, 0.55) + Vector((0, -0.004, 0.004)), sh + Vector((0.01 * sg, 0, 0))],
-		[(0.05, 0.062), (0.062, 0.07), (0.066, 0.066)], "cloth", S.chain([cb, ub], zone=0.09, raw=True), "torso", hint=Z)
-	S.sweep("sleeve", [sh - ad * 0.07, sh, sh.lerp(el, 0.5), el, el + (wr - el).normalized() * 0.05],
-		[(0.066, 0.066), (0.065, 0.065), (0.06, 0.06), (0.058, 0.058), (0.056, 0.056)], "cloth",
-		S.chain([cb, ub, fb], zone=0.08, raw=True), "arm_" + side, hint=Y)
+	S.hanging_sleeve(side, "cloth", [(0.065, 0.065), (0.06, 0.06), (0.058, 0.058), (0.056, 0.056)])
 	fd = (wr - el).normalized()
 	# Under the wide sleeve: the bare forearm (seen through the cuff).
 	S.sweep("forearm", [el + fd * 0.03, wr + fd * 0.005], [(0.038, 0.038), (0.03, 0.03)], "skin", fb, "forearm_" + side, hint=Y)
@@ -228,4 +229,4 @@ def staff_preview(name):
 	return S.prop_object("staff", "R", [("cyl", (STAFF_R, 1.75), (0, -0.275, 0)), ("ball", (0.06,), (0, 0.66, 0))], "brass")
 
 
-S.finish(bind=["shoulders"], hold=hold, clips=CLIPS, preview_props=staff_preview)
+S.finish(bind=["shoulders", "arm_L", "arm_R"], hold=hold, clips=CLIPS, preview_props=staff_preview)

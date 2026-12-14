@@ -36,6 +36,7 @@ C = Vector((MID, cy, 0))
 # --- Head: short hair under the hood, no beard ------------------------------------------------------
 S.head(brows=True)
 S.hair([(1.66, 0.09, 0.1, 0.1), (1.7, 0.099, 0.106, 0.106), (1.745, 0.099, 0.105, 0.104), (1.79, 0.088, 0.092, 0.094)], a0=-30, a1=210)
+S.crown()  # The top of the head (it was bald under the hood: a skin without the hood showed it).
 S.loft("fringe", [[S.head_point(1.815, math.radians(a), 0.003) for a in range(-150, -29, 10)],
 	[S.head_point(1.785, math.radians(a), 0.008) for a in range(-150, -29, 10)],
 	[S.head_point(1.75, math.radians(a), 0.009) for a in range(-150, -29, 10)],
@@ -43,9 +44,11 @@ S.loft("fringe", [[S.head_point(1.815, math.radians(a), 0.003) for a in range(-1
 
 # --- Hood: one shell over the head, open round the face, a point hanging at the back ---------------
 HD = S.hc + Vector((0, 0.008, 0))
-# (z, rx, front, back, half-width of the face opening in degrees): the opening narrows to a seam over the forehead.
+# (z, rx, front, back, half-width of the face opening in degrees): the opening closes over the forehead, the top is
+# whole (it used to stay a slit there and open at the very top, a keyhole seen from above), a seam runs over it.
 HOOD = [(1.575, 0.088, 0.09, 0.105, 38), (1.62, 0.108, 0.116, 0.122, 38), (1.68, 0.12, 0.124, 0.13, 34), (1.74, 0.122, 0.124, 0.13, 20),
-	(1.79, 0.112, 0.112, 0.12, 3), (1.83, 0.09, 0.088, 0.1, 2), (1.86, 0.058, 0.054, 0.066, 2), (1.874, 0.022, 0.02, 0.026, 2)]
+	(1.79, 0.112, 0.112, 0.12, 0), (1.83, 0.09, 0.088, 0.1, 0), (1.86, 0.058, 0.054, 0.066, 0), (1.874, 0.026, 0.024, 0.03, 0),
+	(1.879, 0.002, 0.002, 0.002, 0)]
 HOOD_T = 0.012
 
 
@@ -71,6 +74,10 @@ right = [hood_at(z, rx, rf, rb, math.radians(-90 - w), HOOD_T * 0.5) for z, rx, 
 left = [hood_at(z, rx, rf, rb, math.radians(-90 + w), HOOD_T * 0.5) for z, rx, rf, rb, w in HOOD[:5]]
 rim = right + left[::-1]
 S.sweep("hood_rim", rim, [(0.011, 0.009)] * len(rim), "trim", "Head", "hood", hint=Y, n=10)
+# The seam from the top of the face opening over the crown to the back, where the point hangs.
+seam = [hood_at(z, rx, rf, rb, math.radians(-90), HOOD_T * 0.6) for z, rx, rf, rb, w in HOOD[4:8]]
+seam += [hood_at(z, rx, rf, rb, math.radians(90), HOOD_T * 0.6) for z, rx, rf, rb, w in HOOD[7:3:-1]]
+S.sweep("hood_seam", seam, [(0.006, 0.005)] * len(seam), "trim", "Head", "hood", hint=X, n=10)
 S.sweep("hood_point", [HD + Vector((0, 0.1, 0.11)), HD + Vector((0, 0.15, 0.06)), HD + Vector((0, 0.185, -0.02)),
 	HD + Vector((0, 0.2, -0.1))], [(0.05, 0.04), (0.038, 0.03), (0.022, 0.018), (0.008, 0.007)], "cloth", "Head", "hood", hint=X, n=14)
 
@@ -119,8 +126,9 @@ def torso_point(z, ang, out=0.0):
 
 
 # --- Cowl over the shoulders (bound in the idle) ----------------------------------------------------
-COWL = [(1.6, 0.075, 0.072, 0.082), (1.57, 0.12, 0.104, 0.116), (1.53, 0.19, 0.142, 0.15), (1.485, 0.235, 0.162, 0.166),
-	(1.44, 0.255, 0.17, 0.172)]
+# Wide enough at the sides to cover the tops of the hanging arms (they came out through its edge).
+COWL = [(1.6, 0.075, 0.072, 0.082), (1.57, 0.12, 0.104, 0.116), (1.53, 0.216, 0.144, 0.152), (1.485, 0.276, 0.165, 0.169),
+	(1.44, 0.304, 0.172, 0.174)]
 
 
 def cowl_w(p):
@@ -156,8 +164,8 @@ bk = Vector((MID, cy - 0.147, 1.024))
 S.sweep("buckle", [bk + Y * 0.004, bk - Y * 0.01], [(0.026, 0.032), (0.024, 0.03)], "brass", BELT_W, "belt", hint=Z, n=16, p=3.0)
 # Baldric: from the left hip over the chest and the right shoulder, down the back to the quiver.
 bal = []
-for z, a in [(1.07, -12), (1.15, -42), (1.25, -76), (1.35, -110), (1.43, -140), (1.49, -165), (1.5, 180), (1.49, 160), (1.42, 130),
-		(1.32, 105)]:
+for z, a in [(1.02, -8), (1.07, -16), (1.15, -42), (1.25, -76), (1.35, -110), (1.43, -140), (1.49, -165), (1.5, 180), (1.49, 160), (1.42, 130),
+		(1.32, 105), (1.24, 92)]:
 	p, nrm = torso_point(z, math.radians(a), 0.006)
 	bal.append((p, nrm))
 S.sweep("baldric", [p for p, _ in bal], [(0.006, 0.022)] * len(bal), "leather", S.TORSO_W, "torso", n=12, p=3.0,
@@ -178,11 +186,7 @@ def build_arm(side):
 	sh, el, wr, ad, ub, fb, cb = S.arm_joints(side)
 	cl = S.jr(cb)
 	sg = 1 if side == "L" else -1
-	S.sweep("shoulder", [cl + Vector((0, -0.008, 0.0)), cl.lerp(sh, 0.55) + Vector((0, -0.004, 0.004)), sh + Vector((0.01 * sg, 0, 0))],
-		[(0.05, 0.062), (0.062, 0.07), (0.066, 0.066)], "cloth", S.chain([cb, ub], zone=0.09, raw=True), "torso", hint=Z)
-	S.sweep("sleeve", [sh - ad * 0.07, sh, sh.lerp(el, 0.5), el, el + (wr - el).normalized() * 0.05],
-		[(0.064, 0.064), (0.063, 0.063), (0.057, 0.057), (0.054, 0.054), (0.052, 0.052)], "cloth",
-		S.chain([cb, ub, fb], zone=0.08, raw=True), "arm_" + side, hint=Y)
+	S.hanging_sleeve(side, "cloth", [(0.063, 0.063), (0.057, 0.057), (0.054, 0.054), (0.052, 0.052)])
 	fd = (wr - el).normalized()
 	S.sweep("undersleeve", [el + fd * 0.02, wr - fd * 0.01], [(0.048, 0.048), (0.04, 0.04)], "trim", fb, "forearm_" + side, hint=Y)
 	start = 0.22 if side == "L" else 0.42  # The bow arm's guard runs almost to the elbow.
@@ -290,4 +294,4 @@ def bow_preview(name):
 	return S.prop_object("bow", "L", [("cyl", (BOW_R, 1.3), (0, 0, -0.04))], "leather")
 
 
-S.finish(bind=["shoulders"], hold=hold, clips=CLIPS, preview_props=bow_preview)
+S.finish(bind=["shoulders", "arm_L", "arm_R"], hold=hold, clips=CLIPS, preview_props=bow_preview)

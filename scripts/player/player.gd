@@ -133,7 +133,7 @@ func _ready() -> void:
 	add_child(act)
 	if local:
 		cam = Camera3D.new()
-		cam.near = 0.05
+		cam.near = 0.005  # The first-person hands are drawn ViewModel.SHRINK times nearer than they look.
 		cam.far = 300.0
 		cam.fov = Settings.fov
 		head.add_child(cam)
@@ -143,6 +143,7 @@ func _ready() -> void:
 		lamp.light_color = Color("ffd9a8")
 		lamp.light_energy = 0.5
 		lamp.omni_range = 9.0
+		lamp.light_cull_mask = 0xFFFFF & ~ViewModel.LAYER  # The hands have a lamp of their own.
 		cam.add_child(lamp)
 		view = ViewModel.new()
 		view.player = self

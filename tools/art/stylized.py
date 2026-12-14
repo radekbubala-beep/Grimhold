@@ -268,11 +268,13 @@ def arc_shell(name, c, prof, a0, a1, thick, mat, weights, slot, segs=14, level=2
 
 
 # --- Weights -----------------------------------------------------------------------------------------
-def chain(bones, zone=0.03, tail=None, raw=False):
+def chain(bones, zone=0.03, tail=None, raw=False, pts=None):
 	"""Weights along a chain of bones: each vertex goes to the bone nearest along the chain, blended over `zone` metres
-	either side of each joint, so the limb bends at the joint and stays rigid between."""
+	either side of each joint, so the limb bends at the joint and stays rigid between. pts: the joints (the bones'
+	heads and the last one's tail) where a part is drawn in another pose than the rest (bound in that pose)."""
 	at = jr if raw else j
-	pts = [at(b) for b in bones] + [tail if tail is not None else at(bones[-1], True)]
+	if pts is None:
+		pts = [at(b) for b in bones] + [tail if tail is not None else at(bones[-1], True)]
 
 	def w(p):
 		best = None
@@ -410,6 +412,19 @@ def hair(prof, a0=-20, a1=200, thick=0.01, mat="hair", segs=22):
 	return arc_shell("hair", hc + Vector((0, 0.004, 0)), prof, a0, a1, thick, mat, "Head", "body", segs=segs)
 
 
+def crown(out=0.009, mat="hair", n=28):
+	"""Hair over the top of the head (with hair() round the sides it leaves no bald patch): a cap from 1.745 m up, its
+	lower edge sunk into the head."""
+	angs = [2 * math.pi * i / n for i in range(n)]
+	rings = [[head_point(1.735, a, -0.004) for a in angs]]
+	for z in (1.75, 1.775, 1.795, 1.81):
+		rings.append([head_point(z, a, out) for a in angs])
+	top = Vector((hc.x, hc.y + 0.004, 1.826 + out * 0.6))
+	rings.append([top + Vector((0.03 * math.cos(a), 0.032 * math.sin(a), -0.006)) for a in angs])
+	rings.append([top])
+	return loft("crown", rings, mat, "Head", "body")
+
+
 # --- Hands -------------------------------------------------------------------------------------------
 PALM_HALF = 0.02
 FING_HALF = 0.0135
@@ -447,6 +462,32 @@ def build_hand(side, mat="glove"):
 	sweep("thumb", [start, t1, t2, t3, tt], [(THUMB_R + 0.002, THUMB_R)] + [(THUMB_R, THUMB_R)] * 2 + [(THUMB_R - 0.001, THUMB_R - 0.0015),
 		(THUMB_R - 0.003, THUMB_R - 0.004)], mat, chain([side + "_Hand", side + "_Thumb1", side + "_Thumb2", side + "_Thumb3"],
 		zone=0.012, tail=tt, raw=True), slot, hint=palm, n=14)
+
+
+def hanging_arm(side):
+	"""Shoulder, elbow and wrist of one side with the arm hanging as in the plain idle (the forearm left straight), and the
+	upper arm's direction then."""
+	sh, el, wr, ad, ub, fb, cb = arm_joints(side)
+	hang = arm_hang(1 if side == "L" else -1) @ ad
+	el_h = sh + hang * (el - sh).length
+	return sh, el_h, el_h + hang * (wr - el).length, hang
+
+
+def hanging_sleeve(side, mat, radii, sleeve_end=0.05):
+	"""The shoulder (from the collarbone over the joint) and the sleeve to just below the elbow, drawn for the arm hanging
+	at the side and meant to be bound in the plain idle (finish(bind=[..., "arm_L", "arm_R"])): standing, the cloth
+	sits as drawn instead of being twisted down from the T-pose. Both in the slot arm_<side>. radii: the sleeve's
+	(top, middle, elbow, end)."""
+	sh, el, wr, ad, ub, fb, cb = arm_joints(side)
+	sh_, el_h, wr_h, hang = hanging_arm(side)
+	sg = 1 if side == "L" else -1
+	cl = jr(cb)
+	pts = [cl, sh, el_h, wr_h]
+	sweep("shoulder", [cl + Vector((0, -0.008, 0.0)), cl.lerp(sh, 0.55) + Vector((0, -0.004, 0.006)),
+		sh + Vector((0.008 * sg, 0, 0.0)), sh + hang * 0.05], [(0.05, 0.062), (0.06, 0.066), (0.064, 0.064), radii[0]], mat,
+		chain([cb, ub], zone=0.09, pts=pts[:3]), "arm_" + side, hint=Y)
+	sweep("sleeve", [sh + hang * 0.02, sh.lerp(el_h, 0.5), el_h, el_h + hang * sleeve_end], list(radii), mat,
+		chain([cb, ub, fb], zone=0.08, pts=pts), "arm_" + side, hint=Y)
 
 
 def arm_joints(side):

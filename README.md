@@ -96,7 +96,20 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
     lewej tarcza albo druga broń; pusta dłoń jest luźna, a przy bloku bez niczego w lewej zaciska się w pięść.
     Klasa bez modelu dostaje bryły, z tymi samymi wywołaniami; dziś mają modele wszystkie trzy.
   - **Pierwsza osoba** (`ViewModel`, `FPHand`): klasa z modelem widzi swoje dłonie z tego samego modelu, w tej samej
-    skórce. Z całego modelu widać tylko przedramię i dłoń, bez cienia. Dłoń stoi tak, że jej uchwyt pokrywa się z
+    skórce. Z całego modelu widać ramię, przedramię i dłoń, bez cienia.
+    - **Ręka wychodzi z ciała (14.12.2026)**, nie z powietrza: dawniej widać było samo przedramię, a przy łuku wisiało ono
+      ucięte na środku ekranu. Teraz bark jest przypięty do kamery pod okiem i trochę za nim
+      (`ViewModel.SHOULDER`), poza kadrem, a ramię i przedramię sięgają z niego do dłoni (odwrotna kinematyka dwóch kości w
+      `FPHand.reach`, łokieć na zewnątrz i w dół, `ViewModel.ELBOW_OUT`). Dłoń zostaje tam, gdzie była, więc chwyt się nie
+      zmienia, a ręka wchodzi w kadr od dolnej krawędzi ekranu.
+    - **Broń w twoich rękach nie wchodzi w innych ani w ściany**: cały widok z pierwszej osoby jest narysowany w 1/10
+      wielkości tuż przed okiem (`ViewModel.SHRINK`; kamera widzi od 5 mm). Obraz jest ten sam, ale bryły są kilka
+      centymetrów od oka, więc nic ze świata nie stoi bliżej i nie przecina miecza, nawet gdy ktoś stoi tuż przed tobą.
+      Dłonie mają własną warstwę i własną lampę (`ViewModel.LAYER`), bo lampa przy kamerze świeciłaby na tak bliskie
+      bryły za mocno.
+    - Scena `tests/fp_shots.tscn` robi zdjęcia z pierwszej osoby: każda klasa, każda rzecz w dłoni (broń, siekiera,
+      kilof, młotek, pięści), na wprost, w dół i z wojownikiem tuż przed tobą
+      (`godot --path . res://tests/fp_shots.tscn -- <folder> [klasy...]`). Dłoń stoi tak, że jej uchwyt pokrywa się z
     trzonkiem trzymanej rzeczy, i zamyka palce na nim. Przedramię jest prostopadłe do trzonka, więc gdy trzonek stał
     pionowo, ręka celowała prosto w kamerę. Dlatego dłoń z przedmiotem jest odchylona (`ViewModel.HAND_TILT`: trzonek
     nad nadgarstek i do środka ekranu): ręka wchodzi z dolnego rogu, z karwaszem i kolczym rękawem. Ostrze obraca się
@@ -158,6 +171,36 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
       symetryczny.
     - **Poligon**: przycisk „Wszystkie klasy obok siebie” stawia trzy modele w rzędzie przed tobą, każdy z pierwszą
       bronią, do porównania (znikają z manekinem).
+    - **Poprawki łucznika i maga (14.12.2026)**:
+      - Łucznik bez kaptura miał łysinę: włosy były tylko pasem dookoła głowy. Teraz czubek głowy przykrywa czapka włosów
+        (`stylized.crown`).
+      - Kaptur miał z góry dziurę, a nad czołem szczelinę. Teraz jest zamknięty na czubku, a od otworu na twarz przez
+        czubek do szpica z tyłu biegnie szew.
+      - Szaty przy barkach wchodziły w ramiona. Bark i rękaw do łokcia są teraz rysowane dla ręki opuszczonej w spokojnym
+        staniu i do niej przypięte (`stylized.hanging_sleeve`, jak naramienniki wojownika). Wcześniej ramię w T-pozie
+        wyginało materiał w dół. Pelerynka maga i kołnierz łucznika są szersze na bokach (przykrywają górę ramion), a
+        pelerynka jest głębsza z tyłu, bo barki rigu stoją 6–7 cm za środkiem ciała.
+      - Paski sięgają do końca. Ciemny pas maga nad guzikiem zaczyna się w szarfie i stoi 3 mm nad szatą, bo w pasie
+        szata się wybrzusza i pas w niej znikał. Pas łucznika przez pierś schodzi pod pas biodrowy i z tyłu wchodzi w
+        kołczan.
+      Sandbox sprawdza, że kaptur i kapelusz są zamknięte na czubku (`ModelChecks.top_gap`) i że włosy łucznika sięgają
+      wyżej niż czubek głowy.
+  - **Broń nie wchodzi w swoją postać (14.12.2026)**, niezależnie od animacji i od rzeczy w dłoni. Robi to `PropGuard`,
+    modyfikator szkieletu działający po animacji i palcach:
+    - Ciało to kawałki wzdłuż kości: biodra, pierś, głowa, uda, łydki, stopy, ramiona i przedramiona. Każdy kawałek ma
+      zmierzony z siatki zarys (raz na model): jak gruby jest strój na 4 wysokościach i w 12 kierunkach dookoła kości.
+      Dzięki temu pierś jest szersza niż głębsza, szata rozkloszowana, a kołczan wystaje z tyłu.
+    - Co klatkę rzecz w dłoni (punkty z jej powierzchni, część w pięści pominięta) sprawdzana jest z tymi zarysami.
+    - Gdy rzecz wchodzi w ciało, najpierw obraca się nadgarstek (najwyżej 85°). Każdy kawałek pcha rzecz w jedną stronę,
+      ku stronie dłoni. Pchanie każdego punktu osobno się znosiło, gdy kostur szedł przez środek nogi.
+    - Czego obrót nie usunie (tarcza przy twarzy w bloku), to ręka odsuwa: ramię i łokieć sięgają dalej, najwyżej 25 cm.
+    - Gdy nic nie przeszkadza, obrót i odsunięcie powoli puszczają.
+    W praktyce tarcza w spokojnym staniu wisi bokiem przy nodze, a nie przed udem. Miecz odchyla się od uda. Kostur w
+    ciosie nie przechodzi przez szatę, a łuk nie leży w przedramieniu. Koszt to ok. 0,5–0,8 ms na postać na klatkę.
+    Przycisk Poligonu „Sprawdź broń w ciele” i sandbox (`ModelChecks.prop_clip`) wyginają manekina na procesorze w
+    klatkach chodu, biegu, ciosu, bloku i pokazu, z rękami ustawionymi przez `PropGuard`. Liczą centymetrowe komórki
+    rzeczy w dłoni, które leżą za powierzchnią ciała. Przed zmianą było ich do ok. 800, teraz najwyżej kilka, przy
+    trzonku obok własnego nadgarstka; dotyczy to broni i kilofa we wszystkich trzech klasach.
   - **Historia: wojownik z Tripo (do 13.12.2026).** Poniższe punkty opisują poprzedni model, „mroczny realizm” z Tripo:
     pełna siatka z teksturami, z własnym mieczem i tarczą. Zostają jako zapis prób; skrypty `tools/art/model_*.py` i
     `tools/art/classes/*.json` nadal działają dla modeli z Tripo.

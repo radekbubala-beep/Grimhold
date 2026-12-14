@@ -7,13 +7,15 @@ const BELT_LOW := 0.995  ## Bottom of the belt at rest (m): above it the belt hi
 
 ## Every vertex of the model's own slots posed at `at` (0..1) of `clip`, in skeleton space: slot -> {"rest", "posed",
 ## "index", "material"} with one surface per entry of the arrays.
-static func posed(body: ClassBody, clip: String, at: float) -> Dictionary:
+static func posed(body: ClassBody, clip: String, at: float, guarded := false) -> Dictionary:
 	var out := {}
 	if body.anim == null or not body.anim.has_animation(clip):
 		return out
 	body.anim.play(clip)
 	body.anim.seek(body.anim.current_animation_length * at, true)
 	body.anim.pause()
+	if guarded and body.guard:
+		body.guard.apply_now()
 	for mi: MeshInstance3D in Skins.parts(body.model):
 		var skel := mi.get_node_or_null(mi.skeleton) as Skeleton3D
 		if skel == null or mi.skin == null:
@@ -176,3 +178,148 @@ static func pauldron_wrap(body: ClassBody, clip: String, at: float) -> int:
 				seen[posmod(floori(rad_to_deg(atan2(off.dot(v), off.dot(u))) / 30.0), 12)] = true
 		fewest = mini(fewest, seen.size())
 	return fewest
+
+
+## Where `node` is in skeleton space with the bones as posed now (it hangs from a bone through a BoneAttachment3D).
+static func posed_frame(skel: Skeleton3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and not (n is BoneAttachment3D):
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	if n == null:
+		return t
+	return skel.get_bone_global_pose(skel.find_bone((n as BoneAttachment3D).bone_name)) * t
+
+
+## How many 1 cm cells of the held props are inside the body at `at` of `clip`: the props' surfaces sampled every 1.5 cm,
+## each point tested against the nearest piece of the body's surface (inside if behind it by more than 3 mm). The hands
+## are left out (they hold the handles), so is the prop within PropGuard.NEAR of the palm (the handle in the fist), and
+## so is the body 6 cm or more under the surface (never reached).
+## Returns [points, "slot of the body hit most"].
+static var debug_points = null  ## Set to [] to collect the points prop_clip finds inside (for probes).
+
+
+static func prop_clip(body: ClassBody, clip: String, at: float) -> Array:
+	# With the arms as the PropGuard leaves them (the checks pose the skeleton without drawing it, so no modifier runs).
+	var p := posed(body, clip, at, true)
+	var skel := body.hands.get_skeleton()
+	# The body's surface: triangle centres and normals in 3 cm cells.
+	var cells := {}
+	for slot: String in p:
+		if slot.begins_with("hand_"):
+			continue
+		var e: Dictionary = p[slot]
+		for s in e.posed.size():
+			var pos: PackedVector3Array = e.posed[s]
+			var idx: PackedInt32Array = e.index[s]
+			for k in range(0, idx.size() - 2, 3):
+				var a := pos[idx[k]]
+				var b := pos[idx[k + 1]]
+				var c := pos[idx[k + 2]]
+				var nrm := (b - a).cross(c - a)
+				if nrm.length_squared() < 1e-12:
+					continue
+				# Godot's front faces wind clockwise: the outward normal is (c - a) x (b - a).
+				var mid := (a + b + c) / 3.0
+				var key := Vector3i((mid / 0.03).floor())
+				if not cells.has(key):
+					cells[key] = []
+				cells[key].append([mid, -nrm.normalized(), slot])
+	var seen := {}
+	var by_slot := {}
+	for g: Node3D in [body._grip, body._left_grip]:
+		if g == null or not g.visible:
+			continue
+		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			if not mi.is_visible_in_tree() or mi.mesh == null or PropGuard._dying(mi, g):
+				continue  # (A prop just swapped for another is freed at the end of the frame.)
+			var to_skel := posed_frame(skel, mi)
+			var palm := posed_frame(skel, g.get_parent() as Node3D).origin
+			for s in mi.mesh.get_surface_count():
+				var arr := mi.mesh.surface_get_arrays(s)
+				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var idx = arr[Mesh.ARRAY_INDEX]
+				var tris := PackedInt32Array(idx) if idx != null else PackedInt32Array(range(verts.size()))
+				for k in range(0, tris.size() - 2, 3):
+					var a := to_skel * verts[tris[k]]
+					var b := to_skel * verts[tris[k + 1]]
+					var c := to_skel * verts[tris[k + 2]]
+					var n := maxi(1, ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.015))
+					for u in n + 1:
+						for v in n + 1 - u:
+							var q := a + (b - a) * (float(u) / n) + (c - a) * (float(v) / n)
+							if q.distance_to(palm) < PropGuard.NEAR:
+								continue  # The handle in the fist.
+							var best := 0.06
+							var hit: Array = []
+							var key := Vector3i((q / 0.03).floor())
+							for dx in range(-2, 3):
+								for dy in range(-2, 3):
+									for dz in range(-2, 3):
+										for f: Array in cells.get(key + Vector3i(dx, dy, dz), []):
+											var d := q.distance_to(f[0])
+											if d < best:
+												best = d
+												hit = f
+							var cell := Vector3i((q / 0.01).floor())
+							if not seen.has(cell) and not hit.is_empty() and (q - hit[0]).dot(hit[1]) < -0.003:
+								seen[cell] = true
+								by_slot[hit[2]] = by_slot.get(hit[2], 0) + 1
+								if debug_points is Array:
+									debug_points.append(q)
+	var most := ""
+	for s: String in by_slot:
+		if most == "" or by_slot[s] > by_slot[most]:
+			most = s
+	return [seen.size(), most]
+
+
+## The worst prop_clip over `clips` ([clip, fraction] pairs): [cells, "clip fraction%", body slot].
+static func worst_prop_clip(body: ClassBody, clips: Array) -> Array:
+	var worst := [0, "", ""]
+	for c: Array in clips:
+		var r := prop_clip(body, c[0], c[1])
+		if r[0] > worst[0] or worst[1] == "":
+			worst = [r[0], "%s %d%%" % [c[0], roundi(c[1] * 100.0)], r[1]]
+	return worst
+
+
+## How high a slot's surface (of one material, or all for "") reaches standing, in metres.
+static func top_of(body: ClassBody, slot: String, mat := "") -> float:
+	var p := posed(body, "idle", 0.0)
+	var top := -INF
+	if not p.has(slot):
+		return top
+	var e: Dictionary = p[slot]
+	for s in e.posed.size():
+		if mat != "" and e.material[s] != mat:
+			continue
+		for v: Vector3 in e.posed[s]:
+			top = maxf(top, v.y)
+	return top
+
+
+## How wide the hole in the top of a slot is standing (a hood or a cap; 0 = closed): among its points within 1.5 cm
+## of its top, the nearest one to their middle seen from above. A closed top has a point there; a ring round a hole
+## does not.
+static func top_gap(body: ClassBody, slot: String) -> float:
+	var p := posed(body, "idle", 0.0)
+	if not p.has(slot):
+		return INF
+	var e: Dictionary = p[slot]
+	var pts: Array[Vector3] = []
+	var top := top_of(body, slot)
+	for s in e.posed.size():
+		for v: Vector3 in e.posed[s]:
+			if v.y > top - 0.015:
+				pts.append(v)
+	var mid := Vector2.ZERO
+	for v in pts:
+		mid += Vector2(v.x, v.z)
+	mid /= maxi(1, pts.size())
+	var gap := INF
+	for v in pts:
+		gap = minf(gap, Vector2(v.x, v.z).distance_to(mid))
+	return gap

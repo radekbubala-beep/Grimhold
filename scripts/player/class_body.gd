@@ -28,6 +28,7 @@ var cls := ""
 var model: Node3D  ## null for a greybox
 var anim: AnimationPlayer
 var hands: HandGrip  ## The model's fingers; null for a greybox.
+var guard: PropGuard  ## Turns the wrists so what the hands hold stays out of the body; null for a greybox.
 var state := ""  ## Animation running now (or greybox pose).
 var stance := "idle"  ## Loop while standing still: idle in the game, ready (fighting stance) on the start screen.
 var _gear: Array[Node3D] = []  ## Greybox weapons, hidden while the hands are empty.
@@ -81,6 +82,7 @@ func _build_model() -> void:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	hands = HandGrip.attach(model)
+	guard = PropGuard.attach(model, MODELS[cls])
 	_grip = _grip_in(model, "R")
 	_left_grip = _grip_in(model, "L")
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -243,6 +245,8 @@ func _show_model_gear() -> void:
 		if g.get_meta("prop", "-") != want[i]:
 			fill(g, want[i], side)
 		g.visible = want[i] != ""
+		if guard:
+			guard.set_prop(side, g.get_parent(), g)
 		if hands:
 			var rest := HandGrip.FIST if (_blocking and side == "L") else HandGrip.RELAX
 			hands.set_hold(side, ToolProps.grip(want[i]) if want[i] != "" else rest)
