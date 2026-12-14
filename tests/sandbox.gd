@@ -610,6 +610,7 @@ func _resource_layout(g: Game, t: Devtools, p: Player) -> void:
 		var n := t.go_to_resource(kind)
 		await frames(2)
 		ok(n != null and n.kind == kind and p.global_position.distance_to(n.global_position) < 4.5, "poligon: idz do " + kind)
+		ok(n == null or n.prompt(p) == "", "bez napisu przy %s z narzedziem: %s" % [kind, n.prompt(p) if n else ""])
 		if _out != "" and kind == "tree":
 			await secs(0.4)
 			await shot("grove")

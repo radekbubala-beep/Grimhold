@@ -179,9 +179,7 @@ func prompt(p: Player) -> String:
 	var axe: bool = KINDS[kind].tool == "axe"
 	if not p.inv.has_tool(KINDS[kind].tool):
 		return "%s  ·  wytwórz %s [Tab]" % [KINDS[kind].name, "siekierę" if axe else "kilof"]
-	var left := "  ·  %d%%" % roundi(100.0 * hp / hits()) if hp < hits() else ""
-	var tip := "  ·  celuj w świecący znak" if weak.is_finite() else ""
-	return "%s  ·  %s%s%s" % [KINDS[kind].name, "siekiera [2]" if axe else "kilof [3]", left, tip]
+	return ""  ## With the right tool in the bag there is nothing to say: the glowing mark speaks for itself.
 
 
 func interact(_p: Player) -> void:

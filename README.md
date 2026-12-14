@@ -34,8 +34,8 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
   pojawia się świecący znak X, a na skale świecąca żyła, zawsze po stronie gracza (±57°). Cios w znak liczy się za trzy
   (`ResNode.weak_dmg`) i przenosi znak w inne miejsce, pudło to zwykły cios, a znak zostaje. Kto trafia w znaki,
   ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
-  `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Podpowiedź przy celowaniu pokazuje procent, który
-  został, i „celuj w świecący znak”; trafienie w znak sypie złotymi iskrami i brzmi wyżej.
+  `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Przy celowaniu z narzędziem w torbie nie ma żadnego
+  napisu (tylko bez siekiery/kilofa podpowiedź „wytwórz [Tab]”); trafienie w znak sypie złotymi iskrami i brzmi wyżej.
 - **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).
   Drzewa rosną w 10 lasach o gęstszym środku (trzy blisko startu), tylko co ósme stoi samotnie na łące, a wokół artefaktu
   jest pusta polana (9 m). Gałązki leżą pod koronami drzew (1,8–3,2 m od pnia), kamyki jako piarg u stóp skał i jako

@@ -782,7 +782,7 @@ func _input_run() -> void:
 	p.yaw = 0.0
 	p.pitch = -0.1
 	await frames(5)
-	ok(p.act.prompt_text.contains("Drzewo"), "podpowiedz przy drzewie: " + p.act.prompt_text)
+	ok(p.act.prompt_text == "", "z siekiera przy drzewie bez napisu: " + p.act.prompt_text)
 	mouse(MOUSE_BUTTON_LEFT, true)
 	await until(func() -> bool: return not tree.alive, 40.0)
 	mouse(MOUSE_BUTTON_LEFT, false)
