@@ -2,6 +2,7 @@ class_name Structures
 extends Node3D
 ## Building: placement rules, Valheim-like support, chests, damage. Server validates, all peers mirror.
 
+const Placement := preload("res://scripts/world/placement.gd")
 const TOUCH := Vector3.ONE * 0.12  ## How far apart two pieces may be and still hold each other.
 
 const WRATH_COST := 3
@@ -39,26 +40,21 @@ func check(part: String, xf: Transform3D, who: Player = null) -> Dictionary:
 		return _no("Za daleko")
 	if not query(xf, size, size - TOUCH, Tuning.L_RES | Tuning.L_PLAYER, 1).is_empty():
 		return _no("Coś stoi na drodze")
-	var near := touching(xf, size, size + TOUCH)
 	if taken(part, xf):
 		return _no("Tu już coś stoi")
-	for s: Structure in touching(xf, size, size * 0.7):
-		if s.part == "heart" or (d.cat != 0 and s.def().cat != 0):
-			return _no("Coś stoi na drodze")
-		if d.get("snap", "") != s.def().get("snap", "") and (_spikes_in(part, s.part) or _spikes_in(s.part, part)):
-			return _no("Kolce nie mieszczą się w ścianie")
-	var sup := 1.0 if xf.origin.y < 0.25 else 0.0
-	for s: Structure in near:
-		sup = maxf(sup, s.support - loss(part, xf.origin.y, s.position.y))
-	if Devtools.on("build"):
-		sup = 1.0
+	var near := []
+	for s: Structure in all.values():
+		if s.position.distance_squared_to(xf.origin) > 25.0:
+			continue
+		var why := Placement.conflict(part, xf, s)
+		if not why.is_empty():
+			return _no(why)
+		if Placement.adjacent(part, xf, s):
+			near.append(s)
+	var sup := 1.0 if Placement.grounded(part, xf) else Placement.support(part, xf, near)
 	if sup <= 0.01:
-		return _no("Brak podparcia", 0.0)
+		return _no("Brak podparcia pod podstawą", 0.0)
 	return {"ok": true, "why": "", "support": sup}
-
-
-static func _spikes_in(a: String, b: String) -> bool:
-	return a == "spikes" and Parts.DB[b].get("snap", "") in ["wall", "stairs"]
 
 
 ## A piece of the same kind already stands exactly there.
@@ -156,9 +152,8 @@ func place(part: String, pos: Vector3, yaw: float, support := 1.0) -> int:
 	_next += 1
 	_spawn.rpc(sid, part, pos, yaw, support)
 	var s: Structure = all[sid]
-	var size: Vector3 = s.def().size
-	for o: Structure in touching(s.transform, size, size + TOUCH):
-		if o != s:
+	for o: Structure in all.values():
+		if o != s and o.position.distance_squared_to(pos) <= 25.0 and Placement.adjacent(part, s.transform, o):
 			s.links.append(o.sid)
 			o.links.append(sid)
 	if part == "chest":
@@ -397,18 +392,22 @@ func remove(sid: int) -> void:
 	_drop_piece(sid)
 	var sup := {}
 	for s: Structure in all.values():
-		sup[s.sid] = 1.0 if s.position.y < 0.25 else 0.0
+		sup[s.sid] = 1.0 if Placement.grounded(s.part, s.transform) else 0.0
 	var dirty := true
 	while dirty:
 		dirty = false
 		for s: Structure in all.values():
+			if sup[s.sid] == 1.0:
+				continue
+			var near := []
 			for o: int in s.links:
-				var v: float = sup[o] - loss(s.part, s.position.y, all[o].position.y)
-				if v > sup[s.sid] + 0.001:
-					sup[s.sid] = v
-					dirty = true
+				near.append(all[o])
+			var v := Placement.support(s.part, s.transform, near, sup)
+			if v > sup[s.sid] + 0.001:
+				sup[s.sid] = v
+				dirty = true
 	for id: int in sup.keys():
-		if sup[id] <= 0.01 and not Devtools.on("build"):
+		if sup[id] <= 0.01:
 			_drop_piece(id)
 			sup.erase(id)
 	_supports.rpc(sup)

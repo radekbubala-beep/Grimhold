@@ -7,7 +7,7 @@ const FORT_PATH := "user://sandbox_fort.json"
 const FLAG_NAMES := {
 	"god": "Nieśmiertelność  [F4]", "energy": "Nieskończona kondycja i mana", "ammo": "Nieskończone strzały", "tools": "Narzędzia zawsze pod ręką", "cds": "Bez odnowienia (umiejętności, hak, balista, dzwon, artefakt)",
 	"fly": "Latanie przez ściany  [F2]", "freeze": "Zamroź potwory", "clock": "Zatrzymaj zegar dnia i nocy",
-	"build": "Darmowe budowanie (zawsze, bez podparcia)", "solid": "Niezniszczalny artefakt i budowle",
+	"build": "Darmowe budowanie (także nocą)", "solid": "Niezniszczalny artefakt i budowle",
 	"stats": "Statystyki i inspektor celownika  [F3]", "paths": "Ścieżki i cele potworów", "nav": "Siatka nawigacji (20 m)",
 	"shapes": "Kształty kolizji", "nohud": "Ukryj interfejs i dłonie",
 }

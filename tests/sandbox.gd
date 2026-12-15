@@ -125,7 +125,10 @@ func _sandbox() -> void:
 	await frames(3)
 	g.structures.req_place.rpc_id(1, "floor", p.global_position + Vector3(3, 3, 0), 0.0)
 	await frames(3)
-	ok(g.structures.all.size() == 2, "darmowe budowanie w powietrzu")
+	ok(g.structures.all.size() == 1, "poligon wymaga podparcia")
+	g.structures.req_place.rpc_id(1, "floor", Vector3(8, 0, 5), 0.0)
+	await frames(3)
+	ok(g.structures.all.size() == 2, "darmowe budowanie na ziemi")
 	t.set_flag("build", false)
 
 	var y := p.global_position.y

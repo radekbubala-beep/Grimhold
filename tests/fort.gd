@@ -67,5 +67,34 @@ func _run() -> void:
 	builds.place("half_wall", joint[0], joint[1])
 	for id in ["gable","half_wall","battlement","roof","spire","pillar","flat_roof","ladder"]:
 		ok(Structure.TIMBER[id].get_surface_count() == 1 and not Parts.snaps(id).is_empty(),id)
+	var at := Vector3(8, 0, -4)
+	var turn := Basis(Vector3.UP, PI / 5)
+	var cross := Transform3D(turn, at)
+	var id := builds.place("stairs", at, PI / 5)
+	for part in ["wall", "gate", "door", "wall_stone", "pillar", "floor"]:
+		var test := cross
+		if part == "floor":
+			test.origin.y += 1.0
+		ok(not builds.check(part, test).ok, "stairs block " + part)
+	builds.remove(id)
+	id = builds.place("wall", at, 0)
+	ok(not builds.check("stairs", cross).ok, "wall blocks rotated stairs")
+	ok(builds.check("stairs", Transform3D(Basis(Vector3.UP, PI/2), at + Vector3.BACK)).ok, "parallel stairs")
+	builds.remove(id)
+	var left := builds.place("floor", at, 0)
+	var seam := at + Vector3(1.25, Parts.BOARD, 0)
+	for part in ["chest", "workbench", "forge", "alchemy"]:
+		ok(not builds.check(part, Transform3D(turn, seam)).ok, "no overhang " + part)
+		var pos := at + Vector3.UP * Parts.BOARD
+		ok(builds.check(part, Transform3D(turn, pos)).ok, "supported " + part)
+		id = builds.place(part, pos, PI / 5)
+		var above := Transform3D(turn, pos + Vector3.UP * Parts.DB[part].size.y)
+		ok(not builds.check("floor", above).ok and not builds.check("chest", above).ok, "no stacking " + part)
+		builds.remove(id)
+	builds.place("floor", at + Vector3.RIGHT * Parts.MODULE, 0)
+	ok(builds.check("workbench", Transform3D(turn, seam)).ok, "two boards carry one bench")
+	id = builds.place("workbench", seam, PI/5)
+	builds.remove(left)
+	ok(not builds.all.has(id), "bench loses half of its base")
 	print("RESULT ",_checks," checks, ",_fails," failed")
 	get_tree().quit(_fails)

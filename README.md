@@ -3,6 +3,13 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Ustawianie budowli
+
+Podgląd i serwer sprawdzają obrócone obrysy elementów, także na poligonie i przy budowaniu z Alt.
+Schody wymagają miejsca na cały bieg. Skrzynia i stacje muszą stać na ziemi lub na pełnej podstawie
+z podłóg albo płaskich dachów. Mogą stać na styku kilku płyt. Wyposażenie nie podpiera innych
+elementów. Po rozbiórce gra ponownie sprawdza podparcie.
+
 ## Nocne najazdy
 
 Pierwszą noc otwiera ghul. W falach walczą tylko ghule i szkieletowi łucznicy.
