@@ -18,7 +18,7 @@ func build() -> void:
 	var binding := Grey.flat(Color("492e25"))
 	var bronze := Grey.flat(Color("bd8c50"))
 	var yew := Grey.flat(Color("855332"))
-	var cord := Grey.flat(Color("e5cfac"))
+	var cord := Grey.flat(Color("998468"))
 	Grey.cyl(self, 0.017, 0.017, 0.16, Vector3.ZERO, binding)
 	for side: float in [-1.0, 1.0]:
 		Grey.cyl(self, 0.023, 0.023, 0.024, Vector3.UP * side * 0.077, bronze)
@@ -26,7 +26,7 @@ func build() -> void:
 			var r := 0.021 - j * 0.0019
 			var mat := bronze if j == 5 else (binding if j == 1 else yew)
 			limbs.append(Grey.cyl(self, r - 0.0016, r, 1.0, Vector3.ZERO, mat, 6))
-		strings.append(Grey.cyl(self, 0.002, 0.002, 1.0, Vector3.ZERO, cord, 5))
+		strings.append(Grey.cyl(self, 0.00165, 0.00165, 1.0, Vector3.ZERO, cord, 5))
 	Grey.box(self, Vector3(0.035, 0.009, 0.024), Vector3(-0.031, 0.092, 0), bronze)
 	add_child(arrow)
 	fletch(arrow, shaft)
@@ -56,7 +56,7 @@ func _point(side: float, u: float, draw: float) -> Vector3:
 	return Vector3(0, side * (0.079 + 0.54 * u - 0.063 * draw * curve), curve * (BRACE + 0.117 * draw))
 
 
-func pose(draw: float, loaded: bool, delta: float, anchor := Vector3.ZERO, reload_offset := Vector3.ZERO) -> void:
+func pose(draw: float, loaded: bool, delta: float, anchor := Vector3.ZERO, reload_offset := Vector3.ZERO, seated := 1.0) -> void:
 	flash = maxf(0.0, flash - delta)
 	shaft.emission_energy_multiplier = 1.65 * smoothstep(0.0, 0.13, flash)
 	nock = REST + Vector3.BACK * (BRACE + DRAW * draw)
@@ -71,7 +71,7 @@ func pose(draw: float, loaded: bool, delta: float, anchor := Vector3.ZERO, reloa
 			var tip := _point(side, float(j + 1) / SEGMENTS, draw)
 			_link(limbs[i * SEGMENTS + j], prev, tip, 0.006)
 			prev = tip
-		_link(strings[i], prev, nock)
+		_link(strings[i], prev, Vector3(nock.x * seated, nock.y, nock.z))
 		if i == 0:
 			lower = prev
 	arrow.visible = loaded

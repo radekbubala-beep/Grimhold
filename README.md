@@ -237,7 +237,9 @@ przeciwnika walczącego wręcz na 0,6 s.
     - Miecz co drugie cięcie zmienia kierunek. Ostrze zostawia krótką smugę i przecina środek kadru przy 39% ruchu.
       Po potwierdzeniu trafienia przez hosta animacja zatrzymuje się na 33 ms. Kamera przechyla się wokół osi celowania.
       Tarcza ustępuje przy trafieniu, mocniej po idealnym bloku.
-    - Ramiona łuku uginają się przez 0,9 s. Obie części cięciwy spotykają się przy nasadzie strzały.
+    - W spoczynku łucznik niesie opuszczony łuk w prawej dłoni. Celowanie lub rozpoczęcie naciągu
+      podnosi łuk i wprowadza lewą dłoń ze strzałą. Po strzale łucznik pozostaje w gotowości przez 2,2 s.
+      Ramiona łuku uginają się przez 0,9 s. Obie części cięciwy spotykają się przy nasadzie strzały.
       Pełny naciąg sygnalizują biały błysk i krótki dwudźwięk. Po strzale lewa dłoń nakłada kolejną strzałę,
       o ile gracz ma jeszcze amunicję. Anulowanie naciągu wycisza dźwięk.
     - Kryształ kostura przyciąga drobiny podczas regeneracji wizualnej po rzucie. Pocisk magii ma chłodną smugę,

@@ -469,7 +469,7 @@ func _sandbox() -> void:
 			await shot("fp_" + cls)
 		ok(_fp_shoulders_off(p), "  reka wchodzi w kadr od dolu ekranu")
 		if cls == "archer":
-			ok(cview._arrow != null and cview.hands.L.visible and cview._arrow.get_parent().get_parent() == cview._rp, "  prawa dlon trzyma luk, lewa przy cieciwie")
+			ok(cview._arrow != null and not cview._arrow.visible and not cview.hands.L.visible and cview._arrow.get_parent().get_parent() == cview._rp, "  w spoczynku tylko prawa dlon trzyma luk")
 		t.clear_mannequin()
 	t.set_class("archer")
 	t.spawn_lineup()

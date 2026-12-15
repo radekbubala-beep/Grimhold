@@ -24,6 +24,9 @@ var _look := Vector2.ZERO
 var _lag := Vector2.ZERO
 var _drift := Vector3.ZERO
 var _breath := 0.0
+const READY_AFTER_SHOT := 2.2
+var _ready_time := 0.0
+var _present := 0.0
 var _tension := 0.0
 var _release := 0.0
 var _fire := false
@@ -151,6 +154,8 @@ func launch(kind: String, tension: float) -> void:
 	elif _arrow:
 		launch_origin = player.cam.to_local(_arrow.to_global(Vector3.FORWARD * BowRig.LENGTH * 0.5)) / SHRINK
 	_release = tension
+	if tension > 0.0:
+		_ready_time = READY_AFTER_SHOT
 	_fire = kind == "fireball"
 	_cut_duration = 0.25 if tension > 0 else (0.62 if _fire else 0.47)
 
@@ -180,6 +185,8 @@ func _cut(hand: Node3D, side: float, sway: Vector3) -> void:
 func show_tool(t: String) -> void:
 	_pending = ""
 	_lower = 0.0
+	_ready_time = 0.0
+	_present = 0.0
 	_tension = 0.0
 	_release = 0.0
 	_fire = false
@@ -260,7 +267,7 @@ func _show_model_hands(t: String) -> void:
 		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
 	_bind_props()
 	if _bow:
-		hands.L.visible = true
+		hands.L.visible = false
 		hands.L.set_hold(0.006)
 		_lh.transform = Transform3D.IDENTITY
 
@@ -412,25 +419,39 @@ func _archer(delta: float, sway: Vector3) -> void:
 	var draw := _tension if not shot else _release * (1.0 - smoothstep(0.0, 0.13, t)) - snap * 0.055
 	var c := maxf(_tension, recoil)
 	var lift := 1.0 - pow(1.0 - c, 2.4)
-	_right.position = Vector3(0.148, -0.25, -0.69).lerp(Vector3(0.078, -0.133, -0.80), lift) + sway
-	_right.position += Vector3(0.0, -0.028 * snap, 0.065 * snap - 0.14 * shove)
-	var zoom := 1.0 - clampf(player.cam.fov / Settings.fov, 0.62, 1.0)
-	_right.position.y += zoom * 0.053 * lift
-	_right.rotation = Vector3(-0.02 - 0.11 * snap, -0.62 + 0.436 * lift, 0.23 - 0.16 * lift)
 	var ammo := player.act.arrows() > 0
-	var loaded := ammo and (not shot or t >= 0.54)
+	var zoom := 1.0 - clampf(player.cam.fov / Settings.fov, 0.62, 1.0)
+	_ready_time = maxf(0.0, _ready_time - delta)
+	var aiming := zoom > 0.015 or player.act.charge > 0.0
+	var ready := ammo and (aiming or _ready_time > 0.0)
+	# Finish bringing the arrow up before the earliest legal release (0.18 s).
+	_present = move_toward(_present, float(ready), delta / (0.15 if ready else 0.36))
+	var up := smoothstep(0.0, 1.0, _present)
+	var carry := Vector3(0.36, -0.34, -0.63)
+	var guard := Vector3(0.120, -0.214, -0.714).lerp(Vector3(0.078, -0.133, -0.80), lift)
+	_right.position = carry.lerp(guard, up) + sway
+	_right.position += Vector3(0.0, -0.028 * snap + zoom * 0.053 * lift, 0.065 * snap - 0.14 * shove)
+	var angle := Vector3(-0.02 - 0.11 * snap, -0.134 - 0.05 * lift, 0.16 - 0.09 * lift)
+	_right.rotation = Vector3(0.37, -0.38, 1.32).lerp(angle, up)
+	var loaded := ammo and _present > 0.0 and (not shot or t >= 0.54)
 	var feed := Vector3(-0.135, -0.16, 0.07) * reload if shot else Vector3.ZERO
-	_bow.pose(draw, loaded, delta, Vector3.ZERO, feed)
+	# Carry the arrow in with the left hand, clear of the lower limb.
+	feed += _right.basis.inverse() * Vector3(-0.48, -1.02, 0.20) * (1.0 - smoothstep(0.08, 1.0, _present))
+	# A little preload separates the two wrists while waiting for the next shot.
+	if loaded:
+		draw += 0.23 * (1.0 - draw) * up * (1.0 - reload)
+	var seated := smoothstep(0.72, 1.0, _present) * (1.0 - reload if shot else 1.0)
+	_bow.pose(draw * seated if loaded else draw, loaded, delta, Vector3.ZERO, feed, seated)
 	var finger := _bow.finger_point()
 	if shot:
 		var loose := BowRig.REST + Vector3(-0.072, -0.064, BowRig.BRACE + BowRig.DRAW * _release)
 		loose.x = lerpf(BowRig.REST.x, loose.x, smoothstep(0.0, 0.24, t))
-		finger = finger.lerp(loose, 1.0 - smoothstep(0.16, 0.54, t)) + feed
-	_left.position = to_local(_rp.to_global(finger))
+		finger = finger.lerp(loose, 1.0 - smoothstep(0.16, 0.54, t))
+	_left.position = to_local(_rp.to_global(finger + feed))
 	var direction := (_bow.nock - _bow.lower).normalized()
 	_left.basis = _right.basis * Basis(Quaternion(Vector3.UP, direction)) * Basis(Vector3.UP, 0.5 - c * 0.27)
 	if hands.has("L"):
-		hands.L.visible = ammo or shot
+		hands.L.visible = loaded or shot
 		var grip := HandGrip.RELAX if shot and t < 0.49 else 0.006
 		if hands.L.radius != grip:
 			hands.L.set_hold(grip)

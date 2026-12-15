@@ -80,12 +80,17 @@ func solo(g: Game) -> void:
 	var aim := p.aim_dir()
 	match p.cls:
 		"archer":
+			check(not v.hands.L.visible and not v._arrow.visible, "one-handed carry")
 			var ammo := p.act.arrows()
 			Input.action_press("attack")
 			for i in 60:
 				p.act._weapon_input(1.0 / 60)
 				v._process(1.0 / 60)
-				check(v._arrow.position.is_equal_approx(v._bow.nock) and v._bow.to_local(v._left.global_position).distance_to(v._bow.finger_point()) < 0.001, "string and hands %d" % i)
+				var feed := v._arrow.position - v._bow.nock
+				check(v._arrow.visible and v.hands.L.visible and v._bow.to_local(v._left.global_position).distance_to(v._bow.finger_point() + feed) < 0.001, "arrow and hand %d" % i)
+				if i == 9:
+					check(feed.is_zero_approx(), "seated before minimum release")
+					await shot("archer_start")
 				if i == 26:
 					await shot("archer_half")
 				if i == 54:
@@ -106,6 +111,17 @@ func solo(g: Game) -> void:
 			await shot("archer_feed")
 			v._process(0.08)
 			check(v._arrow.visible and v._arrow.position.is_equal_approx(v._bow.nock), "nocked by cooldown")
+			await shot("archer_ready")
+			v._process(1.0)
+			check(v._arrow.visible and v.hands.L.visible, "ready between shots")
+			v._process(1.6)
+			v._process(0.4)
+			check(not v.hands.L.visible and not v._arrow.visible, "back to carry")
+			p.cam.fov = Settings.fov * 0.62
+			v._process(0.2)
+			check(v._arrow.visible and v.hands.L.visible, "zoom prepares bow")
+			await shot("archer_aim")
+			p.cam.fov = Settings.fov
 			p.act.charge = 0.15
 			p.act.release_arrow()
 			v._process(0.16)
