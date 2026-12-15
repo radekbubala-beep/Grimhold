@@ -8,7 +8,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 Podgląd i serwer sprawdzają obrócone obrysy elementów, także na poligonie i przy budowaniu z Alt.
 Schody wymagają miejsca na cały bieg. Skrzynia i stacje muszą stać na ziemi lub na pełnej podstawie
 z podłóg albo płaskich dachów. Mogą stać na styku kilku płyt. Wyposażenie nie podpiera innych
-elementów. Po rozbiórce gra ponownie sprawdza podparcie.
+elementów. Fundamenty uwzględniają łagodne nierówności doliny. Po rozbiórce gra ponownie sprawdza podparcie.
 
 ## Nocne najazdy
 

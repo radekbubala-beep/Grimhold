@@ -70,12 +70,14 @@ static func _joint(a: String, xf: Transform3D, b: String, other: Transform3D, ot
 static func grounded(part: String, xf: Transform3D) -> bool:
 	if xf.origin.y >= 0.25:
 		return false
+	# Allow foundation banks to follow the shallow valley relief.
+	var tolerance := 0.115 if Parts.DB[part].cat == 0 else 0.055
 	var ground := Game.inst.world.get_node("Ground")
 	var half: Vector3 = Parts.DB[part].size * 0.5
 	for x: float in [-1, 0, 1]:
 		for z: float in [-1, 0, 1]:
 			var p := xf * Vector3(x * half.x, 0, z * half.z)
-			if absf(p.y - ground.height_at(p)) > 0.055:
+			if absf(p.y - ground.height_at(p)) > tolerance:
 				return false
 	return true
 
