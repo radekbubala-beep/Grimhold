@@ -140,7 +140,7 @@ func impact() -> void:
 func swap_to(t: String) -> void:
 	_pending = t
 	_swing = 1.0
-	Sfx.accent("equip")
+	Sfx.play("equip")
 
 
 func full_draw() -> void:

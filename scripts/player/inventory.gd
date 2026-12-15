@@ -233,18 +233,18 @@ func put_on(id: String, slot := "") -> bool:
 
 
 ## Host. What does not fit falls to the ground.
-func give(id: String, n: int, announce := true) -> void:
+func give(id: String, n: int, announce := true, audible := true) -> void:
 	var left := box.add(id, n)
 	if left > 0:
 		Game.inst.drops.spawn(id, left, player.global_position, true)
 	push()
 	if announce and left < n and not player.offline:
-		_got.rpc_id(player.pid, id, n - left)
+		_got.rpc_id(player.pid, id, n - left, audible)
 
 
 @rpc("authority", "call_local", "reliable")
-func _got(id: String, n: int) -> void:
-	Game.inst.hud.pickup(id, n)
+func _got(id: String, n: int, audible := true) -> void:
+	Game.inst.hud.pickup(id, n, audible)
 
 
 ## Own slots plus every chest close enough to feed crafting. Works on both sides.

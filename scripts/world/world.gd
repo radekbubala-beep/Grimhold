@@ -369,7 +369,7 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 		return
 	n.regrow_night = Game.inst.night + Tuning.REGROW_DAYS if d.basic else -1
 	_deplete.rpc(rid, p.global_position)
-	p.inv.give(d.item, d.n)
+	p.inv.give(d.item, d.n, true, d.tool != "pick")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -380,14 +380,17 @@ func _hit_fx(rid: int, hp: int, w: Vector2, crit: bool) -> void:
 		Game.inst.fx.burst(n.to_global(n.weak_spot(n.weak)), Color("ffcf4a"), 14)
 	n.set_weak(w)
 	n.shake()
-	Sfx.at("chop" if n.kind == "tree" else "mine", n.global_position + Vector3.UP, 3.0 if crit else 0.0, 1.35 if crit else 1.0)
+	if n.kind == "tree":
+		Sfx.at("chop", n.global_position + Vector3.UP, 3.0 if crit else 0.0, 1.35 if crit else 1.0)
+	else:
+		Sfx.at("mine", n.global_position + Vector3.UP, 1.5 if crit else 0.0, 1.08 if crit else 1.0)
 
 
 @rpc("authority", "call_local", "reliable")
 func _deplete(rid: int, from: Vector3) -> void:
 	var n := nodes[rid]
 	n.deplete(from)
-	Sfx.at("tree_fall" if n.kind == "tree" else ("collapse" if n.is_big() else "rustle"), n.global_position, 0.0, 1.0 if n.kind != "rock" else 1.2)
+	Sfx.at("tree_fall" if n.kind == "tree" else ("rock_break" if n.is_big() else "rustle"), n.global_position)
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), false)
 

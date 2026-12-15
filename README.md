@@ -32,6 +32,10 @@ Wilki, Tarany i Rogaty Kolos mogą pojawić się od drugiej nocy.
 i wypuszcza widoczną bursztynową strzałę. Wilk ma identyfikator `stalker`.
 Modele w `scripts/world/monster_rig.gd` współdzielą siatki części ciała.
 Ruch kończyn zależy od przebytej drogi, a zamach od czasu ataku w bestiariuszu.
+Nowe dźwięki i zamienniki w Grimhold zawsze tworzymy w ElevenLabs. Zmiana wyposażenia,
+pełny naciąg, trafienie, wydobycie, rozpad skały i budowa korzystają z nagrań Sound Effects v3.
+Ostatnie uderzenie kilofa odtwarza tylko rozpad skały, a informacja o zebraniu surowca pozostaje na ekranie.
+
 Każdy gatunek ma własne ostrzeżenie i odgłos śmierci z ElevenLabs Sound Effects v3.
 Rogaty Kolos po pokonaniu upuszcza sześć kryształów i losowy sprzęt dla klasy
 jednego z graczy. Poziom sprzętu jest ograniczony do najwyższej dostępnej

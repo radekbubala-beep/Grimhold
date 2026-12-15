@@ -3,6 +3,7 @@ extends Node
 
 ## id -> [start offset s, length s (0 = whole clip), gain dB]. Offsets skip the silence at the start of a clip.
 const CLIPS := {
+	"equip": [0.0, 0.0, -11.0], "full": [0.0, 0.0, -12.0], "rock_break": [0.0, 0.0, -6.0],
 	"ghoul_fall": [0.0, 0.0, -8.0], "spitter_fall": [0.0, 0.0, -6.0], "stalker_fall": [0.0, 0.0, -7.0],
 	"brute_fall": [0.0, 0.0, -5.0], "boss_fall": [0.0, 0.0, -1.0], "bone_release": [0.0, 0.0, -4.0],
 	"awaken": [0.3, 0.0, 10.0], "bag": [0.2, 0.0, 6.0], "bash": [0.17, 0.0, -2.0], "block": [0.2, 0.0, -3.0],
@@ -10,8 +11,8 @@ const CLIPS := {
 	"brute": [0.0, 0.0, -4.0], "chain": [0.55, 0.0, 3.0], "chop": [0.0, 0.0, -5.0], "click": [0.08, 0.0, -14.0],
 	"collapse": [0.5, 0.0, -4.0], "dash": [0.4, 0.0, -5.0], "dawn": [0.0, 0.0, -7.0], "defeat": [0.0, 0.0, -2.0],
 	"die": [0.0, 0.0, -7.0], "down": [1.35, 0.0, -5.0], "explosion": [0.2, 0.0, 4.0], "fireball": [0.0, 0.0, -7.0],
-	"gate": [0.55, 0.0, 5.0], "ghoul": [0.0, 0.0, -7.0], "hammer": [0.16, 0.0, -6.0], "heal": [0.25, 0.0, 9.0],
-	"hit": [0.22, 0.0, -7.0], "horn": [0.0, 0.0, -7.0], "hurt": [0.04, 0.0, 8.0], "mine": [0.0, 0.0, -6.0],
+	"gate": [0.55, 0.0, 5.0], "ghoul": [0.0, 0.0, -7.0], "hammer": [0.0, 0.0, -6.0], "heal": [0.25, 0.0, 9.0],
+	"hit": [0.0, 0.0, -4.0], "horn": [0.0, 0.0, -7.0], "hurt": [0.04, 0.0, 8.0], "mine": [0.0, 0.0, -8.0],
 	"nova": [0.35, 0.0, -4.0], "pickup": [0.6, 0.0, 12.0], "potion": [0.2, 0.0, 1.0], "rustle": [0.2, 1.2, 13.0],
 	"slam": [0.12, 0.0, 0.0], "spitter": [0.0, 0.0, -4.0], "stalker": [0.0, 0.0, -6.0], "step": [0.46, 0.3, 2.0],
 	"swing": [0.0, 0.0, -9.0], "trap": [0.28, 0.0, -5.0], "tree_fall": [1.2, 0.0, -4.0], "warcry": [0.15, 0.0, 4.0],
@@ -75,7 +76,7 @@ func _start(p: Node, id: String, vol: float, pitch: float) -> void:
 	var c: Array = CLIPS[id]
 	p.stream = _stream("sfx/" + id)
 	p.volume_db = float(c[2]) + vol
-	p.pitch_scale = pitch * randf_range(0.94, 1.06)
+	p.pitch_scale = pitch if id == "full" else pitch * randf_range(0.94, 1.06)
 	p.bus = "Sfx"
 	p.finished.connect(p.queue_free)
 	p.play(c[0])
@@ -91,43 +92,6 @@ func draw_string(owner: Node) -> AudioStreamPlayer:
 	owner.add_child(voice)
 	_start(voice, "bow_draw", -1.5, 1.0)
 	return voice
-
-
-## Short, deterministic transients on the same volume bus as the recorded effects.
-## Synthesize once per cue. The high double harmonic is reserved for full draw.
-func accent(id: String) -> void:
-	if _throttled(id):
-		return
-	if not _streams.has(id):
-		var wave := AudioStreamWAV.new()
-		wave.format = AudioStreamWAV.FORMAT_16_BITS
-		wave.mix_rate = 24000
-		var pcm := PackedByteArray()
-		pcm.resize(2 * int(0.24 * wave.mix_rate))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 734
-		var noise := 0.0
-		for i in pcm.size() / 2:
-			var t := i / float(wave.mix_rate)
-			var a := t * TAU
-			var v := 0.0
-			noise = lerpf(noise, rng.randf_range(-1, 1), 0.36)
-			match id:
-				"full":
-					v = (sin(1175 * a) + 0.46 * sin(1760 * a)) * exp(-20 * t) * 0.15
-				"contact":
-					v = (sin((127 - 280 * t) * a) + noise) * exp(-31 * t) * 0.34 + sin(1870 * a) * exp(-24 * t) * 0.07
-				"equip":
-					v = noise * 0.31 * sin(PI * t / 0.24) * exp(-10 * t)
-			pcm.encode_s16(i * 2, int(32767 * v * smoothstep(0.0, 0.003, t) * (1.0 - smoothstep(0.20, 0.24, t))))
-		wave.data = pcm
-		_streams[id] = wave
-	var p := AudioStreamPlayer.new()
-	p.stream = _streams[id]
-	p.bus = "Sfx"
-	p.finished.connect(p.queue_free)
-	add_child(p)
-	p.play()
 
 
 ## Sound without a position: interface and the local player.

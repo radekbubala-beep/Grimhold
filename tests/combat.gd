@@ -103,7 +103,7 @@ func solo(g: Game) -> void:
 				if i == 26:
 					await shot("archer_half")
 				if i == 54:
-					check(v._bow.flash > 0 and Sfx._streams.has("full"), "one full draw cue")
+					check(v._bow.flash > 0 and Sfx._streams.has("sfx/full"), "one full draw cue")
 					await shot("archer_flash")
 			check(v._bow.flash < 0.06 and p.act.charge == 1, "full draw does not retrigger")
 			await shot("archer_full")
@@ -202,6 +202,22 @@ func solo(g: Game) -> void:
 	v._process(0.1)
 	v._process(0.17)
 	check(v.held() == "weapon", "weapon restored")
+	if p.cls == "warrior":
+		for cue: String in ["equip", "hit", "full", "mine", "rock_break", "hammer"]:
+			var clip := Sfx._stream("sfx/" + cue)
+			check(clip is AudioStreamMP3 and clip.get_length() > 0.1, cue + " sample")
+		var rocks := g.world.nodes.filter(func(n: ResNode): return n.kind == "rock" and n.alive)
+		check(not rocks.is_empty(), "mining fixture")
+		if not rocks.is_empty():
+			var rock: ResNode = rocks[0]
+			p.global_position = rock.global_position + Vector3.RIGHT * 2.0
+			rock.hp = 2
+			Sfx._last.clear()
+			g.world.req_hit_at(rock.rid, "pick", rock.global_position)
+			check(Sfx._last.keys() == ["mine"], "single mining impact")
+			Sfx._last.clear()
+			g.world.req_hit_at(rock.rid, "pick", rock.global_position)
+			check(Sfx._last.keys() == ["rock_break"], "single fracture without pickup or collapse")
 
 
 func wait_for(predicate: Callable, label: String, timeout := 12.0) -> bool:

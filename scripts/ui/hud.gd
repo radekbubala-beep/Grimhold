@@ -275,8 +275,9 @@ func warn(text: String) -> void:
 	_warn_t = 1.2
 
 
-func pickup(id: String, n: int) -> void:
-	Sfx.play("pickup")
+func pickup(id: String, n: int, audible := true) -> void:
+	if audible:
+		Sfx.play("pickup")
 	var it: Dictionary = Items.DB[id]
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_END

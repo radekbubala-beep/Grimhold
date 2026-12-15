@@ -14,7 +14,7 @@ var _draw_sound: AudioStreamPlayer
 var charge := 0.0:  ## Bow draw 0..1
 	set(value):
 		charge = value
-		if charge == 0.0 and is_instance_valid(_draw_sound):
+		if (charge == 0.0 or charge >= 1.0) and is_instance_valid(_draw_sound):
 			var fade := _draw_sound.create_tween()
 			fade.tween_property(_draw_sound, "volume_db", -55.0, 0.05)
 			fade.tween_callback(_draw_sound.queue_free)
@@ -210,10 +210,10 @@ func _weapon_input(delta: float) -> void:
 				charge = minf(1.0, charge + delta / 0.9)
 				if previous < 1.0 and charge >= 1.0:
 					player.view.full_draw()
-					Sfx.accent("full")
+					Sfx.play("full")
 				if charge >= 1.0 and player.perk("steady"):
 					if steady < 1.0 and steady + delta >= 1.0:
-						Sfx.play("bow_draw", 3.0, 1.5)
+						Sfx.play("full", -4.0, 1.12)
 					steady += delta
 			elif charge > 0.0:
 				release_arrow()
@@ -250,7 +250,7 @@ func _launch(kind: String, tension := 0.0) -> void:
 
 func _swing(left := false) -> void:
 	player.view.swing(left)
-	if tool != 0 or player.cls == "warrior" or unarmed():
+	if tool_name() != "pick" and (tool != 0 or player.cls == "warrior" or unarmed()):
 		Sfx.play("swing", -6.0 if tool != 0 else 0.0)
 	player.swing_fx.rpc()
 
@@ -480,7 +480,6 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 @rpc("authority", "call_local", "unreliable")
 func _contact() -> void:
 	player.view.impact()
-	Sfx.accent("contact")
 
 
 @rpc("any_peer", "call_local", "reliable")

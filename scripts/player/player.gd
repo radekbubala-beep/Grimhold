@@ -446,7 +446,8 @@ func _net_move(pos: Vector3, new_yaw: float, new_pitch: float, flags: int) -> vo
 func swing_fx() -> void:
 	if multiplayer.get_remote_sender_id() != pid or local:
 		return
-	Sfx.at("swing", global_position, 0.0, 1.0, 25.0)
+	if not _body or _body.held not in ["pick", "hammer"]:
+		Sfx.at("swing", global_position, 0.0, 1.0, 25.0)
 	if _body:
 		_body.attack()
 		if cls == "warrior" and _body.held == "weapon" and _body.main_line == "sword":
