@@ -628,6 +628,8 @@ func _bare_run(cls: String) -> void:
 		p.inv.req_craft.rpc_id(1, id)
 	await frames(2)
 	ok(p.inv.has_tool("axe") and p.inv.has_tool("pick") and p.inv.has_tool("hammer"), "narzedzia z rzeczy z ziemi")
+	# Crafting now lowers the fists before raising the first weapon.
+	await secs(0.25)
 	ok(p.inv.main() == line and p.view.held() == "weapon", "pierwsza bron trafia do reki")
 	p.act.select(1)
 	ok(p.act.tool_name() == "axe", "siekiera da sie wybrac")
@@ -1268,6 +1270,14 @@ func remove_classes() -> void:
 		Mastery.PATHS.erase(id)
 
 
+func recipe_button(rows: Node, item: String) -> Button:
+	for button: Button in rows.find_children("*", "Button", true, false):
+		for label: Label in button.get_parent().find_children("*", "Label", true, false):
+			if label.text == Items.get_name_of(item):
+				return button
+	return null
+
+
 func _ui_run() -> void:
 	get_tree().change_scene_to_file(Net.MENU)
 	await frames(5)
@@ -1294,18 +1304,15 @@ func _ui_run() -> void:
 	ok(p.builder.part == "floor" and not g.hud._build.visible, "menu budowania wybiera element")
 	g.hud.open_inventory(-1)
 	await frames(8)
-	var make: Button = null
-	for b: Button in g.hud._inventory._recipes.find_children("*", "Button", true, false):
-		for l: Label in b.get_parent().find_children("*", "Label", true, false):
-			if l.text == Items.get_name_of("chest_1"):
-				make = b
+	var make := recipe_button(g.hud._inventory._recipes, "chest_1")
 	(g.hud._inventory._recipes.get_parent() as ScrollContainer).ensure_control_visible(make)
 	await frames(3)
 	ok(make != null and not make.disabled, "przepis dostepny przy warsztacie")
 	var hp0 := p.max_hp
 	await press(make)
 	ok(p.inv.gear.chest == "chest_1" and p.max_hp == hp0 + Items.hp_of("chest", 1), "napiersnik do pustego miejsca od razu na siebie, z zyciem")
-	await press(make)
+	# Crafting can rebuild the list, freeing the previous button.
+	await press(recipe_button(g.hud._inventory._recipes, "chest_1"))
 	ok(p.inv.box.count("chest_1") == 1, "drugi trafia do plecaka")
 	var slots: GridContainer = g.hud._inventory._slots
 	var worn: Array[ItemSlot] = g.hud._inventory._gear_slots

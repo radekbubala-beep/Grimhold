@@ -24,6 +24,7 @@ var _look := Vector2.ZERO
 var _lag := Vector2.ZERO
 var _drift := Vector3.ZERO
 var _breath := 0.0
+var _stride := 0.0
 const READY_AFTER_SHOT := 2.2
 var _ready_time := 0.0
 var _present := 0.0
@@ -35,6 +36,11 @@ var _fire := false
 var launch_origin := Vector3.ZERO
 var _roll := 0.0
 var _impact := 0.0
+const WORK_TIME := 0.60
+const WORK_CONTACT := 0.22
+var _struck := false
+var _work_ready := 0.0
+var _carry_start := 1.0
 const CONTACT := 0.39
 var guard_recoil := 0.0
 var _guard := 0.0
@@ -62,7 +68,7 @@ const SHRINK := 0.1
 const LAYER := 1 << 19  ## Visual layer of the view model: only its own lamp lights it.
 ## Model arms: where the shoulders are (camera axes, m before SHRINK) and which way the elbows point.
 const SHOULDER := Vector3(0.2, -0.3, 0.08)
-const ELBOW_OUT := Vector3(1.0, -1.2, 0.4)
+const ELBOW_OUT := Vector3(0.72, -1.0, 0.68)
 
 
 func _ready() -> void:
@@ -76,8 +82,8 @@ func _ready() -> void:
 	add_child(_trail)
 	add_child(_right)
 	add_child(_left)
-	_right.scale = Vector3.ONE * 0.8
-	_left.scale = Vector3.ONE * 0.8
+	_right.scale = Vector3.ONE * 0.90
+	_left.scale = Vector3.ONE * 0.90
 	_right.add_child(_rh)
 	_left.add_child(_lh)
 	_rh.add_child(_rp)
@@ -119,7 +125,9 @@ func swing(left := false) -> void:
 	if _pending != "":
 		show_tool(_pending)
 	_release = 0.0
-	_cut_duration = 0.38
+	_struck = false
+	_carry_start = 1.0 - smoothstep(0.0, 0.48, _work_ready)
+	_cut_duration = WORK_TIME if _working() else 0.38
 	_freeze = 0.0
 	_swing = 0.0
 	_swing_left = left
@@ -138,8 +146,9 @@ func impact() -> void:
 
 
 func swap_to(t: String) -> void:
+	if _pending == t:
+		return
 	_pending = t
-	_swing = 1.0
 	Sfx.play("equip")
 
 
@@ -206,6 +215,8 @@ func show_tool(t: String) -> void:
 		_make_hands()
 	built_for = [player.inv.main(), player.inv.off()]
 	_raise = 0.0
+	_work_ready = 0.0
+	_struck = false
 	_own_layer.call_deferred()
 	for side: Node3D in [_rp, _lp]:
 		for c in side.get_children():
@@ -255,7 +266,10 @@ func _show_model_hands(t: String) -> void:
 	for i in 2:
 		var holder: Node3D = _rp if i == 0 else _lp
 		var h: FPHand = hands["R" if i == 0 else "L"]
-		ToolProps.build(holder, want[i])
+		if want[i] in ["axe", "pick"]:
+			preload("res://scripts/player/work_tool.gd").build(holder, t)
+		else:
+			ToolProps.build(holder, want[i])
 		# A blade turns on its own handle so its flat faces the camera, as the primitive weapons did (the grip stays).
 		holder.rotation.y = PI / 2.0 if want[i] in ["sword", "waraxe", "greatsword"] else 0.0
 		# The forearm is square to the handle: a handle leaning back over the wrist and in towards the middle brings the
@@ -265,8 +279,15 @@ func _show_model_hands(t: String) -> void:
 		var flat: bool = want[i] in ["shield", "bow"]
 		hand_node.rotation = Vector3.ZERO if flat else Vector3(HAND_TILT.x, HAND_TILT.y * mirror, HAND_TILT.z * mirror)
 		hand_node.position = Vector3.ZERO if flat else Vector3(0, HAND_LIFT, 0)
+		h.rotation = Vector3.ZERO
 		h.visible = t == "fists" or want[i] != ""
 		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
+	if _working():
+		# The two palm frames rotate independently around one rigid shaft.
+		_rh.transform = Transform3D.IDENTITY
+		_lh.transform = Transform3D.IDENTITY
+		hands.L.visible = true
+		hands.L.set_hold(ToolProps.grip(t))
 	_bind_props()
 	if _bow:
 		hands.L.visible = false
@@ -306,14 +327,21 @@ func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: S
 
 
 func _process(delta: float) -> void:
+	var right_before := _right.transform
+	var left_before := _left.transform
 	_pose(delta)
-	if not _bow:
+	if not _bow and not _working():
 		_relax(delta)
+		# Bound abrupt pose changes (guard, interrupted attacks and reversal
+		# of the shortest quaternion path) without damping authored swings.
+		if _raise >= 1.0:
+			_limit_step(_right, right_before, delta)
+			_limit_step(_left, left_before, delta)
 	# Keep both hands and the bow in one frame even when IK has to lower the shoulder.
 	var pull := Vector3.ZERO
 	for side: String in hands:
 		var offset := (hands[side] as FPHand).pull()
-		if _bow:
+		if _bow or _working():
 			if offset.length_squared() > pull.length_squared():
 				pull = offset
 		else:
@@ -328,13 +356,21 @@ func _process(delta: float) -> void:
 	player.cam.rotation.z = lerpf(player.cam.rotation.z, _roll, 1.0 - exp(-32.0 * delta))
 
 
+func _limit_step(arm: Node3D, old: Transform3D, delta: float) -> void:
+	var q := old.basis.get_rotation_quaternion()
+	var arc := q.angle_to(arm.quaternion)
+	if arc > delta * 24.0:
+		arm.quaternion = q.slerp(arm.quaternion, delta * 24.0 / arc)
+	arm.position = old.origin.move_toward(arm.position, 6.8 * delta)
+
+
 # Cancel camera pitch at rest so looking down reveals the hands at hip level.
 func _carry_frame() -> Basis:
 	return Basis(Vector3.RIGHT, maxf(0.0, -player.pitch))
 
 
 func _hip(side: float) -> Vector3:
-	var hip := _carry_frame() * Vector3(side * 0.32, -0.78, -0.23)
+	var hip := _carry_frame() * Vector3(side * 0.30, -0.71, -0.28)
 	# Keep long silhouettes outside even the widest field of view.
 	hip.y -= (0.32 + maxf(0.0, player.cam.fov - 80.0) * 0.014) * (1.0 - smoothstep(0.1, 0.62, -player.pitch))
 	return hip
@@ -346,7 +382,7 @@ func _relax(delta: float) -> void:
 	else:
 		_active_time = maxf(0.0, _active_time - delta)
 	var active := _active_time > 0.0
-	var rise := 0.055 if _focus else 0.1
+	var rise := 0.105 if _focus else 0.155
 	_raised = move_toward(_raised, float(active), delta / (rise if active else 0.42))
 	if _raised >= 1.0:
 		return
@@ -354,11 +390,14 @@ func _relax(delta: float) -> void:
 	for arm: Node3D in [_right, _left]:
 		var side := 1.0 if arm == _right else -1.0
 		var wrist := _rh if arm == _right else _lh
-		var shield := arm == _left and _tool == "weapon" and Items.line_of(player.inv.off()) == "shield"
-		var angle := Vector3(0, 1.1, 0) if shield else Vector3(-2.04, -0.18 * side, 0)
+		var shield := arm == _left and _tool == "weapon" and Items.line_of(built_for[1]) == "shield"
+		var angle := Vector3(-0.15, 1.1, 0) if shield else Vector3(-1.83, -0.34 * side, 0.10 * side)
+		var step := side * _stride
+		angle.x += step * 0.10
 		var rest := _carry_frame() * Basis.from_euler(angle) * wrist.basis.inverse()
 		arm.quaternion = arm.quaternion.slerp(rest.get_rotation_quaternion(), down)
-		arm.position = arm.position.lerp(_hip(side) - arm.basis * wrist.position + _drift, down)
+		var pendulum := _carry_frame() * Vector3(0, step * step * 0.013, step * 0.059)
+		arm.position = arm.position.lerp(_hip(side) - arm.basis * wrist.position + _drift + pendulum, down)
 
 
 func _motion(delta: float) -> Vector3:
@@ -371,9 +410,14 @@ func _motion(delta: float) -> Vector3:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_bob += delta * speed * 1.7
 	_breath += delta * 2.25
+	_stride = lerpf(_stride, sin(_bob) * minf(speed / 5.5, 1.0), 1.0 - exp(-12.0 * delta))
 	var gait := Vector3(sin(_bob), -absf(cos(_bob)), 0.25 * sin(2 * _bob)) * minf(speed * 0.0036, 0.019)
 	var dip := Vector3(-velocity.x, -velocity.y, -velocity.z).limit_length(7.0) * 0.004
 	_drift = _drift.lerp(dip + gait, 1.0 - exp(-mass * delta))
+	# The torso follows the gaze only partially, including at the limits of pitch.
+	for h: FPHand in hands.values():
+		var side := 1.0 if h.side == "R" else -1.0
+		h.shoulder = Basis(Vector3.RIGHT, -player.pitch * 0.22) * Vector3(side * SHOULDER.x, SHOULDER.y, SHOULDER.z) + 0.42 * _drift
 	var motion := _drift + Vector3(_lag.x, -_lag.y, 0) * 0.13
 	motion.y += sin(_breath) * 0.004
 	return motion * (1.0 - _tension * 0.75)
@@ -395,8 +439,12 @@ func _pose(delta: float) -> void:
 	_raise = minf(1.0, _raise + delta / 0.165)
 	var stow := 1.0 - smoothstep(0.0, 1.0, _raise) + smoothstep(0, 1, _lower)
 	var sway := _motion(delta)
-	position = Vector3(0, -0.59, 0.095) * stow
+	position = Vector3(0, -0.15, 0.016) * stow
 	rotation = Vector3(-0.35 * stow, -_lag.x * 0.095, _lag.x * 0.085 - 0.16 * stow)
+	if _working():
+		_work_ready = maxf(0.0, _work_ready - delta) if _swing >= 1.0 else 1.1
+		_work_pose(sway)
+		return
 	var s := sin(_swing * PI)  # out and back
 	var r := 0.0 if _swing_left else s
 	_right.position = Vector3(0.36, -0.36, -0.62) + sway + Vector3(-0.22, 0.12, -0.15) * r
@@ -414,7 +462,7 @@ func _pose(delta: float) -> void:
 		return
 	match player.cls:
 		"warrior":
-			var off := Items.line_of(player.inv.off())
+			var off := Items.line_of(built_for[1])
 			var two := Items.line_of(player.inv.main()) == "greatsword"
 			if off == "waraxe" and _swing_left:
 				# The left axe swings mirrored.
@@ -443,6 +491,60 @@ func _pose(delta: float) -> void:
 				_archer(delta, sway)
 		"mage":
 			_mage(delta, sway)
+
+
+func _working() -> bool:
+	return _tool in ["axe", "pick"]
+
+
+func work_impact(id: String) -> void:
+	if _tool != id or not _working() or _swing >= 1.0:
+		return
+	_struck = true
+	_freeze = 0.032 if id == "axe" else 0.025
+
+
+func _work_pose(sway: Vector3) -> void:
+	var pick := _tool == "pick"
+	var t := _swing * WORK_TIME
+	var wind := smoothstep(0, 0.126, t)
+	var drive := smoothstep(0.112, WORK_CONTACT, t)
+	var return_weight := smoothstep(0.30, WORK_TIME, t)
+	var load_up := wind * (1.0 - drive)
+	var bite := drive * (1.0 - return_weight)
+	var age := maxf(0.0, t - WORK_CONTACT)
+	var spring := sin(age * 27.0) * exp(-age * 13.0) * bite
+	var buzz := sin(age * (108.0 if pick else 78.0)) * exp(-age * 25.0) if _struck else 0.0
+	var relax := 1.0 - smoothstep(0.0, 0.48, _work_ready)
+	# On the first stroke, lift from the carried position with the wind-up.
+	if t < 0.18:
+		relax = _carry_start * (1.0 - smoothstep(0.09, 0.18, t))
+	var idle := Vector3(0.085, -0.254, -0.57)
+	idle += Vector3(0.025, -0.33, 0.04) * relax * (1.0 - smoothstep(0.08, 0.85, -player.pitch))
+	var ready := Vector3(0.145, -0.055, -0.47) if pick else Vector3(0.225, -0.11, -0.47)
+	var rest := Vector3(-0.49, 0.30, -1.14 - 0.18 * relax)
+	var top := Vector3(0.04, 0.27, -0.59) if pick else Vector3(-0.08, -0.20, -1.14)
+	var end := Vector3(-0.70, 0.74, -0.80) if pick else Vector3(-0.44, 1.12, -1.025)
+	# Solve backwards from the working edge to put the strike on the sight line.
+	var tip := Vector3(0, 0.455, -0.288) if pick else Vector3(0, 0.49, -0.226)
+	var contact := Vector3(0, 0, -1.045) - Basis.from_euler(end) * (tip * _right.scale.x)
+	var grip := idle + (ready - idle) * load_up + (contact - idle) * bite
+	var angle := rest + (top - rest) * load_up + (end - rest) * bite
+	if _struck:
+		grip.z += spring * 0.056
+		angle.x += spring * 0.14 + buzz * 0.034
+		angle.z += buzz * 0.023
+	else:
+		angle.x -= 0.28 * smoothstep(WORK_CONTACT, 0.32, t) * bite
+		grip.y -= 0.075 * smoothstep(WORK_CONTACT, 0.32, t) * bite
+	_roll = 0.009 * load_up - (0.017 if _struck else 0.004) * bite + 0.009 * spring
+	_right.rotation = angle
+	_right.position = grip + sway * (1.0 - bite)
+	_left.transform = _right.transform.translated_local(Vector3.DOWN * 0.26)
+	if not hands.is_empty():
+		# Counter-rotate the palms as the head cuts across the body.
+		hands.R.rotation.y = 0.50 - angle.y * 0.72
+		hands.L.rotation.y = -0.69 - angle.y * 0.57
 
 
 func _archer(delta: float, sway: Vector3) -> void:

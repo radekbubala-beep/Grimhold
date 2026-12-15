@@ -357,30 +357,39 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 		var w := n.weak
 		if crit or not w.is_finite():
 			w = n.roll_weak(p.global_position, _rng)
-		_hit_fx.rpc(rid, n.hp, w, crit)
+		_hit_fx.rpc(rid, n.hp, w, crit, at)
 		return
 	n.regrow_night = Game.inst.night + Tuning.REGROW_DAYS if d.basic else -1
-	_deplete.rpc(rid, p.global_position)
+	_deplete.rpc(rid, p.global_position, at)
 	p.inv.give(d.item, d.n, true, false)
 
 
 @rpc("authority", "call_local", "reliable")
-func _hit_fx(rid: int, hp: int, w: Vector2, crit: bool) -> void:
+func _hit_fx(rid: int, hp: int, w: Vector2, crit: bool, at := Vector3.INF) -> void:
 	var n := nodes[rid]
 	n.hp = hp
-	if crit:
-		Game.inst.fx.burst(n.to_global(n.weak_spot(n.weak)), Color("ffcf4a"), 14)
 	n.set_weak(w)
+	# The range can display marks without striking any resource.
+	if not at.is_finite():
+		return
 	n.shake()
-	if n.kind == "tree":
-		Sfx.at("chop", n.global_position + Vector3.UP, 3.0 if crit else 0.0, 1.35 if crit else 1.0)
-	else:
-		Sfx.at("mine", n.global_position + Vector3.UP, 1.5 if crit else 0.0, 1.08 if crit else 1.0)
+	var point := _chips(n, at, crit)
+	Sfx.at("timber_hit" if n.kind == "tree" else "mine", point, 2.0 if crit else 0.0, 1.09 if crit else 0.97)
+
+
+func _chips(n: ResNode, at: Vector3, crit: bool) -> Vector3:
+	var center := n.global_position + Vector3.UP
+	var point := at if at.is_finite() and center.distance_to(at) < 4.0 else center
+	var normal := (point - n.global_position).slide(Vector3.UP).normalized()
+	preload("res://scripts/world/harvest_debris.gd").spawn(Game.inst.fx, point, normal, n.kind == "tree", crit)
+	return point
 
 
 @rpc("authority", "call_local", "reliable")
-func _deplete(rid: int, from: Vector3) -> void:
+func _deplete(rid: int, from: Vector3, at: Vector3) -> void:
 	var n := nodes[rid]
+	if n.is_big():
+		_chips(n, at, true)
 	n.deplete(from)
 	var cue: String = {"pebble": "pickup_stone", "branch": "pickup_wood", "herb": "pickup_herb", "bush": "pickup_fiber"}.get(n.kind, "rock_break")
 	Sfx.at("tree_fall" if n.kind == "tree" else cue, n.global_position)

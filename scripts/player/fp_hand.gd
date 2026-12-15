@@ -4,8 +4,8 @@ extends Node3D
 ## skin as the model the others see: only the slots arm_<side>, forearm_<side> and hand_<side> are shown and the
 ## fingers close with HandGrip. The hand hangs under a prop holder (ViewModel's hands) and is placed so that the
 ## holder's origin is the centre of the handle it grips: handle along +Y, head to -Z, as ToolProps builds them.
-## The arm comes from the body: each frame the shoulder goes to a point fixed to the camera (below and beside it, off
-## the screen) and the elbow bends between it and the hand (two-bone IK, the hand stays in its grip). A hand further out
+## The shoulder follows the torso and stride below the view. Two-bone IK bends the elbow
+## between it and the hand while preserving the grip. A hand further out
 ## than the arm reaches (in a swing) takes the shoulder with it, but never into the picture (shoulder_point); a hand too
 ## high for that comes down just enough (pull, which ViewModel applies to the hand and its prop together).
 
@@ -92,54 +92,40 @@ func _hand_and_arm() -> Array:
 	return [hand, (ru.distance_to(rf) + rf.distance_to(hand_rest)) * REACH * unit]
 
 
-## The way down and back from the hand, out of the picture under it.
-func _down_back() -> Vector3:
-	return Vector3(signf(shoulder.x) * 0.3, -1.0, 0.5).normalized()
+## The bottom frustum plane is continuous, even when the wrist crosses a
+## screen corner. Work in metres, independent of the view model scale.
+func _floor_normal() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	var slope := tan(deg_to_rad(cam.fov if cam else 80.0) * 0.5)
+	return Vector3(0, 1, -slope).normalized()
 
 
-## Where the top of the arm goes this frame (in `view`'s space): the fixed `shoulder` while the hand is within the arm's
-## reach of it. A swing or a punch takes the hand further than that, and an arm stopping short of the shoulder showed
-## its top in the air in the middle of the screen; then the top goes as near the shoulder as the arm reaches while
-## staying off the screen (turning from the shoulder down and back), so the arm still comes from below the picture.
+## Closest shoulder within reach. If the sphere crosses the bottom edge,
+## project onto its intersection circle instead of stepping through angles.
 func shoulder_point() -> Vector3:
 	var ha := _hand_and_arm()
 	var hand: Vector3 = ha[0]
 	var arm: float = ha[1]
-	if hand.distance_to(shoulder) <= arm:
-		return shoulder
-	var to_shoulder := (shoulder - hand).normalized()
-	var p := shoulder
-	for i in 21:
-		p = hand + to_shoulder.slerp(_down_back(), i / 20.0) * arm
-		if not on_screen(p):
-			return p
-	return p
+	var n := _floor_normal()
+	var candidate := hand + (shoulder - hand).limit_length(arm)
+	var depth := n.dot(candidate) + 0.068
+	if depth <= 0.0:
+		return candidate
+	var height := n.dot(hand) + 0.068
+	var center := hand - n * height
+	var radius := sqrt(maxf(0.0, arm * arm - height * height))
+	return center + (shoulder - center).slide(n).limit_length(radius)
 
 
-## How far (in `view`'s space) the hand has to go down and back so that its arm can still start off the screen: zero
-## unless the hand is high in the picture, as at the top of a swing, where nothing within the arm's reach is off it.
 func pull() -> Vector3:
-	if view == null or -1 in _bones or not is_visible_in_tree() or not on_screen(shoulder_point()):
+	if view == null or -1 in _bones or not is_visible_in_tree():
 		return Vector3.ZERO
 	var ha := _hand_and_arm()
-	var hand: Vector3 = ha[0]
-	var arm: float = ha[1]
-	for k in 200:
-		var q: Vector3 = hand + _down_back() * (arm + k * 0.01)
-		if not on_screen(q, 0.08):
-			return _down_back() * (k * 0.01)
-	return Vector3.ZERO
-
-
-## Whether a point in `view`'s space (the camera's axes) is in the picture, `margin` (m) round the arm's thickness.
-func on_screen(p: Vector3, margin := 0.06) -> bool:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null or p.z > -0.02:
-		return false
-	var size := get_viewport().get_visible_rect().size
-	var tv := tan(deg_to_rad(cam.fov) * 0.5)
-	var th := tv * size.x / maxf(size.y, 1.0)
-	return absf(p.y) < tv * -p.z + margin and absf(p.x) < th * -p.z + margin
+	var n := _floor_normal()
+	# Leave a small bend at full extension. Ease into the constraint.
+	var excess := n.dot(ha[0]) + 0.085 - float(ha[1])
+	var blend := clampf((excess + 0.04) / 0.08, 0.0, 1.0)
+	return -n * (0.04 * blend * blend + maxf(0, excess - 0.04))
 
 
 ## Poses the arm so the shoulder is at `target` and the hand stays where it is at rest (skeleton space); the elbow bends

@@ -3,6 +3,14 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Ręce i pozyskiwanie surowców w FPP
+
+Barki podążają za ruchem tułowia, a łokcie wyznacza dwukościowy układ IK. Przy patrzeniu w dół ręce kołyszą się naprzemiennie. Siekiera i kilof mają dwa stałe punkty chwytu na jednym trzonku. Siekiera zatacza boczny łuk, kilof opada z góry. Trafienie na chwilę zatrzymuje ruch narzędzia i wywołuje odrzut. Kamera obraca się lekko wokół osi celowania. Czas gry i kierunek celowania pozostają bez zmian.
+
+Trafienie następuje po 0,22 s, kolejne użycie jest możliwe po 0,65 s, a koszt wynosi 5 punktów kondycji. Nacięcie na korze i błękitne pęknięcie na skale wskazują słabe punkty. Przy uderzeniu widać drzazgi lub okruchy i pył. Nagrania kontaktu z drewnem i skałą pochodzą z ElevenLabs Sound Effects v3.
+
+Test ruchu, chwytu i serii uderzeń uruchamia polecenie `godot --headless --fixed-fps 30 res://tests/harvest.tscn`. Nagranie można wykonać przez `godot --fixed-fps 30 --write-movie build/harvest.avi res://tests/harvest.tscn`.
+
 ## Wyposażenie osady
 
 Warsztat ma imadło i drewniany pobijak, kuźnia kamienne palenisko z kowadłem, a stół alchemiczny

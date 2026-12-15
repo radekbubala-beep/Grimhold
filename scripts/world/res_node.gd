@@ -81,15 +81,19 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 func _build_mark() -> void:
 	_vis.add_child(_mark)
 	_mark.hide()
-	var glow := Grey.flat(Color("ffcf4a"), 2.5)
-	if kind == "tree":
-		# A cut-in X on the bark, like a woodsman's mark.
-		for side: float in [1.0, -1.0]:
-			Grey.box(_mark, Vector3(0.07, 0.42, 0.04), Vector3(0, 0, 0.02), glow).rotation.z = side * PI / 4.0
-	else:
-		var seam := Grey.cyl(_mark, 0.2, 0.2, 0.05, Vector3(0, 0, 0.02), glow, 10)
-		seam.rotation.x = PI / 2.0
-		Grey.cyl(_mark, 0.09, 0.09, 0.07, Vector3(0, 0, 0.03), Grey.flat(Color("fff2c0"), 4.0), 8).rotation.x = PI / 2.0
+	var wood := kind == "tree"
+	var rim := Grey.flat(Color("66321e") if wood else Color("31313c"))
+	var core := Grey.flat(Color("ffbe70") if wood else Color("9ee8ff"), 1.15)
+	# Tapered notches with a dark lip keep the centre readable in daylight.
+	for i in 4:
+		var angle := PI * (0.25 + 0.5 * i) if wood else PI * 0.5 * i + 0.13
+		var axis := Vector3.UP.rotated(Vector3.BACK, angle)
+		for layer in 2:
+			var r := 0.035 if layer == 0 else 0.019
+			var center := axis * 0.086 + Vector3.BACK * (0.022 + 0.021 * layer)
+			var shard := Grey.cyl(_mark, 0.003, r, 0.19, center, rim if layer == 0 else core, 4)
+			shard.rotation.z = angle
+			shard.scale.z = 0.48
 
 
 ## Point on the surface for a weak point at the given angle / height, local to this node.

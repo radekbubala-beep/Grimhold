@@ -100,7 +100,7 @@ func _on_inventory() -> void:
 		select(0)
 	elif tool == 0 and player.view.built_for != [player.inv.main(), player.inv.off()]:
 		charge = 0.0
-		player.view.show_tool("weapon")
+		player.view.swap_to("weapon")
 
 
 func select(i: int) -> void:
@@ -313,7 +313,7 @@ func swing_tool() -> void:
 		return
 	_swing()
 	var id := tool_name()
-	await get_tree().create_timer(0.22, false).timeout
+	await get_tree().create_timer(ViewModel.WORK_CONTACT, false).timeout
 	if Game.inst == null:
 		return
 	var hit := player.aim_ray(Tuning.REACH, Tuning.L_RES | Tuning.L_BUILD | Tuning.L_WORLD)
@@ -322,8 +322,7 @@ func swing_tool() -> void:
 		if ResNode.KINDS[n.kind].tool != id:
 			Game.inst.hud.warn("Potrzebna siekiera" if ResNode.KINDS[n.kind].tool == "axe" else "Potrzebny kilof")
 			return
-		var crit := n.on_weak(hit.position)
-		Game.inst.fx.burst(hit.position, Color("ffcf4a") if crit else (Color("a9794a") if id == "axe" else Color("9a9c9e")), 9 if crit else 5)
+		player.view.work_impact(id)
 		Game.inst.world.req_hit_at.rpc_id(1, n.rid, id, hit.position)
 
 
