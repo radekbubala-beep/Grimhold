@@ -94,6 +94,8 @@ func _load_profile(path: String) -> Dictionary:
 		var data: Variant = JSON.parse_string(f.get_as_text())
 		if data is Dictionary:
 			out.merge(data, true)
+			for id: Variant in out.tree:
+				out.currency = int(out.currency) + int(Progress.RETIRED.get(id, 0))
 			out.tree = out.tree.filter(func(id: Variant) -> bool: return Progress.TREE.has(id))
 			for cls in Classes.ORDER:
 				var level := Progress.level(int(out.mastery.get(cls, 0)))

@@ -32,11 +32,12 @@ const TREE: Dictionary = {
 		"kind": "Nowa budowla", "desc": "Powoli leczy każdego gracza, który stoi w jej blasku."},
 	"frost": {"name": "Totem mrozu", "branch": 2, "cost": 50, "req": ["shrine"], "icon": "frost", "at": Vector2(270, -330),
 		"kind": "Nowa budowla", "desc": "Spowalnia wszystkie potwory, które podejdą blisko."},
-	"wrath": {"name": "Gniew artefaktu", "branch": 2, "cost": 55, "req": ["shrine"], "icon": "heart", "at": Vector2(490, -330),
-		"kind": "Nowa mechanika", "desc": "Nocą możesz nakarmić artefakt trzema kryształami [E]. Fala klątwy rani i odrzuca potwory."},
-	"portal": {"name": "Portal", "branch": 2, "cost": 100, "req": ["frost", "wrath"], "icon": "portal", "at": Vector2(380, -510),
+	"portal": {"name": "Portal", "branch": 2, "cost": 100, "req": ["frost"], "icon": "portal", "at": Vector2(380, -510),
 		"kind": "Nowa budowla", "desc": "Postaw dwa portale i przechodź między nimi [E]. Trzeci i kolejne tworzą krąg."},
 }
+
+
+const RETIRED := {"wrath": 55}
 
 
 static func can_buy(id: String, owned: Array, ash: int) -> bool:

@@ -70,7 +70,7 @@ func _physics_process(delta: float) -> void:
 		_hammer_target()
 	if want == "":
 		if hammer():
-			status = "Naprawa  ·  LPM uderz w uszkodzony element" if target == null or target.hp >= float(target.def().hp) \
+			status = "Naprawa  ·  LPM uderz w uszkodzony element" if target == null or target.part == "heart" or target.hp >= float(target.def().hp) \
 				else "LPM  Napraw (1× %s)" % Items.get_name_of(target.def().cost.keys()[0])
 			if Input.is_action_pressed("attack") and _cd <= 0.0:
 				_repair()
@@ -156,7 +156,7 @@ func _place_ghost(p: String) -> void:
 	if not ok:
 		status = v.why
 	elif p == "heart":
-		status = "Tu stanie twierdza"
+		status = "Tu stanie twierdza · podstawa z miejscem na cztery ściany"
 	else:
 		status = ("Połączono   ·   " if joined else "") + "Podparcie %d%%" % roundi(v.support * 100.0)
 	var c := Color("d24a3c")
@@ -268,6 +268,14 @@ func _joint(p: String, hit: Dictionary) -> Array:
 	var aimed := hit.get("collider") as Structure
 	if p == "stairs" and hit:
 		return _stair_joint(aimed, end, quarters) if aimed else []
+	if aimed and aimed.part == "heart" and Parts.DB[p].get("snap") == "wall":
+		var local := aimed.to_local(end)
+		var side := snappedf(atan2(local.x, local.z), QUARTER)
+		var pos := aimed.to_global(Vector3(0, 0, Parts.MODULE * 0.5).rotated(Vector3.UP, side))
+		var yaw := aimed.rotation.y + side
+		if not structures.taken(p, Transform3D(Basis(Vector3.UP, yaw), pos)):
+			return [pos, yaw]
+		return []
 	if aimed and p == "gable" and aimed.part == "roof":
 		# The tall end of the triangle (+X) points up the pitch (-Z).
 		var side := 1.0 if aimed.to_local(end).x >= 0 else -1.0
@@ -317,6 +325,8 @@ func _joint(p: String, hit: Dictionary) -> Array:
 				var score := _aim_error(eye, end, not hit.is_empty(), pos, pos + height)
 				if joined and pos.distance_to(_ghost.global_position) < 0.1:
 					score -= STICKY
+				if s.part == "heart" and Parts.DB[p].get("snap") == "floor" and pos.distance_to(s.position) < 0.1:
+					continue
 				if score < best and not structures.taken(p, Transform3D(turned, pos)):
 					best = score
 					out = [pos, yaw]

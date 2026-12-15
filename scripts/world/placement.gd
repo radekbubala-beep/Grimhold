@@ -13,7 +13,9 @@ static func _height(part: String) -> float:
 
 static func adjacent(part: String, xf: Transform3D, s: Structure) -> bool:
 	var a: Vector3 = Parts.DB[part].size
-	var b: Vector3 = s.def().size
+	var b: Vector3 = Vector3(Parts.MODULE, Parts.BOARD, Parts.MODULE) if s.part == "heart" else s.def().size
+	if part == "heart":
+		a = Vector3(Parts.MODULE, Parts.BOARD, Parts.MODULE)
 	var delta := s.position - xf.origin
 	if minf(_height(part) - delta.y, _height(s.part) + delta.y) < -EPS:
 		return false
@@ -93,13 +95,13 @@ static func support(part: String, xf: Transform3D, near: Array, values: Dictiona
 	var decks := []
 	var best := 0.0
 	for s: Structure in near:
-		if s.def().cat != 0 or s.part == "spikes":
+		if (s.def().cat != 0 and s.part != "heart") or s.part == "spikes":
 			continue
 		var strength: float = values.get(s.sid, s.support) - Structures.loss(part, xf.origin.y, s.position.y)
 		if strength <= 0.01:
 			continue
 		var dy := xf.origin.y - s.position.y
-		var deck: bool = s.def().get("snap") == "floor"
+		var deck: bool = s.def().get("snap") == "floor" or s.part == "heart"
 		if needs_base:
 			if deck and (absf(dy - Parts.BOARD) < EPS or (d.cat == 0 and absf(dy) < EPS)):
 				decks.append(s)
@@ -148,7 +150,7 @@ static func support(part: String, xf: Transform3D, near: Array, values: Dictiona
 			var bearing := 0.0
 			for floor_piece: Structure in decks:
 				var local := floor_piece.transform.affine_inverse() * point
-				var extent: Vector3 = floor_piece.def().size * 0.5
+				var extent: Vector3 = (Vector3(Parts.MODULE, Parts.BOARD, Parts.MODULE) if floor_piece.part == "heart" else floor_piece.def().size) * 0.5
 				if absf(local.x) <= extent.x + EPS and absf(local.z) <= extent.z + EPS:
 					bearing = maxf(bearing, values.get(floor_piece.sid, floor_piece.support) - Structures.loss(part, point.y, floor_piece.position.y))
 			weakest = minf(weakest, bearing)

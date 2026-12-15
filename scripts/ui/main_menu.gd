@@ -44,13 +44,9 @@ func _stage() -> void:
 		b.rotation.y = rng.randf() * TAU
 	_heart.position = Vector3(2.3, 0, 0)
 	add_child(_heart)
-	Structure.build_visual(_heart, "heart")
-	var l := OmniLight3D.new()
-	l.light_color = Color("8f5cf0")
-	l.light_energy = 4.0
-	l.omni_range = 14.0
-	l.position.y = 1.6
-	_heart.add_child(l)
+	var relic := preload("res://scripts/world/heart_visual.gd").new()
+	_heart.add_child(relic)
+	relic.build(true)
 	for i in 5:
 		var wall := Node3D.new()
 		wall.position = Vector3(2.8 + (i - 2) * Parts.MODULE, 0, -4.0)

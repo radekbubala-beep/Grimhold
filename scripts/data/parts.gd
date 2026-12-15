@@ -72,7 +72,7 @@ static var DB: Dictionary = {
 		"color": Color("6b6478"), "blocks": true, "icon": "portal"},
 	"turret": {"name": "Kryształowy strażnik", "cat": 2, "cost": {"stone": 14, "crystal": 5}, "hp": 220, "size": Vector3(0.9, 2.2, 0.9),
 		"color": Color("6b6478"), "blocks": true, "icon": "turret"},
-	"heart": {"name": "Przeklęty artefakt", "cat": -1, "cost": {}, "hp": 500, "size": Vector3(1.6, 1.0, 1.6),
+	"heart": {"name": "Przeklęty artefakt", "cat": -1, "cost": {}, "hp": 500, "size": Vector3(1.6, 2.0, 1.6),
 		"color": Color("5c4a78"), "icon": "heart"},
 }
 
@@ -89,6 +89,9 @@ static func known(id: String, p: Player) -> bool:
 
 
 static func snaps(id: String) -> PackedVector3Array:
+	if id == "heart":
+		var half := MODULE * 0.5
+		return [Vector3(half, 0, half), Vector3(-half, 0, half), Vector3(half, 0, -half), Vector3(-half, 0, -half)]
 	var size: Vector3 = DB[id].size
 	var x := size.x * 0.5
 	match DB[id].get("snap", ""):

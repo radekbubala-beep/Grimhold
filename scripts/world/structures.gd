@@ -29,6 +29,19 @@ func check(part: String, xf: Transform3D, who: Player = null) -> Dictionary:
 	if part == "heart":
 		if g.phase != Game.Phase.SETUP:
 			return _no("Artefakt już został umieszczony")
+		# Reserve a whole bay plus the thickest wall and check the ground at its corners.
+		var bay := Vector3(Parts.MODULE + 0.4, Parts.STOREY, Parts.MODULE + 0.4)
+		if absf(xf.origin.x) > Tuning.MAP_HALF - 4.0 - bay.x * 0.5 or absf(xf.origin.z) > Tuning.MAP_HALF - 4.0 - bay.z * 0.5:
+			return _no("Zostaw miejsce na cztery ściany")
+		if not query(xf, bay, bay, Tuning.L_RES | Tuning.L_PLAYER, 1).is_empty():
+			return _no("Zostaw miejsce na cztery ściany")
+		var ground := g.world.get_node("Ground")
+		for x: float in [-1, 0, 1]:
+			for z: float in [-1, 0, 1]:
+				var point := xf * Vector3(x * bay.x * 0.5, 0, z * bay.z * 0.5)
+				var gap: float = point.y - ground.height_at(point)
+				if gap < -0.035 or gap > 0.055:
+					return _no("Pod sercem i ścianami potrzebny jest równy teren")
 	elif g.phase == Game.Phase.SETUP:
 		return _no("Najpierw umieść artefakt")
 	elif g.phase != Game.Phase.DAY and not Devtools.on("build"):
@@ -253,18 +266,6 @@ func req_activate(sid: int, dir: Vector3) -> void:
 			for e: Enemy in g.raid.within(s.position, 18.0):
 				e.stun(3.0)
 			_used.rpc(sid, 40.0)
-		"heart":
-			if not p.knows("wrath") or not g.hostile():
-				return
-			if not ItemBox.can_pay([p.inv.box], {"crystal": WRATH_COST}):
-				g.toast_to(p.pid, "Artefakt żąda kryształów: %d" % WRATH_COST)
-				return
-			ItemBox.pay([p.inv.box], {"crystal": WRATH_COST})
-			p.inv.push()
-			g.fx.play.rpc("ring", s.position, {"r": 12.0, "c": Color("a06be0"), "s": "slam"})
-			for e: Enemy in g.raid.within(s.position, 12.0):
-				e.take(60.0, p.pid, ((e.global_position - s.position) * Vector3(1, 0, 1)).normalized() * 12.0)
-			_used.rpc(sid, 12.0)
 
 
 @rpc("authority", "call_local", "reliable")

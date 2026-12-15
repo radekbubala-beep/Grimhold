@@ -36,7 +36,6 @@ var ready_at := 0.0  ## Run time at which a bell, ballista or the artifact can a
 var fire_t := -99.0  ## Burning tar, seconds left; negative = seconds since it went out (server).
 var _leaves: Array[Node3D] = []
 var _door_col: CollisionShape3D
-var _glow: MeshInstance3D
 var _vis := Node3D.new()
 
 
@@ -127,12 +126,11 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 			if body:
 				_light(v, Color("a479e8"), 0.8, 5.0, 1.9)
 		"heart":
-			Grey.cyl(v, 0.65, 0.85, 0.5, Vector3(0, 0.25, 0), Grey.grid(Color("3c3a40"), true, 0.5), 6)
-			var core := Grey.box(v, Vector3(0.55, 0.9, 0.55), Vector3(0, 1.35, 0), Grey.flat_unique(Color("9a5cf0"), 2.4))
-			core.rotation = Vector3(0.62, 0.0, 0.62)
+			var relic := preload("res://scripts/world/heart_visual.gd").new()
+			v.add_child(relic)
+			relic.build(body != null)
 			if body:
-				body._glow = core
-				_light(v, Color("8f5cf0"), 2.4, 13.0, 1.6)
+				Grey.col_box(body, Vector3(Parts.MODULE, Parts.BOARD, Parts.MODULE), Vector3.UP * Parts.BOARD * 0.5)
 		_:
 			Grey.box(v, s, Vector3(0, s.y * 0.5, 0), mat)
 	if body:
@@ -227,13 +225,6 @@ static func _light(v: Node3D, c: Color, energy: float, reach: float, y: float) -
 	v.add_child(l)
 
 
-func _process(delta: float) -> void:
-	if _glow:
-		_glow.rotate_y(delta * 0.7)
-		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.003)
-		(_glow.material_override as StandardMaterial3D).emission_energy_multiplier = 1.4 + beat * 1.8
-
-
 ## Seconds until this piece can be used again.
 func wait() -> int:
 	return ceili(maxf(0.0, ready_at - Game.inst.elapsed))
@@ -247,9 +238,6 @@ func prompt(p: Player) -> String:
 			return "Dzwon jeszcze drży: %d s" % wait() if wait() > 0 else "[E]  Uderz w dzwon"
 		"portal":
 			return "[E]  Przejdź przez portal"
-		"heart":
-			if p.knows("wrath") and Game.inst.hostile():
-				return "Artefakt odpoczywa: %d s" % wait() if wait() > 0 else "[E]  Gniew artefaktu (kryształy: %d)" % Structures.WRATH_COST
 		"door":
 			return "[E]  Zamknij drzwi" if is_open else "[E]  Otwórz drzwi"
 		"gate":
@@ -263,7 +251,7 @@ func prompt(p: Player) -> String:
 
 func interact(p: Player) -> void:
 	match part:
-		"ballista", "bell", "heart":
+		"ballista", "bell":
 			Game.inst.structures.req_activate.rpc_id(1, sid, p.aim_dir())
 		"portal":
 			Game.inst.structures.walk_portal(self, p)

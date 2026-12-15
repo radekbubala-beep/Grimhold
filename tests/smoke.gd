@@ -267,16 +267,10 @@ func _tree_run() -> void:
 	ok(built.tar.fire_t > 0.0, "bomba podpala smole")
 	await secs(7.0)
 	ok(built.tar.fire_t <= 0.0 and built.tar.hp < 90.0, "smola sie wypala")
-	# The artifact's wrath.
-	e2.global_position = Vector3(0, 0, -11)
-	hp2 = e2.hp
-	p.global_position = Vector3(0, 0.1, -3.5)
-	look_at_point(p, Vector3(0, 0.7, -6))
-	await secs(0.4)
 	var gems := p.inv.box.count("crystal")
-	ok(p.act.prompt_text.contains("Gniew"), "podpowiedz: " + p.act.prompt_text)
-	await tap(KEY_E)
-	ok(e2.hp <= hp2 - 59.0 and p.inv.box.count("crystal") == gems - 3, "gniew artefaktu")
+	g.structures.heart().interact(p)
+	await frames(2)
+	ok(g.structures.heart().prompt(p).is_empty() and p.inv.box.count("crystal") == gems, "serce nie ma platnej umiejetnosci")
 	# The hook carries to the top of a tall wall.
 	g.structures.place("wall", Vector3(0, 0, 14), 0.0)
 	g.structures.place("wall", Vector3(0, Parts.STOREY, 14), 0.0)

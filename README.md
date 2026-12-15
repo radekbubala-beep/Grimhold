@@ -658,3 +658,13 @@ They write to the game's user data folder; point `APPDATA` somewhere else to kee
   Each player builds and crafts what they unlocked; anyone may use the result. Leaving a run pays for nights survived.
 - Permanent currency has the working name "popiół dusz".
 - A clear field pulls the next group of monsters forward, so a night can end early.
+
+### Serce zamku
+
+Serce zamku to lewitujący ametyst z dwoma szpicami. Nad kamiennym relikwiarzem
+obraca się kryształ w otoczeniu sześciu odłamków i 32 drobin. Podwójny puls rozjaśnia
+runy, szlif i otoczenie. Cztery złocone ramiona, arkady i mozaika zachowują detale z daleka.
+Podstawa podpiera ściany i daje punkty przyciągania na wszystkich czterech bokach, także po obrocie serca.
+Przy ustawianiu serca gra sprawdza równy teren i wolne miejsce na pełną obudowę, w tym mury kamienne.
+Gniew artefaktu został usunięty z drzewka i interakcji; starszy profil odzyskuje za niego 55 popiołu.
+Dotychczasowa pętla dźwiękowa serca pozostaje jedynym jego ambientem.
