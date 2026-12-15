@@ -573,7 +573,7 @@ func _sandbox() -> void:
 
 
 ## Resources lie where they make sense: woods with a clearing round the start, branches under the trees,
-## scree under the rocks, iron in the far outcrops, crystal by the far ruins, bushes on the edges of the woods.
+## scree under the rocks, iron in the far outcrops, crystal by distant clearings, bushes on the edges of the woods.
 func _resource_layout(g: Game, t: Devtools, p: Player) -> void:
 	var w := g.world
 	var by := {}
@@ -598,8 +598,8 @@ func _resource_layout(g: Game, t: Devtools, p: Player) -> void:
 	var under: float = share.call("branch", func(q: Vector2) -> bool: return near_any.call(q, by.tree, World.UNDER_TREE.y))
 	ok(under >= 0.95, "galazki leza pod drzewami (%d%%)" % roundi(under * 100))
 	var scree: float = share.call("pebble", func(q: Vector2) -> bool:
-		return near_any.call(q, by.rock, World.SCREE.y) or near_any.call(q, w.ruin_sites, 6.5))
-	ok(scree >= 0.95, "kamyki pod skalami i przy ruinach (%d%%)" % roundi(scree * 100))
+		return near_any.call(q, by.rock, World.SCREE.y) or near_any.call(q, w.resource_sites, 6.5))
+	ok(scree >= 0.95, "kamyki pod skalami i na polanach (%d%%)" % roundi(scree * 100))
 	var veins: float = share.call("iron", func(q: Vector2) -> bool: return q.length() >= World.IRON_MIN and near_any.call(q, w.outcrops, 5.5))
 	ok(veins >= 0.9, "zelazo w dalekich skalkach (%d%%)" % roundi(veins * 100))
 	ok(by.crystal.all(func(q: Vector2) -> bool: return q.length() >= World.CRYSTAL_MIN), "krysztaly daleko od startu")

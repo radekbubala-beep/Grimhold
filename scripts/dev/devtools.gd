@@ -894,7 +894,7 @@ func _tab_items() -> void:
 	_btn(f, "Las (gałązki pod drzewami)", func() -> void: go_to_resource("tree"))
 	_btn(f, "Skałki (kamyki u podnóża)", func() -> void: go_to_resource("rock"))
 	_btn(f, "Żyła żelaza", func() -> void: go_to_resource("iron"))
-	_btn(f, "Kryształy przy ruinach", func() -> void: go_to_resource("crystal"))
+	_btn(f, "Kryształy na polanach", func() -> void: go_to_resource("crystal"))
 	_head(v, "Obrażenia ciosu w słaby punkt")
 	_choice(v, [1, 2, 3, 5], ["×1 (wyłączone)", "×2", "×3 (gra)", "×5"], ResNode.weak_dmg, func(x: int) -> void: ResNode.weak_dmg = x)
 	for group: Array in [["Surowce (stos)", "mat"], ["Użytkowe (stos)", "use"], ["Pozostałe (stos)", ""], ["Broń (własną od razu zakładasz)", "weapon"], ["Pancerz, po jednej części (od razu zakładasz)", "armor"]]:

@@ -19,6 +19,8 @@ func _run() -> void:
 	var game := Game.inst
 	var world := game.world
 	var ground := world.get_node("Ground")
+	var map_bodies := world.get_children().filter(func(child: Node) -> bool: return child is StaticBody3D and not child is ResNode)
+	ok(map_bodies.size() == 4, "only the four invisible map barriers remain; no rectangular ruin blocks")
 	var space := world.get_world_3d().direct_space_state
 	var misses := 0
 	var high := 0
