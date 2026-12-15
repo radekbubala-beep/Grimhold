@@ -254,13 +254,16 @@ func _static(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
 func _cliffs(rng: RandomNumberGenerator, h: int) -> void:
 	for side in 4:
 		var rot := Basis(Vector3.UP, side * PI / 2.0)
-		# Invisible barrier + greybox rocks that read as the edge of the valley.
+		# Invisible barrier + fractured cliffs that read as the edge of the valley.
 		_static(Vector3(h * 2 + 8, 30, 1), rot * Vector3(0, 15, -h - 0.5), Color(0, 0, 0, 0)).rotation.y = side * PI / 2.0
+		var index := 0
 		var x := -h - 4.0
 		while x < h + 4.0:
 			var w := rng.randf_range(6.0, 13.0)
 			var tall := rng.randf_range(5.0, 15.0)
-			var mi := Grey.box(self, Vector3(w, tall, 8), rot * Vector3(x + w * 0.5, tall * 0.5 - 0.5, -h - 4.5), Grey.grid(Color("4e5256")))
+			var mi: MeshInstance3D = ResNode.Stone.model("cliff", index + side).place(self, Vector3(w, tall, 5))
+			mi.position = rot * Vector3(x + w * 0.5, 0, -h - 5.1)
+			index += 1
 			mi.rotation.y = side * PI / 2.0 + rng.randf_range(-0.2, 0.2)
 			x += w * 0.85
 

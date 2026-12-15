@@ -84,6 +84,10 @@ przeciwnika walczącego wręcz na 0,6 s.
 - **Start od zera (14.12.2026).** Zaczynasz z pustymi rękami i bez żadnej umiejętności: klawisze Q, R, F są puste. Wszystko
   zdobywasz. Pierwszy punkt maestrii (poziom 2) uczy pierwszego węzła wybranej podklasy i razem z nim umiejętności klasy
   (Szarża, Wielostrzał, Lodowa nova). Dzięki temu pierwsza noc to sama broń i budowle, a umiejętności są nagrodą.
+- **Skały i złoża (15.12.2026).** W dolinie występują spękane, miejscami omszałe głazy i jasne odłamki.
+  Żelazo rozpoznasz po rdzawych żyłach i bryłkach rudy, a kryształ klątwy po świecących fioletowych szpicach.
+  Każdy rodzaj skały, w tym klify na obrzeżach, ma sześć współdzielonych wariantów. Drobne detale znikają
+  z daleka. Kolizje i znaki wydobycia korzystają z tych samych ścian skalnych. Układ zasobów pozostaje bez zmian.
 - **Stary las (15.12.2026).** W zagajnikach rosną świerki, krzywe sosny, rozłożyste dęby i wierzby o zwisających pędach.
   Każdy gatunek ma dwa warianty. Spękania kory biegną przez rozwidlenia pnia aż na grubsze konary.
   Drzewa współdzielą osiem siatek i jeden materiał. Z daleka silnik pomija drobne detale.

@@ -5,6 +5,7 @@ extends StaticBody3D
 ## (an X on bark, a glowing seam on stone) shows near the striker: hitting it does WEAK_DMG damage and moves it.
 
 const ForestTree := preload("res://scripts/world/forest_tree.gd")
+const Stone := preload("res://scripts/world/stone.gd")
 const KINDS := {
 	"tree": {"name": "Drzewo", "tool": "axe", "hits": 18, "item": "wood", "n": 16, "basic": true},
 	"rock": {"name": "Skała", "tool": "pick", "hits": 21, "item": "stone", "n": 13, "basic": true},
@@ -27,6 +28,7 @@ var weak := Vector2.INF
 static var weak_dmg := 3
 const WEAK_R := 0.45
 var _vis := Node3D.new()
+var _stone_shape: ConcavePolygonShape3D
 var _size := 1.0
 var _trunk := 5.0
 var _mark := Node3D.new()
@@ -52,15 +54,13 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			Grey.col_cyl(self, 0.4, h, Vector3(0, h * 0.5, 0))
 		"rock", "iron", "crystal":
 			collision_layer = Tuning.L_RES
-			Grey.ball(_vis, 0.95 * s, Vector3(0, 0.35, 0), Grey.flat(Color("74777a")))
-			Grey.ball(_vis, 0.6 * s, Vector3(0.6, 0.2, 0.25), Grey.flat(Color("676a6d")))
-			if k != "rock":
-				var mat := Grey.flat(Color("b0714a"), 0.15) if k == "iron" else Grey.flat(Color("a479e8"), 1.4)
-				for i in 5:
-					var shard := Grey.box(_vis, Vector3(0.22, 0.7 if k == "crystal" else 0.3, 0.22),
-						Vector3(cos(i * 1.3) * 0.55, 0.8 + (i % 2) * 0.25, sin(i * 1.3) * 0.55), mat)
-					shard.rotation = Vector3(i * 0.3, i, 0.4)
-			Grey.col_cyl(self, 1.0 * s, 1.4, Vector3(0, 0.7, 0))
+			var model = Stone.model(k, id)
+			model.place(_vis, Vector3.ONE * s)
+			_stone_shape = model.shape
+			var col := CollisionShape3D.new()
+			col.shape = _stone_shape
+			col.scale = Vector3.ONE * s
+			add_child(col)
 		"branch":
 			collision_layer = Tuning.L_ITEM
 			var bark := Grey.flat(Color("9a744a"))
@@ -70,8 +70,7 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			Grey.col_cyl(self, 0.55, 0.4, Vector3(0, 0.2, 0))
 		"pebble":
 			collision_layer = Tuning.L_ITEM
-			Grey.ball(_vis, 0.2 * s, Vector3(0, 0.1, 0), Grey.flat(Color("a3a6a8")))
-			Grey.ball(_vis, 0.12 * s, Vector3(0.2, 0.06, 0.08), Grey.flat(Color("8e9194")))
+			Stone.model(k, id).place(_vis, Vector3.ONE * s)
 			Grey.col_cyl(self, 0.45, 0.4, Vector3(0, 0.2, 0))
 		_:
 			# Walk-through, picked by hand.
@@ -106,17 +105,22 @@ func weak_spot(w: Vector2) -> Vector3:
 	var d := Vector3(cos(w.x), 0.0, sin(w.x))
 	if kind == "tree":
 		return d * ForestTree.mark_radius(w, _trunk) + Vector3.UP * w.y
-	# Outermost of the two boulders along the ray from the rock's axis.
-	var o := Vector3(0, w.y, 0)
-	var r := 0.2
-	for b: Array in [[Vector3(0, 0.35, 0), 0.95 * _size], [Vector3(0.6, 0.2, 0.25), 0.6 * _size]]:
-		var oc: Vector3 = o - b[0]
-		var half := oc.dot(d)
-		var rad: float = b[1]
-		var disc := half * half - (oc.length_squared() - rad * rad)
-		if disc >= 0.0:
-			r = maxf(r, -half + sqrt(disc))
-	return o + d * r
+	return _stone_hit(w).origin
+
+
+## Cast from outside so the mark follows the nearest exposed facet, including ore.
+func _stone_hit(w: Vector2) -> Transform3D:
+	var d := Vector3(cos(w.x), 0, sin(w.x))
+	var o := Vector3.UP * w.y / _size + d * 2.0
+	var faces := _stone_shape.get_faces()
+	var point := o - d * 2.0
+	var normal := d
+	for i in range(0, faces.size(), 3):
+		var hit = Geometry3D.ray_intersects_triangle(o, -d, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and d.dot(hit) > d.dot(point):
+			point = hit
+			normal = (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+	return Transform3D(Basis.looking_at(-normal), point * _size)
 
 
 ## Server: a fresh weak point on the side facing the striker, never quite where it was.
@@ -137,7 +141,7 @@ func on_weak(at: Vector3) -> bool:
 		return false
 	var l := to_local(at)
 	# Keep the original angular tolerance for chopping, independent of the thicker bark.
-	var spot := weak_spot(weak)
+	var spot := weak_spot(weak) if kind == "tree" else _mark.position
 	var radius := lerpf(0.34, 0.2, weak.y / _trunk) + 0.01 if kind == "tree" else Vector2(spot.x, spot.z).length()
 	var arc := absf(angle_difference(atan2(l.z, l.x), weak.x)) * radius
 	return arc < WEAK_R and absf(l.y - spot.y) < WEAK_R
@@ -150,8 +154,11 @@ func set_weak(w: Vector2) -> void:
 	if not w.is_finite() or not alive:
 		_mark.hide()
 		return
-	_mark.position = weak_spot(w)
-	_mark.rotation = Vector3(0, PI / 2.0 - w.x, 0)
+	if kind == "tree":
+		_mark.position = weak_spot(w)
+		_mark.rotation = Vector3(0, PI / 2.0 - w.x, 0)
+	else:
+		_mark.transform = _stone_hit(w)
 	_mark.show()
 	_mark.scale = Vector3.ONE * 0.4
 	if is_inside_tree():
