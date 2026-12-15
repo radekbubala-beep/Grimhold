@@ -46,6 +46,19 @@ var _arm: Node3D  ## Greybox: the arm that swings.
 var _busy := 0.0  ## Seconds left of a one-off animation (attack, show).
 var _armed := true
 var _blocking := false
+const BowRig = preload("res://scripts/player/bow_rig.gd")
+const Focus = preload("res://scripts/player/staff_focus.gd")
+const Trail = preload("res://scripts/world/combat_trail.gd")
+var draw_target := 0.0
+var _draw := 0.0
+var _loose := 0.0
+var _release_yaw := 0.0
+var _bow: BowRig
+var _focus: Focus
+var _cast := 1.0
+var _fire := false
+var _trail: Trail
+var _duration := 0.0
 
 
 static func make(c: String) -> ClassBody:
@@ -83,6 +96,8 @@ func _build_model() -> void:
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	hands = HandGrip.attach(model)
 	guard = PropGuard.attach(model, MODELS[cls])
+	if cls == "archer" and guard:
+		(guard.get_parent() as Skeleton3D).skeleton_updated.connect(_align_arrow)
 	_grip = _grip_in(model, "R")
 	_left_grip = _grip_in(model, "L")
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -105,6 +120,7 @@ static func _grip_in(m: Node, side: String) -> Node3D:
 ## Puts `prop` into a grip (emptying it first), its handle's centre the handle's radius towards the palm.
 static func fill(g: Node3D, prop: String, side: String) -> void:
 	for c in g.get_children():
+		c.hide()
 		c.queue_free()
 	g.set_meta("prop", prop)
 	if prop != "":
@@ -149,6 +165,102 @@ func _build_grey() -> void:
 
 func _process(delta: float) -> void:
 	_busy = maxf(0.0, _busy - delta)
+	if guard:
+		guard.equip = move_toward(guard.equip, 0.0, delta * 5.0)
+		guard.recoil = move_toward(guard.recoil, 0.0, delta * 5.5)
+	if _bow:
+		_draw_bow(delta)
+	if _focus:
+		_cast = minf(1.0, _cast + delta / (0.62 if _fire else 0.47))
+		_focus.pulse(delta, _cast, _fire)
+	if _trail:
+		var t := 1.0 - _busy / maxf(_duration, 0.001)
+		# The baked sword reaches maximum extension at 30% of its clip.
+		if state == "attack" and _duration > 0 and t < 1.0 and main_line == "sword" and held == "weapon":
+			var rate := 0.30 / ViewModel.CONTACT if t < ViewModel.CONTACT else 0.70 / (1.0 - ViewModel.CONTACT)
+			anim.speed_scale = anim.get_animation("attack").length * rate / _duration
+		_trail.sample(delta, state == "attack" and t > 0.25 and t < 0.55 and main_line == "sword" and held == "weapon",
+			to_local(_grip.to_global(Vector3.UP * 0.32)), to_local(_grip.to_global(Vector3.UP * 0.79)))
+
+
+func time_attack(duration: float) -> void:
+	if not anim or state != "attack":
+		return
+	_duration = duration
+	_busy = duration
+	anim.speed_scale = anim.get_animation("attack").length / duration
+
+
+func projectile(kind: String) -> void:
+	if state == "down" or held != "weapon":
+		return
+	if _bow and kind in ["arrow", "piercer"]:
+		draw_target = 0.0
+		_release_yaw = _bow.rotation.y
+		_loose = 0.25
+		_busy = _loose
+		_draw = 0.0
+		_bow.flash = 0.0
+		hands.set_hold("R", HandGrip.RELAX)
+	elif _focus and kind in ["bolt", "fireball"]:
+		_cast = 0.0
+		_fire = kind == "fireball"
+		attack()
+		time_attack(0.62 if _fire else 0.47)
+
+
+func _draw_bow(delta: float) -> void:
+	# The authored 32-frame clip nocks at 5, anchors at 12 and releases at 15.
+	# Hold that frame for as long as the owner holds the input.
+	if state == "down":
+		if _draw > 0.0 or _loose > 0.0:
+			_bow.rotation.y = 1.15
+			_bow.pose(0.0, false, 0.0)
+			hands.set_hold("R", HandGrip.RELAX)
+		draw_target = 0.0
+		_loose = 0.0
+		_draw = 0.0
+	var old := _draw
+	if _loose > 0.0:
+		_loose = maxf(0.0, _loose - delta)
+		var u := 1.0 - _loose / 0.25
+		_seek_draw(15.0 + 17.0 * u)
+		_bow.pose(0.06 * exp(-u * 6.0) * sin(18.0 * u), false, delta)
+		_bow.rotation.y = lerp_angle(_release_yaw, 1.15, smoothstep(0.12, 0.7, u))
+		return
+	_draw = move_toward(_draw, draw_target, delta * (1.8 if draw_target > 0 else 6.0))
+	if _draw == 0.0:
+		if old > 0.0:
+			_bow.rotation.y = 1.15
+			_bow.pose(0.0, false, delta)
+			hands.set_hold("R", HandGrip.RELAX)
+		return
+	if old < 1 and _draw >= 1:
+		_bow.flash = 0.14
+	_busy = 0.08
+	_seek_draw(5.0 * smoothstep(0.0, 0.18, _draw) + 7.0 * smoothstep(0.18, 1.0, _draw))
+	hands.set_hold("R", 0.006)
+	_bow.flash = maxf(0.0, _bow.flash - delta)
+
+
+## Resolve the nock after the final wrist corrections and bone attachments for this frame.
+func _align_arrow() -> void:
+	if not _bow or _draw <= 0.0:
+		return
+	var anchor := _left_grip.to_local(_grip.global_position)
+	var loaded := _draw >= 0.16
+	_bow.rotation.y = lerp_angle(1.15, atan2(anchor.x, anchor.z), smoothstep(0.0, 0.18, _draw))
+	var point := _bow.to_local(_grip.global_position)
+	point.y += 0.024
+	_bow.pose(_draw, loaded, 0.0, point if loaded else Vector3.ZERO)
+
+
+func _seek_draw(frame: float) -> void:
+	if state != "draw":
+		state = "draw"
+		anim.play("attack", 0.0)
+		anim.speed_scale = 0.0
+	anim.seek(anim.get_animation("attack").length * frame / 32.0, true)
 
 
 ## Weapons shown or put away.
@@ -162,8 +274,13 @@ func set_armed(on: bool) -> void:
 func hold(t: String) -> void:
 	if t == held:
 		return
+	if _bow and state == "draw":
+		_busy = 0.0
 	held = t
 	_show_gear()
+	if guard:
+		guard.equip = 1.0
+		guard.equip_side = "L" if _bow else "R"
 
 
 ## The weapons in both hands, "" for an empty hand.
@@ -237,6 +354,19 @@ func _show_gear() -> void:
 ## Model: every prop is in a grip, and each hand closes round its prop (or hangs relaxed, or makes a fist to guard).
 func _show_model_gear() -> void:
 	var want := props()
+	# Reflect the authored archery stance and both hands together. The original L bone
+	# becomes the visible right hand. Tools still use the standard unreflected rig.
+	model.basis = Basis(Vector3.UP, PI).scaled_local(Vector3(-1, 1, 1) if want[1] == "bow" else Vector3.ONE)
+	if want[1] != "bow":
+		draw_target = 0.0
+		_bow = null
+		_draw = 0.0
+		_loose = 0.0
+	if want[0] != "staff":
+		_focus = null
+	if want[0] == "sword" and not _trail:
+		_trail = Trail.new(Color("cedeec", 0.22), 0.09)
+		add_child(_trail)
 	for i in 2:
 		var g: Node3D = _grip if i == 0 else _left_grip
 		var side := "R" if i == 0 else "L"
@@ -244,6 +374,14 @@ func _show_model_gear() -> void:
 			continue
 		if g.get_meta("prop", "-") != want[i]:
 			fill(g, want[i], side)
+			for prop in g.get_children():
+				if prop.is_queued_for_deletion():
+					continue
+				if prop is BowRig:
+					_bow = prop
+					_bow.rotation.y = 1.15
+				elif prop is Focus:
+					_focus = prop
 		g.visible = want[i] != ""
 		if guard:
 			guard.set_prop(side, g.get_parent(), g)
@@ -272,6 +410,7 @@ func _make_left_grip() -> void:
 func play_state(moving: bool, blocking: bool, downed: bool, speed := 0.0) -> void:
 	var want := stance if model == null or anim.has_animation(stance) else "idle"
 	if downed:
+		_busy = 0.0
 		want = "down"
 	elif blocking:
 		want = "block"
@@ -304,9 +443,11 @@ func attack() -> void:
 		return
 	if state == "down":
 		return
+	_duration = 0.0
 	state = "attack"
 	anim.speed_scale = 1.6  # The game's swing is quicker than the clip.
 	anim.play("attack", 0.08)
+	anim.seek(0.0)
 	_busy = anim.get_animation("attack").length / 1.6
 
 

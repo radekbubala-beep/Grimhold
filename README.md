@@ -231,9 +231,23 @@ przeciwnika walczącego wręcz na 0,6 s.
     pionowo, ręka celowała prosto w kamerę. Dlatego dłoń z przedmiotem jest odchylona (`ViewModel.HAND_TILT`: trzonek
     nad nadgarstek i do środka ekranu): ręka wchodzi z dolnego rogu, z karwaszem i kolczym rękawem. Ostrze obraca się
     na własnym trzonku płazem do kamery, co nie zmienia chwytu. Tarcza stoi płasko przodem do wroga. Gołe ręce to dwie
-    pięści. Łucznik trzyma łuk w lewej dłoni (stoi pionowo, jak tarcza), a strzała leży na łuku nad pięścią i
-    nadgarstkiem (`ViewModel.ARROW_ON_FIST`); prawej dłoni przy łuku nie widać. Mag trzyma kostur w prawej, odchylony
-    jak inne trzonki.
+    pięści. Prawa dłoń łucznika obejmuje uchwyt pod strzałą, lewa podąża za cięciwą. Mag trzyma kostur w prawej.
+  - **Walka z pierwszej osoby (15.12.2026)**. Ruch dłoni uwzględnia skręt, krok i zmianę prędkości.
+    Przy zmianie slotu stary przedmiot opada, a nowy unosi się w czasie istniejącej przerwy 0,25 s.
+    - Miecz co drugie cięcie zmienia kierunek. Ostrze zostawia krótką smugę i przecina środek kadru przy 39% ruchu.
+      Po potwierdzeniu trafienia przez hosta animacja zatrzymuje się na 33 ms. Kamera przechyla się wokół osi celowania.
+      Tarcza ustępuje przy trafieniu, mocniej po idealnym bloku.
+    - Ramiona łuku uginają się przez 0,9 s. Obie części cięciwy spotykają się przy nasadzie strzały.
+      Pełny naciąg sygnalizują biały błysk i krótki dwudźwięk. Po strzale lewa dłoń nakłada kolejną strzałę,
+      o ile gracz ma jeszcze amunicję. Anulowanie naciągu wycisza dźwięk.
+    - Kryształ kostura przyciąga drobiny podczas regeneracji wizualnej po rzucie. Pocisk magii ma chłodną smugę,
+      kula ognia bursztynową. Efekt startuje przy krysztale, a host dalej liczy trafienie od poziomu oczu.
+    - Potwór ugina tułów w kierunku uderzenia, po chwili reaguje głowa. Impuls jest słabszy u dużych stworzeń.
+      Odrzut modelu nie zmienia kolizji ani tempa ataku potwora.
+    - Klienci przesyłają naciąg i odrzut tarczy w istniejącym pakiecie ruchu. Pozostali gracze widzą zwolnienie
+      cięciwy i rzut czaru przy pojawieniu się pocisku. Test lokalny to `res://tests/combat.tscn`.
+      Do testu sieciowego uruchom tę samą scenę w dwóch procesach z argumentami `-- host archer` i `-- client archer`.
+      Dostępne są też `warrior` i `mage`. Opcja `capture` w trybie okienkowym zapisuje kadry do `build/combat/`.
   - **Pięść**: kciuk nie jest szukany jak przy trzonku (tam szukanie dawało kciuk sterczący na bok albo różny w każdej
     dłoni). Skrypt kieruje go prosto na przód środkowego członu złożonej łapki i zgina o `FIST_THUMB_CURL` (65°), tak
     samo w obu dłoniach. Z pierwszej osoby, od tyłu, kciuk pięści nadal trochę wygląda jak wskazujący palec; to do
@@ -273,7 +287,7 @@ przeciwnika walczącego wręcz na 0,6 s.
       (`Devtools.ONE_SIDED`).
     - **Broń trzymana po swojemu.** Pozy rąk liczy odwrotna kinematyka (`arm_to`): podaje się, gdzie ma być środek
       trzonka i w którą stronę ma iść trzonek, a skrypt ustawia ramię, łokieć, obrót przedramienia i zgięcie
-      nadgarstka (do 40°). W spoczynku mag trzyma kostur pionowo przy prawym boku, a łucznik łuk pionowo przy lewym
+      nadgarstka (do 40°). W spoczynku mag trzyma kostur pionowo przy prawym boku, a łucznik łuk pionowo przy prawym
       (sandbox sprawdza, że trzonek stoi pionowo). Ta sama ręka trzyma broń tak samo w chodzie i biegu, druga
       macha jak u wojownika.
     - **Własne animacje** zamiast cięcia mieczem: mag bierze zamach i pcha głowicę kostura w przód (cios przy czarze),
@@ -281,9 +295,8 @@ przeciwnika walczącego wręcz na 0,6 s.
       uniesioną. Łucznik obraca się bokiem, wyciąga łuk, zakłada strzałę, naciąga do brody i puszcza; na ekranie
       startu robi pełne naciągnięcie, a w gotowości trzyma łuk nisko ze strzałą na cięciwie. Chód, bieg, blok i leżenie
       są z rigu, jak u wojownika.
-    - **Łuk i kostur to przedmioty w dłoni** (`ToolProps`): łuk w kształcie litery D (grzbiet do celu, cięciwa od strony
-      łucznika), kostur z żelaznym okuciem, rozwidloną głowicą i świecącą kulą w kolorze maga. Łuk zawsze idzie do lewej
-      dłoni (`ToolProps.LEFT_HAND`), także w pierwszej osobie.
+    - **Łuk i kostur** powstają w `ToolProps`. Zewnętrzny model łucznika korzysta z lustrzanego odbicia animacji
+      z pliku GLB. Kość oznaczona w pliku jako lewa trzyma łuk po prawej stronie postaci.
     - **Skórki**: łucznik Leśny, Jesień, Cień, Bez kaptura; mag Błękit, Żar, Nocny, Bez kapelusza. Doszła rola koloru
       lotki (`feather`). Pelerynki są przypięte w spokojnym staniu z obiema rękami w dół, więc ich kształt zostaje
       symetryczny.
@@ -497,13 +510,12 @@ przeciwnika walczącego wręcz na 0,6 s.
 - **Dwie ręce (13.12.2026).** Ekwipunek ma miejsce na prawą i lewą rękę. Broń jest jednoręczna (w każdą rękę, na którą
   pozwala klasa), oburęczna (zajmuje obie) albo tylko do lewej ręki (tarcza). Co klasa może trzymać w której ręce, mówi
   `Items.HANDS`, a statystyki ciosu ma każda broń osobno (`Items.LINES`; Poligon stroi je w zakładce balansu „Bronie”).
-  - **Wojownik:** miecz (36 co 0,55 s), topór (40 co 0,66 s), tarcza i wielki miecz (64 co 0,95 s, dalszy zasięg, szerszy
+  - **Wojownik:** miecz (36 co 0,64 s), topór (40 co 0,66 s), tarcza i wielki miecz (64 co 0,95 s, dalszy zasięg, szerszy
     łuk cięcia, więcej kondycji). Topór pasuje też do lewej ręki, więc **dwa topory jak prawdziwy berserker**: ciosy idą na
     zmianę z obu rąk, każdy o 25% szybciej niż jednym toporem. Miecz trzyma się tylko w prawej.
   - **Tarcza** blokuje 80–92% ciosu (zależnie od rzadkości). Bez tarczy prawy przycisk to **parowanie bronią**: zatrzymuje
     połowę ciosu i kosztuje 1,5 raza więcej kondycji. Cechy Odbicie i Mur tarcz działają tylko z tarczą.
-  - **Łucznik i mag** trzymają łuk i kostur oburącz (wybrane domyślnie, bo w pytaniu o łucznika nie było decyzji; łatwo to
-    zmienić w `Items.HANDS` i `Items.LINES`).
+  - **Łuk i kostur** zajmują oba miejsca w ekwipunku. Łucznik naciąga cięciwę lewą ręką, mag ma wolną lewą dłoń.
   - Prawy klik zakłada broń: jednoręczna idzie do prawej ręki, a do lewej, gdy prawa jest zajęta i lewa wolna. Oburęczna
     odsyła do plecaka to, co było w lewej ręce, a tarcza odsyła broń oburęczną. Przedmioty da się też przeciągać na
     miejsca w ekwipunku i między rękami. Wytworzona broń albo zbroja do pustego miejsca trafia od razu na postać.

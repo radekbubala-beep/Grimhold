@@ -10,7 +10,15 @@ var player: Player
 # Owner
 var tool := 0
 var cds := {}  ## ability id -> seconds left
-var charge := 0.0  ## Bow draw 0..1
+var _draw_sound: AudioStreamPlayer
+var charge := 0.0:  ## Bow draw 0..1
+	set(value):
+		charge = value
+		if charge == 0.0 and is_instance_valid(_draw_sound):
+			var fade := _draw_sound.create_tween()
+			fade.tween_property(_draw_sound, "volume_db", -55.0, 0.05)
+			fade.tween_callback(_draw_sound.queue_free)
+			_draw_sound = null
 var steady := 0.0  ## Seconds a full draw has been held ("steady" perk).
 var prompt_text := ""
 var hold := 0.0  ## Revive progress 0..1
@@ -104,7 +112,7 @@ func select(i: int) -> void:
 	tool = i
 	charge = 0.0
 	_cd = maxf(_cd, 0.25)
-	player.view.show_tool(tool_name())
+	player.view.swap_to(tool_name())
 
 
 # --- Local input --------------------------------------------------------------------
@@ -197,8 +205,12 @@ func _weapon_input(delta: float) -> void:
 			if Input.is_action_pressed("attack") and _cd <= 0.0:
 				if charge <= 0.0:
 					steady = 0.0
-					Sfx.play("bow_draw")
+					_draw_sound = Sfx.draw_string(self)
+				var previous := charge
 				charge = minf(1.0, charge + delta / 0.9)
+				if previous < 1.0 and charge >= 1.0:
+					player.view.full_draw()
+					Sfx.accent("full")
 				if charge >= 1.0 and player.perk("steady"):
 					if steady < 1.0 and steady + delta >= 1.0:
 						Sfx.play("bow_draw", 3.0, 1.5)
@@ -208,11 +220,11 @@ func _weapon_input(delta: float) -> void:
 		"mage":
 			if Input.is_action_pressed("attack") and _cd <= 0.0 and _mana(4.0):
 				_cd = 0.5
-				_swing()
+				_launch("bolt")
 				req_shot.rpc_id(1, "bolt", player.eye(), player.aim_dir(), 1.0)
 			if Input.is_action_just_pressed("alt_attack") and _alt_cd <= 0.0 and _mana(22.0):
 				_alt_cd = 1.4
-				_swing()
+				_launch("fireball")
 				req_shot.rpc_id(1, "fireball", player.eye(), player.aim_dir(), 1.0)
 
 
@@ -227,6 +239,13 @@ func _mana(amount: float) -> bool:
 		return false
 	player.mana -= amount
 	return true
+
+
+## Present immediately for the owner. The other peers use the confirmed projectile spawn.
+func _launch(kind: String, tension := 0.0) -> void:
+	player.view.launch(kind, tension)
+	var cue: Array = Shots.SOUNDS[kind]
+	Sfx.play(cue[0], cue[1], cue[2])
 
 
 func _swing(left := false) -> void:
@@ -281,8 +300,8 @@ func release_arrow() -> void:
 	if not player.spend(6.0 + 6.0 * c):
 		Game.inst.hud.warn("Za mało kondycji")
 		return
-	_swing()
 	var sure := c >= 1.0 and steady >= 1.0
+	_launch("piercer" if sure else "arrow", c)
 	steady = 0.0
 	req_shot.rpc_id(1, "piercer" if sure else "arrow", player.eye(), player.aim_dir(), c)
 
@@ -447,6 +466,9 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 			var dmg: float = float(w.melee) * (1.0 if fists else _power(id))
 			if not fists and player.perk("execute") and not e.def().get("boss", false) and e.hp < e.max_hp * 0.25:
 				dmg = maxf(dmg, e.hp + 1.0)
+			if hits == 0 and not fists:
+				var point := e.center() - flat * float(e.def().radius)
+				Game.inst.fx.play.rpc("strike", point, {"normal": -flat})
 			e.take(dmg, player.pid, flat * float(w.push))
 			hits += 1
 			if hits >= 3:
@@ -458,7 +480,7 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 @rpc("authority", "call_local", "unreliable")
 func _contact() -> void:
 	player.view.impact()
-	Sfx.play("hit", -5.0, 0.76)
+	Sfx.accent("contact")
 
 
 @rpc("any_peer", "call_local", "reliable")

@@ -165,9 +165,14 @@ func _animate(delta: float) -> void:
 	_rig.pose(delta, _walk, clampf(moved / maxf(.001, delta * float(def().speed)), 0, 1), wind, hit, stunned)
 	_reaction = maxf(0.0, _reaction - delta)
 	var kick := smoothstep(0.0, 0.19, _reaction) * (1.0 - smoothstep(0.19, 0.24, _reaction))
-	_vis.rotation.x = lerpf(_vis.rotation.x, kick * _recoil.z, 1.0 - exp(-26.0 * delta))
-	_vis.rotation.z = -kick * _recoil.x
-	var squash := kick * _recoil.length() * 0.22
+	# Hips stay planted. Chest takes the impulse, head trails, then settles.
+	var lag := sin(PI * clampf((0.225 - _reaction) / 0.225, 0.0, 1.0))
+	var bend := Vector3(_recoil.z, 0.0, -_recoil.x)
+	_vis.rotation = bend * kick * 0.28
+	_rig.joints.chest.rotation += bend * (0.67 * kick - 0.19 * lag)
+	_rig.joints.head.rotation.x += bend.x * (0.7 * lag - 0.28 * kick)
+	_rig.joints.head.rotation.z = bend.z * lag * 0.45
+	var squash := kick * _recoil.length() * 0.095
 	_vis.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
 	var tint := Color.BLACK
 	if flags & F_BURN:
@@ -178,8 +183,9 @@ func _animate(delta: float) -> void:
 		tint = Color(0.7, 0.6, 0.15)
 	elif flags & F_SLOW:
 		tint = Color(0.15, 0.4, 0.7)
-	_mat.emission_enabled = flags != 0
-	_mat.emission = tint
+	var flash := smoothstep(0.145, 0.23, _reaction) * _recoil.length()
+	_mat.emission_enabled = flags != 0 or flash > 0.0
+	_mat.emission = tint + Color(0.8, 0.49, 0.27) * flash
 
 
 # --- Host: status effects ---------------------------------------------------------
@@ -192,6 +198,7 @@ func take(amount: float, by: int, push := Vector3.ZERO) -> void:
 	if by > 0:
 		amount *= Devtools.num("damage", 1.0)
 	Devtools.note_damage(amount)
+	var visual_push := push
 	if dummy:
 		push = Vector3.ZERO
 	hp -= amount
@@ -206,7 +213,7 @@ func take(amount: float, by: int, push := Vector3.ZERO) -> void:
 		dead = true
 		Game.inst.raid.kill(self, by)
 	else:
-		Game.inst.raid.hurt.rpc(eid, hp, roundi(amount), push)
+		Game.inst.raid.hurt.rpc(eid, hp, roundi(amount), visual_push)
 
 
 func slow(mult: float, t: float) -> void:

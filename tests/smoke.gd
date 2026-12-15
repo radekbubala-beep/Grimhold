@@ -107,7 +107,8 @@ func _boss_loot_run() -> void:
 			elif Items.DB.has(drop.item) and Items.DB[drop.item].get("cls") == cls:
 				class_gear += drop.n
 		ok(crystals == 6 and class_gear == 1, "Kolos upuszcza 6 kryształów i sprzęt klasy " + cls)
-		await until(func() -> bool: return not is_instance_valid(boss))
+		var boss_id := boss.get_instance_id()
+		await until(func() -> bool: return not is_instance_id_valid(boss_id))
 		ok(not is_instance_valid(boss), "Kolos znika po animacji śmierci (" + cls + ")")
 
 

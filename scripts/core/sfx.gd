@@ -85,6 +85,51 @@ func _start(p: Node, id: String, vol: float, pitch: float) -> void:
 		t.tween_callback(p.queue_free)
 
 
+## Keep the draw voice attached to its owner so a cancelled draw can fade out.
+func draw_string(owner: Node) -> AudioStreamPlayer:
+	var voice := AudioStreamPlayer.new()
+	owner.add_child(voice)
+	_start(voice, "bow_draw", -1.5, 1.0)
+	return voice
+
+
+## Short, deterministic transients on the same volume bus as the recorded effects.
+## Synthesize once per cue. The high double harmonic is reserved for full draw.
+func accent(id: String) -> void:
+	if _throttled(id):
+		return
+	if not _streams.has(id):
+		var wave := AudioStreamWAV.new()
+		wave.format = AudioStreamWAV.FORMAT_16_BITS
+		wave.mix_rate = 24000
+		var pcm := PackedByteArray()
+		pcm.resize(2 * int(0.24 * wave.mix_rate))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 734
+		var noise := 0.0
+		for i in pcm.size() / 2:
+			var t := i / float(wave.mix_rate)
+			var a := t * TAU
+			var v := 0.0
+			noise = lerpf(noise, rng.randf_range(-1, 1), 0.36)
+			match id:
+				"full":
+					v = (sin(1175 * a) + 0.46 * sin(1760 * a)) * exp(-20 * t) * 0.15
+				"contact":
+					v = (sin((127 - 280 * t) * a) + noise) * exp(-31 * t) * 0.34 + sin(1870 * a) * exp(-24 * t) * 0.07
+				"equip":
+					v = noise * 0.31 * sin(PI * t / 0.24) * exp(-10 * t)
+			pcm.encode_s16(i * 2, int(32767 * v * smoothstep(0.0, 0.003, t) * (1.0 - smoothstep(0.20, 0.24, t))))
+		wave.data = pcm
+		_streams[id] = wave
+	var p := AudioStreamPlayer.new()
+	p.stream = _streams[id]
+	p.bus = "Sfx"
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
+
+
 ## Sound without a position: interface and the local player.
 func play(id: String, vol := 0.0, pitch := 1.0) -> void:
 	if _throttled(id):

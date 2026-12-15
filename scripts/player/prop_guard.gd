@@ -42,6 +42,11 @@ var _points := {"L": PackedVector3Array(), "R": PackedVector3Array()}  ## Prop p
 var _palm := {"L": Vector3.ZERO, "R": Vector3.ZERO}  ## The grip frame's origin in the hand bone's space.
 var _gap := {"L": MARGIN, "R": MARGIN}  ## Gap kept round the clothes for each hand's prop (more for sparse points).
 var _guard := {"L": Transform3D.IDENTITY, "R": Transform3D.IDENTITY}  ## What solve() gave last frame, per hand.
+## Small presentation offsets before collision correction, in skeleton space (+Z forward).
+var recoil := 0.0
+var aim_pitch := 0.0
+var equip := 0.0
+var equip_side := "R"
 var turned := {"L": 0.0, "R": 0.0}  ## Angle of the wrist's turn now (radians), for the checks.
 var shifted := {"L": 0.0, "R": 0.0}  ## How far the arm moves the hand now (m), for the checks.
 
@@ -174,7 +179,7 @@ func set_prop(side: String, frame: Node3D, grip: Node3D) -> void:
 	if grip != null and grip.visible:
 		var cells := {}
 		for mi: MeshInstance3D in grip.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh == null or mi.is_queued_for_deletion() or _dying(mi, grip):
+			if mi.mesh == null or mi.is_queued_for_deletion() or _hidden(mi, grip) or _dying(mi, grip):
 				continue
 			var t := Transform3D.IDENTITY
 			var n: Node = mi
@@ -207,6 +212,15 @@ func set_prop(side: String, frame: Node3D, grip: Node3D) -> void:
 	_points[side] = pts
 	# Between two points the prop's surface can still dip into the clothes: the sparser the points, the wider the gap.
 	_gap[side] = MARGIN + size * 0.4
+
+
+## Skip the un-nocked arrow when measuring a carried bow, even before entering the tree.
+static func _hidden(n: Node3D, grip: Node3D) -> bool:
+	while n != grip:
+		if not n.visible:
+			return true
+		n = n.get_parent_node_3d()
+	return false
 
 
 ## Whether `n` (under `top`) is about to be freed: a prop just swapped for another stays until the frame ends.
@@ -385,6 +399,13 @@ func _process_modification_with_delta(delta: float) -> void:
 	var skel := get_skeleton()
 	if skel == null:
 		return
+	if not is_zero_approx(aim_pitch):
+		var spine := skel.find_bone("Spine02")
+		if spine >= 0:
+			var chest := skel.get_bone_global_pose(spine)
+			var pitch := clampf(-aim_pitch, -0.72, 0.72)
+			chest.basis = Basis(Vector3.RIGHT, pitch) * chest.basis
+			skel.set_bone_global_pose(spine, chest)
 	var k := 1.0 - exp(-RELAX * delta) if delta > 0.0 else 1.0
 	for side: String in ["L", "R"]:
 		var bone: int = _hand[side]
@@ -394,6 +415,12 @@ func _process_modification_with_delta(delta: float) -> void:
 			shifted[side] = 0.0
 			continue
 		var hand := skel.get_bone_global_pose(bone)
+		var dip := equip if side == equip_side else 0.0
+		var kick := recoil if side == "L" else 0.0
+		if dip + kick > 0.001:
+			var offset := Vector3(0, -0.12 * dip, -0.075 * kick)
+			_reach(skel, bone, hand.origin + offset, Basis(Vector3.RIGHT, 0.21 * dip - 0.13 * kick) * hand.basis)
+			hand = skel.get_bone_global_pose(bone)
 		var last: Transform3D = _guard[side]
 		var start := Transform3D(Basis(Quaternion.IDENTITY.slerp(last.basis.get_rotation_quaternion(), 1.0 - k)),
 			last.origin * (1.0 - k))

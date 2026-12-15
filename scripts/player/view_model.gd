@@ -11,7 +11,25 @@ extends Node3D
 var player: Player
 var _right := Node3D.new()
 var _left := Node3D.new()
+const BowRig = preload("res://scripts/player/bow_rig.gd")
+const Focus = preload("res://scripts/player/staff_focus.gd")
+const Trail = preload("res://scripts/world/combat_trail.gd")
 var _arrow: Node3D
+var _bow: BowRig
+var _focus: Focus
+var _trail := Trail.new(Color("d4e4ee", 0.26), 0.085)
+var _pending := ""
+var _lower := 0.0
+var _look := Vector2.ZERO
+var _lag := Vector2.ZERO
+var _drift := Vector3.ZERO
+var _breath := 0.0
+var _tension := 0.0
+var _release := 0.0
+var _fire := false
+var launch_origin := Vector3.ZERO
+var _roll := 0.0
+var _impact := 0.0
 const CONTACT := 0.39
 var guard_recoil := 0.0
 var _guard := 0.0
@@ -40,7 +58,6 @@ const LAYER := 1 << 19  ## Visual layer of the view model: only its own lamp lig
 ## Model arms: where the shoulders are (camera axes, m before SHRINK) and which way the elbows point.
 const SHOULDER := Vector3(0.2, -0.3, 0.08)
 const ELBOW_OUT := Vector3(1.0, -1.2, 0.4)
-const ARROW_ON_FIST := 0.075  ## With model hands the arrow lies this high on the bow, over the fist and the wrist (m).
 
 
 func _ready() -> void:
@@ -51,6 +68,7 @@ func _ready() -> void:
 	lamp.omni_range = 9.0
 	lamp.light_cull_mask = LAYER
 	add_child(lamp)
+	add_child(_trail)
 	add_child(_right)
 	add_child(_left)
 	_right.scale = Vector3.ONE * 0.8
@@ -93,6 +111,9 @@ func held() -> String:
 
 
 func swing(left := false) -> void:
+	if _pending != "":
+		show_tool(_pending)
+	_release = 0.0
 	_cut_duration = 0.38
 	_freeze = 0.0
 	_swing = 0.0
@@ -107,26 +128,66 @@ func begin_cut(duration: float) -> void:
 
 func impact() -> void:
 	if _tool == "weapon" and _swing < 0.64:
-		_freeze = 0.05
+		_freeze = 0.033
+		_impact = 1.0
 
 
-## Draw back, accelerate through the reticle, follow through and settle.
+func swap_to(t: String) -> void:
+	_pending = t
+	_swing = 1.0
+	Sfx.accent("equip")
+
+
+func full_draw() -> void:
+	if _bow:
+		_bow.flash = 0.14
+
+
+func launch(kind: String, tension: float) -> void:
+	swing()
+	launch_origin = Vector3.ZERO
+	if _focus:
+		launch_origin = player.cam.to_local(_focus.global_position) / SHRINK
+	elif _arrow:
+		launch_origin = player.cam.to_local(_arrow.to_global(Vector3.FORWARD * BowRig.LENGTH * 0.5)) / SHRINK
+	_release = tension
+	_fire = kind == "fireball"
+	_cut_duration = 0.25 if tension > 0 else (0.62 if _fire else 0.47)
+
+
+## The edge lags the wrist on entry and leads it through the follow-through.
 func _cut(hand: Node3D, side: float, sway: Vector3) -> void:
 	var t := _swing
-	var load_up := smoothstep(0.0, CONTACT - 0.13, t)
-	var slash := smoothstep(CONTACT - 0.13, CONTACT + 0.13, t)
-	var recover := smoothstep(0.57, 1.0, t)
-	var cross := (1.0 - 2.0 * slash) * (-1.0 if _reverse else 1.0)
-	var extend := sin(PI * slash)
-	var weight := load_up * (1.0 - recover)
+	var wind := smoothstep(0.0, 0.24, t)
+	var drive := smoothstep(0.215, 0.56, t)
+	var edge := smoothstep(CONTACT - 0.125, CONTACT + 0.125, t)
+	var settle := smoothstep(0.555, 1.0, t)
+	var dir := side * (-1.0 if _reverse else 1.0)
+	var reach := sin(PI * drive)
+	var weight := wind * (1.0 - settle)
 	var rest := Vector3(0.36 * side, -0.36, -0.62) + sway
-	var pos := Vector3(side * (0.18 + cross * 0.31), -0.14 - slash * 0.20, -0.48 - 0.37 * extend - 0.17 * slash)
-	var rot := Vector3(0.28 - 1.65 * slash - 0.48 * extend, -0.15 * side - side * cross * 0.65, -side * cross * 0.86)
-	hand.position = rest.lerp(pos, weight)
+	var pos := Vector3((0.18 - 0.229 * reach) * side + dir * (0.26 - drive * 0.53),
+		-0.18 - drive * 0.17 + reach * 0.025, -0.55 - reach * 0.29 - drive * 0.19)
+	var rot := Vector3(-0.54 - 0.71 * edge - 0.22 * reach,
+		-0.13 * side + dir * (edge - 0.5) * 1.65, -0.5 * side + dir * (edge - 0.5) * 2.45)
+	var rebound := sin(PI * settle) * (1.0 - settle)
+	hand.position = rest.lerp(pos, weight) + Vector3(dir * -0.055, -0.063, 0.028) * rebound
 	hand.rotation = Vector3(-0.35, -0.15 * side, -0.12 * side).lerp(rot, weight)
+	hand.rotation.x -= rebound * 0.32
+	_roll = dir * weight * (0.007 - 0.020 * drive - 0.005 * _impact)
 
 
 func show_tool(t: String) -> void:
+	_pending = ""
+	_lower = 0.0
+	_tension = 0.0
+	_release = 0.0
+	_fire = false
+	_freeze = 0.0
+	_trail.reset()
+	_bow = null
+	_focus = null
+	_look = Vector2(player.yaw, player.pitch)
 	_swing = 1.0
 	_chain = 0.0
 	if t == "weapon" and player.act.unarmed():
@@ -139,6 +200,7 @@ func show_tool(t: String) -> void:
 	_own_layer.call_deferred()
 	for side: Node3D in [_rp, _lp]:
 		for c in side.get_children():
+			c.hide()
 			c.queue_free()
 	_arrow = null
 	if not hands.is_empty():
@@ -164,11 +226,8 @@ func show_tool(t: String) -> void:
 					else:
 						_hand_weapon(_lp, off, wood, metal)
 				"archer":
-					for i in 7:
-						var a := (i - 3) * 0.3
-						var seg := Grey.box(_lp, Vector3(0.024, 0.19, 0.03), Vector3(0, sin(a) * 0.62, -cos(a) * 0.3 + 0.3), wood)
-						seg.rotation.x = a
-					_arrow = _make_arrow(_lp)
+					ToolProps.build(_rp, "bow")
+					_bind_props()
 				"mage":
 					Grey.cyl(_rp, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
 					Grey.ball(_rp, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
@@ -182,8 +241,6 @@ func _show_model_hands(t: String) -> void:
 			pass
 		"weapon":
 			want = [Items.line_of(player.inv.main()), Items.line_of(player.inv.off())]
-			if want[0] in ToolProps.LEFT_HAND:  # The bow in the left hand, an arrow laid on it.
-				want = ["", want[0]]
 		_:
 			want = [t, ""]
 	for i in 2:
@@ -201,8 +258,21 @@ func _show_model_hands(t: String) -> void:
 		hand_node.position = Vector3.ZERO if flat else Vector3(0, HAND_LIFT, 0)
 		h.visible = t == "fists" or want[i] != ""
 		h.set_hold(HandGrip.FIST if want[i] == "" else ToolProps.grip(want[i]))
-	if want[1] == "bow":
-		_arrow = _make_arrow(_lp)
+	_bind_props()
+	if _bow:
+		hands.L.visible = true
+		hands.L.set_hold(0.006)
+		_lh.transform = Transform3D.IDENTITY
+
+
+func _bind_props() -> void:
+	for child in _rp.get_children():
+		if not child.is_queued_for_deletion():
+			if child is BowRig:
+				_bow = child
+				_arrow = _bow.arrow
+			elif child is Focus:
+				_focus = child
 
 
 ## Everything drawn here on the view model's layer, without shadows (props are made after the hands).
@@ -210,15 +280,6 @@ func _own_layer() -> void:
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).layers = LAYER
 		(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## An arrow along -Z (its head forward), laid on the bow above the fist.
-func _make_arrow(parent: Node3D) -> Node3D:
-	var a := Node3D.new()
-	parent.add_child(a)
-	Grey.box(a, Vector3(0.015, 0.015, 0.75), Vector3(0, 0, 0), Grey.flat(Color("d8ccb0")))
-	Grey.box(a, Vector3(0.04, 0.04, 0.06), Vector3(0, 0, -0.38), Grey.flat(Color("aab0b6")))
-	return a
 
 
 ## A warrior weapon in one first-person hand: the sword of primitives, the others as in ToolProps.
@@ -237,30 +298,69 @@ func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: S
 
 func _process(delta: float) -> void:
 	_pose(delta)
-	# A hand too high in a swing for its arm to start off the screen comes down just enough (FPHand.pull).
-	for s: String in hands:
-		(_right if s == "R" else _left).position += (hands[s] as FPHand).pull()
+	# Keep both hands and the bow in one frame even when IK has to lower the shoulder.
+	var pull := Vector3.ZERO
+	for side: String in hands:
+		var offset := (hands[side] as FPHand).pull()
+		if _bow:
+			if offset.length_squared() > pull.length_squared():
+				pull = offset
+		else:
+			(_right if side == "R" else _left).position += offset
+	_right.position += pull
+	_left.position += pull
+	var edge := _lp if _swing_left else _rp
+	if _tool == "weapon" and player.cls == "warrior" and Items.line_of(built_for[0]) == "sword" and not _swing_left:
+		_trail.sample(delta, _swing > 0.26 and _swing < 0.56,
+			to_local(edge.to_global(Vector3.UP * 0.32)), to_local(edge.to_global(Vector3.UP * 0.79)))
+	# Roll about the sight axis only. Never change the ray used for hits.
+	player.cam.rotation.z = lerpf(player.cam.rotation.z, _roll, 1.0 - exp(-32.0 * delta))
+
+
+func _motion(delta: float) -> Vector3:
+	var now := Vector2(player.yaw, player.pitch)
+	var turn := Vector2(angle_difference(_look.x, now.x), now.y - _look.y)
+	_look = now
+	var mass := 10.0 if player.cls == "warrior" else (14.0 if _bow else 8.5)
+	_lag = (_lag * exp(-mass * delta) + turn).limit_length(0.26)
+	var velocity := player.global_basis.inverse() * player.velocity
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_bob += delta * speed * 1.7
+	_breath += delta * 2.25
+	var gait := Vector3(sin(_bob), -absf(cos(_bob)), 0.25 * sin(2 * _bob)) * minf(speed * 0.0036, 0.019)
+	var dip := Vector3(-velocity.x, -velocity.y, -velocity.z).limit_length(7.0) * 0.004
+	_drift = _drift.lerp(dip + gait, 1.0 - exp(-mass * delta))
+	var motion := _drift + Vector3(_lag.x, -_lag.y, 0) * 0.13
+	motion.y += sin(_breath) * 0.004
+	return motion * (1.0 - _tension * 0.75)
 
 
 func _pose(delta: float) -> void:
 	_chain -= delta
-	_guard = move_toward(_guard, float(player.blocking), delta * 12.0)
+	_roll = 0.0
+	_impact = move_toward(_impact, 0.0, delta * 9.0)
+	_guard = move_toward(_guard, float(player.blocking), delta * (9.0 if player.blocking else 5.5))
 	guard_recoil = move_toward(guard_recoil, 0.0, delta * 5.5)
+	if _pending != "":
+		_lower += delta / 0.085
+		if _lower >= 1.0:
+			show_tool(_pending)
 	var advance := maxf(0.0, delta - _freeze)
 	_freeze = maxf(0.0, _freeze - delta)
 	_swing = minf(1.0, _swing + advance / _cut_duration)
-	_raise = minf(1.0, _raise + delta / 0.22)
-	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	_bob += delta * speed * 1.7
-	var sway := Vector3(sin(_bob) * 0.012, -absf(cos(_bob)) * 0.014, 0) * clampf(speed / 4.0, 0.0, 1.0)
+	_raise = minf(1.0, _raise + delta / 0.165)
+	var stow := 1.0 - smoothstep(0.0, 1.0, _raise) + smoothstep(0, 1, _lower)
+	var sway := _motion(delta)
+	position = Vector3(0, -0.59, 0.095) * stow
+	rotation = Vector3(-0.35 * stow, -_lag.x * 0.095, _lag.x * 0.085 - 0.16 * stow)
 	var s := sin(_swing * PI)  # out and back
 	var r := 0.0 if _swing_left else s
-	_right.position = Vector3(0.36, -0.36 - (1.0 - _raise) * 0.4, -0.62) + sway + Vector3(-0.22, 0.12, -0.15) * r
+	_right.position = Vector3(0.36, -0.36, -0.62) + sway + Vector3(-0.22, 0.12, -0.15) * r
 	_right.rotation = Vector3(-0.35 - r * 1.35, -0.15, -0.12 + r * 0.5)
-	_left.position = Vector3(-0.4, -0.4 - (1.0 - _raise) * 0.4, -0.65) + sway
+	_left.position = Vector3(-0.4, -0.4, -0.65) + sway
 	_left.rotation = Vector3(0, 0.25, 0)
 	if _tool == "fists":
-		_right.position = Vector3(0.36, -0.36 - (1.0 - _raise) * 0.4, -0.62) + sway + Vector3(-0.24, 0.14, -0.3) * s
+		_right.position = Vector3(0.36, -0.36, -0.62) + sway + Vector3(-0.24, 0.14, -0.3) * s
 		_right.rotation = Vector3(0.25 - s * 0.2, 0.25, 0)
 		_left.rotation = Vector3(0.25, -0.25, 0)
 		return
@@ -284,21 +384,67 @@ func _pose(delta: float) -> void:
 			if _swing < 1.0:
 				_cut(_left if _swing_left else _right, -1.0 if _swing_left else 1.0, sway)
 			if off == "shield":
-				_left.position = _left.position.lerp(Vector3(-0.1, -0.17, -0.5), _guard)
-				_left.position.z += guard_recoil * 0.1
-				_left.rotation = Vector3(-0.22 * guard_recoil, 0.25 * (1.0 - _guard), 0.08 * _guard + 0.18 * guard_recoil)
-			elif player.blocking:
-				# Parry: the blade across the body.
-				_right.position = Vector3(0.12, -0.2, -0.55)
-				_right.rotation = Vector3(0.0, 0.0, 1.35)
+				var brace := smoothstep(0.0, 1.0, _guard)
+				var kick := guard_recoil * guard_recoil
+				_left.position = _left.position.lerp(Vector3(-0.235, -0.225, -0.565) + sway * 0.4, brace)
+				_left.position += Vector3(-0.05, -0.024, 0.092) * kick + Vector3.LEFT * s * 0.06
+				_left.rotation = Vector3(-0.13 * brace - 0.20 * kick, 0.31 - 0.23 * brace, 0.13 * brace + 0.19 * kick)
+				_right.position += Vector3(0.047, -0.052, 0.078) * brace
+				_roll += kick * 0.009
+			elif _guard > 0.0:
+				_right.position = _right.position.lerp(Vector3(0.19, -0.23, -0.57) + sway, _guard)
+				_right.rotation = _right.rotation.lerp(Vector3(-0.46, 0.0, 0.91 + guard_recoil * 0.18), _guard)
 		"archer":
-			var c := player.act.charge
-			_left.position = Vector3(-0.22, -0.22 - (1.0 - _raise) * 0.4, -0.7).lerp(Vector3(-0.08, -0.14, -0.62), c) + sway
-			_left.rotation = Vector3(0, 0.0, -0.25 + c * 0.15)
-			if _arrow:
-				_arrow.visible = _swing > 0.8
-				# Over the model's fist (it holds the bow's grip), beside the bow without one.
-				var on_fist := not hands.is_empty()
-				_arrow.position = Vector3(0.035 if on_fist else 0.02, ARROW_ON_FIST if on_fist else 0.0, 0.02 + c * 0.28)
+			if _bow:
+				_archer(delta, sway)
 		"mage":
-			_right.rotation = Vector3(-0.3 - s * 0.7, -0.1, -0.1)
+			_mage(delta, sway)
+
+
+func _archer(delta: float, sway: Vector3) -> void:
+	var t := _swing
+	var shot := _release > 0.0 and t < 1.0
+	var recoil := _release * (1.0 - smoothstep(0.0, 0.84, t))
+	var snap := _release * sin(t * 15.0) * exp(-t * 6.0)
+	var reload := 1.0 - smoothstep(0.51, 1.0, t)
+	var shove := sin(t * PI) if not shot else 0.0
+	_tension = move_toward(_tension, player.act.charge, delta * (14.0 if shot else 5.0))
+	var draw := _tension if not shot else _release * (1.0 - smoothstep(0.0, 0.13, t)) - snap * 0.055
+	var c := maxf(_tension, recoil)
+	var lift := 1.0 - pow(1.0 - c, 2.4)
+	_right.position = Vector3(0.148, -0.25, -0.69).lerp(Vector3(0.078, -0.133, -0.80), lift) + sway
+	_right.position += Vector3(0.0, -0.028 * snap, 0.065 * snap - 0.14 * shove)
+	var zoom := 1.0 - clampf(player.cam.fov / Settings.fov, 0.62, 1.0)
+	_right.position.y += zoom * 0.053 * lift
+	_right.rotation = Vector3(-0.02 - 0.11 * snap, -0.62 + 0.436 * lift, 0.23 - 0.16 * lift)
+	var ammo := player.act.arrows() > 0
+	var loaded := ammo and (not shot or t >= 0.54)
+	var feed := Vector3(-0.135, -0.16, 0.07) * reload if shot else Vector3.ZERO
+	_bow.pose(draw, loaded, delta, Vector3.ZERO, feed)
+	var finger := _bow.finger_point()
+	if shot:
+		var loose := BowRig.REST + Vector3(-0.072, -0.064, BowRig.BRACE + BowRig.DRAW * _release)
+		loose.x = lerpf(BowRig.REST.x, loose.x, smoothstep(0.0, 0.24, t))
+		finger = finger.lerp(loose, 1.0 - smoothstep(0.16, 0.54, t)) + feed
+	_left.position = to_local(_rp.to_global(finger))
+	var direction := (_bow.nock - _bow.lower).normalized()
+	_left.basis = _right.basis * Basis(Quaternion(Vector3.UP, direction)) * Basis(Vector3.UP, 0.5 - c * 0.27)
+	if hands.has("L"):
+		hands.L.visible = ammo or shot
+		var grip := HandGrip.RELAX if shot and t < 0.49 else 0.006
+		if hands.L.radius != grip:
+			hands.L.set_hold(grip)
+
+
+func _mage(delta: float, sway: Vector3) -> void:
+	var t := _swing
+	var thrust := smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.30, 0.93, t))
+	var flick := sin(t * TAU) * (1.0 - t)
+	var force := 1.24 if _fire else 1.0
+	_right.position = Vector3(0.424, -0.40, -0.73) + sway
+	_right.position += Vector3(-0.082, 0.03, -0.176) * thrust * force
+	var arc := sin(PI * t) * (0.155 if _fire else -0.055)
+	_right.position.x += arc * 0.46
+	_right.rotation = Vector3(-0.87 - 0.52 * thrust * force, -0.16 + 0.19 * flick + arc, -0.31 - 0.22 * flick + arc)
+	if _focus:
+		_focus.pulse(delta, t, _fire)

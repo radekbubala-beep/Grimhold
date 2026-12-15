@@ -10,6 +10,8 @@ func play(kind: String, pos: Vector3, a: Dictionary) -> void:
 	if a.has("s"):
 		Sfx.at(a.s, pos)
 	match kind:
+		"strike":
+			scatter(pos, a.normal, Color("f6c888"), false, true)
 		"ring":
 			ring(pos, a.r, a.c)
 		"beam":
@@ -97,6 +99,32 @@ func beam(points: PackedVector3Array, color: Color, seconds := 0.25, glow := 5.0
 		var t := create_tween()
 		t.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), seconds)
 		t.tween_callback(mi.queue_free)
+
+
+## Short directional chips with a bright core. No light nodes or full-screen flash.
+func scatter(pos: Vector3, normal: Vector3, tint: Color, magic: bool, steel := false) -> void:
+	var count := 10 if magic else 5
+	var axis := normal if not normal.is_zero_approx() else Vector3.UP
+	var tangent := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
+	for i in count:
+		var dir := (tangent.rotated(axis, i * 2.4) + axis * (0.25 + 0.28 * (i % 3))).normalized()
+		var mat := Grey.flat(tint.lightened(0.42) if i % 3 == 0 else tint, 1.6 if magic else 0.25)
+		var r := 0.026 if magic else 0.013
+		var shard := Grey.cyl(self, 0.0, r, 4.5 * r, pos, mat, 4)
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shard.basis = Basis(Quaternion(Vector3.UP, dir))
+		var duration := 0.15 + 0.045 * (i % 4)
+		var distance := (0.43 if magic else 0.22) + (i % 3) * 0.09
+		var tween := shard.create_tween().set_parallel()
+		tween.tween_property(shard, "position", pos + dir * distance, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(shard, "scale", Vector3.ONE * 0.01, duration)
+		tween.chain().tween_callback(shard.queue_free)
+	if steel:
+		return
+	if magic:
+		Sfx.at("chain", pos, -9.0, 1.45, 22.0)
+	else:
+		Sfx.at("chop", pos, -9.0, 1.33, 22.0)
 
 
 func burst(pos: Vector3, color: Color, count := 8) -> void:

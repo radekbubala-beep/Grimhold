@@ -238,7 +238,13 @@ func _physics_process(delta: float) -> void:
 	_send_t -= delta
 	if _send_t <= 0.0 and Game.inst.started:
 		_send_t = 0.05
-		_net_move.rpc(global_position, yaw, pitch, (F_BLOCK if blocking else 0) | act.tool << F_TOOL_SHIFT)
+		# Bits 3..9 carry draw tension or guard recoil in the same ordered snapshot as the equipped slot.
+		var flags := (F_BLOCK if blocking else 0) | act.tool << F_TOOL_SHIFT
+		if cls == "warrior" and view.guard_recoil > 0.02:
+			flags |= roundi(view.guard_recoil * 100.0) << 3
+		elif cls == "archer":
+			flags |= roundi(act.charge * 100.0) << 3
+		_net_move.rpc(global_position, yaw, pitch, flags)
 
 
 ## Another player's body follows what that player does: walking, running, blocking, lying downed.
@@ -248,6 +254,10 @@ func _animate_body(delta: float) -> void:
 	var moved := (global_position - _seen_from) * Vector3(1, 0, 1)
 	_seen_from = global_position
 	_seen_speed = lerpf(_seen_speed, moved.length() / delta, 1.0 - exp(-10.0 * delta))
+	if offline:
+		_body.draw_target = 0.0
+	if _body.guard:
+		_body.guard.aim_pitch = head.rotation.x * _body._draw
 	_body.play_state(_seen_speed > 0.4, blocking, downed, _seen_speed)
 
 
@@ -424,6 +434,11 @@ func _net_move(pos: Vector3, new_yaw: float, new_pitch: float, flags: int) -> vo
 	_net_pitch = new_pitch
 	blocking = flags & F_BLOCK != 0
 	if _body:
+		var intensity := clampf(float((flags >> 3) & 127) * 0.01, 0.0, 1.0)
+		if cls == "archer":
+			_body.draw_target = intensity
+		elif cls == "warrior" and _body.guard:
+			_body.guard.recoil = intensity
 		_body.hold(PlayerActions.TOOLS[clampi(flags >> F_TOOL_SHIFT & 3, 0, PlayerActions.TOOLS.size() - 1)])
 
 
@@ -434,6 +449,8 @@ func swing_fx() -> void:
 	Sfx.at("swing", global_position, 0.0, 1.0, 25.0)
 	if _body:
 		_body.attack()
+		if cls == "warrior" and _body.held == "weapon" and _body.main_line == "sword":
+			_body.time_attack(Items.LINES.sword.pace)
 
 
 # --- Health (host) ----------------------------------------------------------------

@@ -21,9 +21,16 @@ const SOUNDS := {"arrow": ["bow", 0.0, 1.0], "firearrow": ["bow", 0.0, 0.85], "h
 	"bomb": ["swing", 4.0, 0.8], "ballista": ["bow", 5.0, 0.6]}
 
 
+const Trail = preload("res://scripts/world/combat_trail.gd")
+const BowRig = preload("res://scripts/player/bow_rig.gd")
+
+
 class Shot:
 	extends Node3D
 	var kind := ""
+	var trail: Trail
+	var visual := Node3D.new()
+	var offset := Vector3.ZERO
 	var vel := Vector3.ZERO
 	var by := 0
 	var dmg := 0.0
@@ -45,7 +52,27 @@ func _spawn(kind: String, from: Vector3, dir: Vector3, by: int, dmg: float, spee
 	s.by = by
 	s.dmg = dmg
 	s.position = from
-	Grey.box(s, d.size, Vector3.ZERO, Grey.flat(d.color, d.get("glow", 0.0)))
+	s.add_child(s.visual)
+	var caster: Player = Game.inst.players.get(by) if Game.inst else null
+	var spell := kind in ["bolt", "fireball"]
+	var arrow := kind in ["arrow", "piercer"]
+	if caster and caster._body and (spell or arrow):
+		caster._body.projectile(kind)
+	if spell:
+		var r := 0.15 if kind == "fireball" else 0.075
+		var core := Grey.cyl(s.visual, 0.0, r, r * 2.8, Vector3.ZERO, Grey.flat(d.color, 2.0), 6)
+		core.rotation.x = PI * 0.5
+		Grey.ball(s.visual, r * 0.77, Vector3.ZERO, Grey.flat(Color.WHITE, 1.0))
+		s.trail = Trail.new(Color(d.color, 0.73), 0.115)
+		s.visual.add_child(s.trail)
+		s.trail.top_level = true
+	elif arrow:
+		var shaft := Node3D.new()
+		s.visual.add_child(shaft)
+		shaft.position.z = 0.39
+		BowRig.fletch(shaft, Grey.flat(d.color, d.get("glow", 0.0)))
+	else:
+		Grey.box(s, d.size, Vector3.ZERO, Grey.flat(d.color, d.get("glow", 0.0)))
 	if kind == "bone_arrow":
 		var tip := Grey.cyl(s, 0.0, 0.067, 0.16, Vector3(0,0,-0.45), Grey.flat(Color("efe1ba")), 5)
 		tip.rotation.x = -PI * 0.5
@@ -53,7 +80,22 @@ func _spawn(kind: String, from: Vector3, dir: Vector3, by: int, dmg: float, spee
 	add_child(s)
 	_aim(s)
 	var snd: Array = SOUNDS[kind]
-	Sfx.at(snd[0], from, snd[1], snd[2])
+	if caster and caster.local and (spell or arrow):
+		# Ease the rendered projectile from the weapon onto the eye ray. Physics stays on that ray.
+		s.offset = caster.view.launch_origin
+		caster.view.launch_origin = Vector3.ZERO
+		s.visual.position = s.offset
+	else:
+		if caster and caster._body:
+			var body := caster._body
+			if spell and body._focus:
+				s.offset = s.to_local(body._focus.global_position)
+			elif arrow and body._bow and body._bow.arrow.visible:
+				s.offset = s.to_local(body._bow.arrow.to_global(Vector3.FORWARD * BowRig.LENGTH * 0.5))
+			s.visual.position = s.offset
+		Sfx.at(snd[0], from, snd[1], snd[2])
+	if s.trail:
+		_trail_sample(s, 0.0)
 
 
 func _aim(s: Shot) -> void:
@@ -75,7 +117,10 @@ func _physics_process(delta: float) -> void:
 		if hit:
 			if multiplayer.is_server():
 				_resolve(s, d, hit)
-			Game.inst.fx.burst(hit.position, d.color, 5)
+			if s.trail or s.kind in ["arrow", "piercer"]:
+				Game.inst.fx.scatter(hit.position, hit.normal, d.color, s.trail != null)
+			else:
+				Game.inst.fx.burst(hit.position, d.color, 5)
 			if d.has("pierce") and hit.collider is Enemy:
 				s.through.append(hit.rid)
 				s.position = hit.position
@@ -86,6 +131,15 @@ func _physics_process(delta: float) -> void:
 		else:
 			s.position = next
 			_aim(s)
+			s.visual.position = s.offset * (1.0 - smoothstep(0.0, 0.12, 4.0 - s.life))
+			if s.trail:
+				_trail_sample(s, delta)
+
+
+func _trail_sample(s: Shot, delta: float) -> void:
+	var spread := s.global_basis.y * (0.13 if s.kind == "fireball" else 0.063)
+	var center := s.visual.global_position
+	s.trail.sample(delta, true, center - spread, center + spread)
 
 
 func _resolve(s: Shot, d: Dictionary, hit: Dictionary) -> void:

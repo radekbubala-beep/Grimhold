@@ -462,14 +462,14 @@ func _sandbox() -> void:
 		t.set_skin("default")
 		ok(cover.visible, "  domyslna skorka wraca")
 		var cview: ViewModel = p.view
-		var cholder: Node3D = cview._lp if c[2] == "L" else cview._rp
-		ok(cview.hands.size() == 2 and cholder.get_child_count() > 0 and cview.hands[c[2]].is_visible_in_tree(),
+		var cholder: Node3D = cview._rp
+		ok(cview.hands.size() == 2 and cholder.get_child_count() > 0 and cview.hands.R.is_visible_in_tree(),
 			"  w pierwszej osobie dlon z modelu trzyma %s" % weapon)
 		if _out != "":
 			await shot("fp_" + cls)
 		ok(_fp_shoulders_off(p), "  reka wchodzi w kadr od dolu ekranu")
 		if cls == "archer":
-			ok(cview._arrow != null and not cview.hands.R.visible, "  strzala lezy na luku, prawa dlon schowana do strzalu")
+			ok(cview._arrow != null and cview.hands.L.visible and cview._arrow.get_parent().get_parent() == cview._rp, "  prawa dlon trzyma luk, lewa przy cieciwie")
 		t.clear_mannequin()
 	t.set_class("archer")
 	t.spawn_lineup()
