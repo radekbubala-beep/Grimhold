@@ -56,6 +56,11 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 							_vertices[c], _vertices[b], _vertices[i]]))
 	for n in resources:
 		n.position.y = height_at(n.position)
+		if n.kind == "branch":
+			# Tilt only the wood along its length. The pickup area stays upright.
+			var half := n.basis.z * 0.5 * n._size
+			var rise := height_at(n.position + half) - height_at(n.position - half)
+			n._vis.get_child(0).rotation.x = -atan2(rise, n._size)
 		if n.is_big():
 			_tint(colors, n.position, n.kind == "tree")
 	var arrays := []

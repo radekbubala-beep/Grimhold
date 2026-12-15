@@ -5,6 +5,7 @@ extends StaticBody3D
 ## (an X on bark, a glowing seam on stone) shows near the striker: hitting it does WEAK_DMG damage and moves it.
 
 const ForestTree := preload("res://scripts/world/forest_tree.gd")
+const Forage := preload("res://scripts/world/forage.gd")
 const Stone := preload("res://scripts/world/stone.gd")
 const KINDS := {
 	"tree": {"name": "Drzewo", "tool": "axe", "hits": 18, "item": "wood", "n": 16, "basic": true},
@@ -63,24 +64,15 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			add_child(col)
 		"branch":
 			collision_layer = Tuning.L_ITEM
-			var bark := Grey.flat(Color("9a744a"))
-			Grey.cyl(_vis, 0.035, 0.06, 1.1 * s, Vector3(0, 0.07, 0), bark, 6).rotation.x = PI / 2.0
-			Grey.cyl(_vis, 0.02, 0.035, 0.45, Vector3(0.15, 0.1, -0.12), bark, 5).rotation = Vector3(PI / 2.0, -0.8, 0)
-			Grey.cyl(_vis, 0.015, 0.03, 0.35, Vector3(-0.12, 0.08, 0.1), bark, 5).rotation = Vector3(PI / 2.0, 0.9, 0)
+			Forage.new().place(_vis, k, id, s)
 			Grey.col_cyl(self, 0.55, 0.4, Vector3(0, 0.2, 0))
 		"pebble":
 			collision_layer = Tuning.L_ITEM
 			Stone.model(k, id).place(_vis, Vector3.ONE * s)
 			Grey.col_cyl(self, 0.45, 0.4, Vector3(0, 0.2, 0))
-		_:
-			# Walk-through, picked by hand.
+		"bush", "herb":
 			collision_layer = Tuning.L_ITEM
-			var c := Color("8f9a58") if k == "bush" else Color("5da27a")
-			for i in 6:
-				var blade := Grey.cyl(_vis, 0.0, 0.12, 0.8 if k == "bush" else 0.45, Vector3(cos(i) * 0.22, 0.35, sin(i) * 0.22), Grey.flat(c), 4)
-				blade.rotation = Vector3(sin(i) * 0.5, 0, -cos(i) * 0.5)
-			if k == "herb":
-				Grey.ball(_vis, 0.1, Vector3(0, 0.6, 0), Grey.flat(Color("bfe8cf"), 0.5))
+			Forage.new().place(_vis, k, id, s)
 			Grey.col_cyl(self, 0.5, 0.9, Vector3(0, 0.45, 0))
 	if is_big():
 		_build_mark()
