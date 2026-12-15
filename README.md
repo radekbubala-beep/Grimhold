@@ -5,7 +5,7 @@ night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F
 
 ## Ręce i pozyskiwanie surowców w FPP
 
-Barki podążają za ruchem tułowia, a łokcie wyznacza dwukościowy układ IK. Przy patrzeniu w dół ręce kołyszą się naprzemiennie. Siekiera i kilof mają dwa stałe punkty chwytu na jednym trzonku. Siekiera zatacza boczny łuk, kilof opada z góry. Trafienie na chwilę zatrzymuje ruch narzędzia i wywołuje odrzut. Kamera obraca się lekko wokół osi celowania. Czas gry i kierunek celowania pozostają bez zmian.
+Barki podążają za ruchem tułowia, a łokcie wyznacza dwukościowy układ IK. Przy patrzeniu w dół ręce kołyszą się naprzemiennie. Siekiera i kilof mają dwa stałe punkty chwytu na jednym trzonku. Siekiera cofa się szeroko po prawej stronie, przechodzi poprzecznie przez cel i wychodzi z nacięcia bocznym ruchem. Kilof wędruje wysoko nad linię wzroku, opada stromo i wraca krótszym ruchem w górę. Dłonie prowadzą zamach, a głowica przyspiesza tuż przed kontaktem. Trafienie na chwilę zatrzymuje ruch narzędzia i wywołuje odrzut. Kamera obraca się lekko wokół osi celowania. Czas gry i kierunek celowania pozostają bez zmian.
 
 Trafienie następuje po 0,22 s, kolejne użycie jest możliwe po 0,65 s, a koszt wynosi 5 punktów kondycji. Nacięcie na korze i błękitne pęknięcie na skale wskazują słabe punkty. Przy uderzeniu widać drzazgi lub okruchy i pył. Nagrania kontaktu z drewnem i skałą pochodzą z ElevenLabs Sound Effects v3.
 

@@ -35,6 +35,8 @@ func _ready() -> void:
 	var aim := Vector2.ZERO
 	var previous := {}
 	var peak := 0.0
+	var spans := Vector2.ZERO
+	var tip_path: Array[Vector3] = []
 	for f in 360:
 		var speed := 0.0 if f < 25 or f >= 95 else (3.0 if f < 65 else 6.0)
 		p.velocity = Vector3.FORWARD * speed
@@ -63,6 +65,17 @@ func _ready() -> void:
 				peak = maxf(peak, joint.distance_to(previous.get(h.side, joint)))
 				previous[h.side] = joint
 		if v.held() in ["axe", "pick"]:
+			# Measure the second stroke from the ready pose to contact.
+			if f in [153, 265]:
+				tip_path.clear()
+			if (f >= 153 and f <= 159) or (f >= 265 and f <= 271):
+				var pick := v.held() == "pick"
+				var tip := Vector3(0, 0.455, -0.288) if pick else Vector3(0, 0.49, -0.226)
+				var point := v.to_local(v._rp.to_global(tip))
+				tip_path.append(point)
+				if f in [159, 271]:
+					for sample in tip_path:
+						spans[int(pick)] = maxf(spans[int(pick)], sample.distance_to(point))
 			for h: FPHand in v.hands.values():
 				var palm := h.model.find_child("grip_" + h.side, true, false) as Node3D
 				var center := v._rp.to_local(palm.to_global(Vector3.RIGHT * HandGrip.palm_side(h.side) * h.radius))
@@ -70,5 +83,6 @@ func _ready() -> void:
 				checks += 1
 				if not h.visible or center.distance_to(socket) > 0.002 or not is_equal_approx(h.radius, 0.022):
 					failures += 1
+	print("Axe and pick spans ", spans)
 	print("HP ", tree.hp, " ", rock.hp, " peak elbow step ", peak, " grip checks ", checks, " failed ", failures)
-	get_tree().quit(int(failures > 0 or checks < 400 or peak > 0.05 or tree.hp >= 14 or rock.hp >= 17))
+	get_tree().quit(int(spans.x < 1.10 or spans.y < 0.70 or failures > 0 or checks < 400 or peak > 0.05 or tree.hp >= 14 or rock.hp >= 17))

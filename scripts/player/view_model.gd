@@ -507,11 +507,17 @@ func work_impact(id: String) -> void:
 func _work_pose(sway: Vector3) -> void:
 	var pick := _tool == "pick"
 	var t := _swing * WORK_TIME
-	var wind := smoothstep(0, 0.126, t)
-	var drive := smoothstep(0.112, WORK_CONTACT, t)
-	var return_weight := smoothstep(0.30, WORK_TIME, t)
-	var load_up := wind * (1.0 - drive)
-	var bite := drive * (1.0 - return_weight)
+	# Lead with the arms. The head trails them at reversal and catches
+	# up just before contact, with no change to the gameplay clock.
+	var apex := 0.115 if pick else 0.105
+	var wind := smoothstep(0.0, apex, t)
+	var drive := clampf((t - apex) / (WORK_CONTACT - apex), 0.0, 1.0)
+	var hands_in := smoothstep(0.0, 1.0, drive)
+	var edge_in := drive * drive * (1.55 - 0.55 * drive)
+	var release := smoothstep(0.285 if pick else 0.32, WORK_TIME, t)
+	var load_up := wind * (1.0 - hands_in)
+	var bite := hands_in * (1.0 - release)
+	var arc := 4.0 * hands_in * (1.0 - hands_in)
 	var age := maxf(0.0, t - WORK_CONTACT)
 	var spring := sin(age * 27.0) * exp(-age * 13.0) * bite
 	var buzz := sin(age * (108.0 if pick else 78.0)) * exp(-age * 25.0) if _struck else 0.0
@@ -521,15 +527,22 @@ func _work_pose(sway: Vector3) -> void:
 		relax = _carry_start * (1.0 - smoothstep(0.09, 0.18, t))
 	var idle := Vector3(0.085, -0.254, -0.57)
 	idle += Vector3(0.025, -0.33, 0.04) * relax * (1.0 - smoothstep(0.08, 0.85, -player.pitch))
-	var ready := Vector3(0.145, -0.055, -0.47) if pick else Vector3(0.225, -0.11, -0.47)
+	var ready := Vector3(0.11, 0.188, -0.39) if pick else Vector3(0.343, -0.015, -0.355)
 	var rest := Vector3(-0.49, 0.30, -1.14 - 0.18 * relax)
-	var top := Vector3(0.04, 0.27, -0.59) if pick else Vector3(-0.08, -0.20, -1.14)
+	var top := Vector3(0.255, 0.17, -0.48) if pick else Vector3(0.17, -1.19, -1.19)
 	var end := Vector3(-0.70, 0.74, -0.80) if pick else Vector3(-0.44, 1.12, -1.025)
 	# Solve backwards from the working edge to put the strike on the sight line.
 	var tip := Vector3(0, 0.455, -0.288) if pick else Vector3(0, 0.49, -0.226)
 	var contact := Vector3(0, 0, -1.045) - Basis.from_euler(end) * (tip * _right.scale.x)
 	var grip := idle + (ready - idle) * load_up + (contact - idle) * bite
-	var angle := rest + (top - rest) * load_up + (end - rest) * bite
+	var head_up := smoothstep(0.012, apex + 0.014, t) * (1.0 - edge_in)
+	var head_down := edge_in * (1.0 - smoothstep(0.335 if pick else 0.365, WORK_TIME, t))
+	var angle := rest + (top - rest) * head_up + (end - rest) * head_down
+	grip += (Vector3(-0.038, 0.024, -0.092) if pick else Vector3(0.055, 0.025, -0.105)) * arc
+	# Pry the axe free sideways. Let the pick sink and lift it out vertically.
+	var extract := sin(PI * release)
+	grip += (Vector3(0.015, 0.072, 0.055) if pick else Vector3(-0.083, -0.042, 0.088)) * extract
+	angle.z += (0.075 if pick else -0.19) * extract
 	if _struck:
 		grip.z += spring * 0.056
 		angle.x += spring * 0.14 + buzz * 0.034
