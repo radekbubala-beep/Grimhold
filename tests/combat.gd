@@ -76,7 +76,16 @@ func solo(g: Game) -> void:
 	v.set_process(false)
 	v._process(0.3)
 	check(v.held() == "weapon" and v.hands.R.visible, p.cls + " equipped")
+	check(not p.cam.is_position_in_frustum(v._rp.global_position), p.cls + " clear horizon")
 	await shot(p.cls + "_idle")
+	p.pitch = -1.18
+	p.head.rotation.x = p.pitch
+	v._process(0.3)
+	check(p.cam.is_position_in_frustum(v._rp.global_position), p.cls + " visible at hip")
+	await shot(p.cls + "_down")
+	p.pitch = -0.07
+	p.head.rotation.x = p.pitch
+	v._process(0.3)
 	var aim := p.aim_dir()
 	match p.cls:
 		"archer":
@@ -179,12 +188,16 @@ func solo(g: Game) -> void:
 	check(v._lag.length() > 0.1 and v._right.position.distance_to(rest) > 0.001, "turn inertia")
 	v._process(0.6)
 	check(v._lag.length() < 0.01, "inertia settles")
+	v._process(2.5)
+	v._process(0.45)
+	check(not p.cam.is_position_in_frustum(v._rp.global_position), p.cls + " lowered after combat")
 	p.act.select(1)
 	v._process(0.055)
 	check(v._lower > 0.0, "lower before switching")
 	v._process(0.05)
 	v._process(0.15)
 	check(v.held() == "axe" and v._raise == 1, "equip by existing cooldown")
+	check(not p.cam.is_position_in_frustum(v._rp.global_position), "axe at rest")
 	p.act.select(0)
 	v._process(0.1)
 	v._process(0.17)

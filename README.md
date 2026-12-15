@@ -242,6 +242,9 @@ przeciwnika walczącego wręcz na 0,6 s.
     - Miecz co drugie cięcie zmienia kierunek. Ostrze zostawia krótką smugę i przecina środek kadru przy 39% ruchu.
       Po potwierdzeniu trafienia przez hosta animacja zatrzymuje się na 33 ms. Kamera przechyla się wokół osi celowania.
       Tarcza ustępuje przy trafieniu, mocniej po idealnym bloku.
+    - W FPP po 2,2 s bez walki postać płynnie opuszcza wyposażenie do bioder. Patrząc
+      przed siebie, masz wolny widok. Spójrz w dół, żeby zobaczyć dłonie i trzymane przedmioty.
+      Atak, blok i celowanie podnoszą je bez dodatkowego opóźnienia akcji.
     - W spoczynku łucznik niesie opuszczony łuk w prawej dłoni. Celowanie lub rozpoczęcie naciągu
       podnosi łuk i wprowadza lewą dłoń ze strzałą. Po strzale łucznik pozostaje w gotowości przez 2,2 s.
       Ramiona łuku uginają się przez 0,9 s. Obie części cięciwy spotykają się przy nasadzie strzały.

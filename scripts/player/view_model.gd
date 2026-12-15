@@ -27,6 +27,8 @@ var _breath := 0.0
 const READY_AFTER_SHOT := 2.2
 var _ready_time := 0.0
 var _present := 0.0
+var _active_time := 0.0
+var _raised := 0.0
 var _tension := 0.0
 var _release := 0.0
 var _fire := false
@@ -305,6 +307,8 @@ func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: S
 
 func _process(delta: float) -> void:
 	_pose(delta)
+	if not _bow:
+		_relax(delta)
 	# Keep both hands and the bow in one frame even when IK has to lower the shoulder.
 	var pull := Vector3.ZERO
 	for side: String in hands:
@@ -322,6 +326,39 @@ func _process(delta: float) -> void:
 			to_local(edge.to_global(Vector3.UP * 0.32)), to_local(edge.to_global(Vector3.UP * 0.79)))
 	# Roll about the sight axis only. Never change the ray used for hits.
 	player.cam.rotation.z = lerpf(player.cam.rotation.z, _roll, 1.0 - exp(-32.0 * delta))
+
+
+# Cancel camera pitch at rest so looking down reveals the hands at hip level.
+func _carry_frame() -> Basis:
+	return Basis(Vector3.RIGHT, maxf(0.0, -player.pitch))
+
+
+func _hip(side: float) -> Vector3:
+	var hip := _carry_frame() * Vector3(side * 0.32, -0.78, -0.23)
+	# Keep long silhouettes outside even the widest field of view.
+	hip.y -= (0.32 + maxf(0.0, player.cam.fov - 80.0) * 0.014) * (1.0 - smoothstep(0.1, 0.62, -player.pitch))
+	return hip
+
+
+func _relax(delta: float) -> void:
+	if _swing < 1.0 or player.blocking:
+		_active_time = READY_AFTER_SHOT
+	else:
+		_active_time = maxf(0.0, _active_time - delta)
+	var active := _active_time > 0.0
+	var rise := 0.055 if _focus else 0.1
+	_raised = move_toward(_raised, float(active), delta / (rise if active else 0.42))
+	if _raised >= 1.0:
+		return
+	var down := 1.0 - smoothstep(0.0, 1.0, _raised)
+	for arm: Node3D in [_right, _left]:
+		var side := 1.0 if arm == _right else -1.0
+		var wrist := _rh if arm == _right else _lh
+		var shield := arm == _left and _tool == "weapon" and Items.line_of(player.inv.off()) == "shield"
+		var angle := Vector3(0, 1.1, 0) if shield else Vector3(-2.04, -0.18 * side, 0)
+		var rest := _carry_frame() * Basis.from_euler(angle) * wrist.basis.inverse()
+		arm.quaternion = arm.quaternion.slerp(rest.get_rotation_quaternion(), down)
+		arm.position = arm.position.lerp(_hip(side) - arm.basis * wrist.position + _drift, down)
 
 
 func _motion(delta: float) -> Vector3:
@@ -427,12 +464,13 @@ func _archer(delta: float, sway: Vector3) -> void:
 	# Finish bringing the arrow up before the earliest legal release (0.18 s).
 	_present = move_toward(_present, float(ready), delta / (0.15 if ready else 0.36))
 	var up := smoothstep(0.0, 1.0, _present)
-	var carry := Vector3(0.36, -0.34, -0.63)
+	var carry := _hip(1.0)
 	var guard := Vector3(0.120, -0.214, -0.714).lerp(Vector3(0.078, -0.133, -0.80), lift)
 	_right.position = carry.lerp(guard, up) + sway
 	_right.position += Vector3(0.0, -0.028 * snap + zoom * 0.053 * lift, 0.065 * snap - 0.14 * shove)
 	var angle := Vector3(-0.02 - 0.11 * snap, -0.134 - 0.05 * lift, 0.16 - 0.09 * lift)
-	_right.rotation = Vector3(0.37, -0.38, 1.32).lerp(angle, up)
+	var relaxed := _carry_frame() * Basis.from_euler(Vector3(-1.69, -0.13, 0.18)) * Basis(Vector3.UP, -1.02)
+	_right.quaternion = relaxed.get_rotation_quaternion().slerp(Quaternion.from_euler(angle), up)
 	var loaded := ammo and _present > 0.0 and (not shot or t >= 0.54)
 	var feed := Vector3(-0.135, -0.16, 0.07) * reload if shot else Vector3.ZERO
 	# Carry the arrow in with the left hand, clear of the lower limb.
