@@ -73,13 +73,16 @@ static func grounded(part: String, xf: Transform3D) -> bool:
 	# Allow foundation banks to follow the shallow valley relief.
 	var tolerance := 0.115 if Parts.DB[part].cat == 0 else 0.055
 	var ground := Game.inst.world.get_node("Ground")
+	var contact := false
 	var half: Vector3 = Parts.DB[part].size * 0.5
 	for x: float in [-1, 0, 1]:
 		for z: float in [-1, 0, 1]:
 			var p := xf * Vector3(x * half.x, 0, z * half.z)
-			if absf(p.y - ground.height_at(p)) > tolerance:
+			var gap: float = p.y - ground.height_at(p)
+			contact = contact or gap <= 0.045
+			if absf(gap) > tolerance:
 				return false
-	return true
+	return contact
 
 
 ## A table may straddle a seam, but every corner and the centre must bear weight.
@@ -107,6 +110,23 @@ static func support(part: String, xf: Transform3D, near: Array, values: Dictiona
 			elif part == "pillar" and s.part == "pillar" and (xf.origin - s.position - Vector3.UP * Parts.STOREY).length() < EPS:
 				best = maxf(best, strength)
 			continue
+		if d.get("snap") == "floor" and deck:
+			# Carry a neighbouring tile along a shared edge, never a corner or a stacked lip.
+			var offset := (xf.affine_inverse() * s.position).abs()
+			var aligned := maxf(absf(xf.basis.x.dot(s.basis.x)), absf(xf.basis.x.dot(s.basis.z)))
+			if offset.y < EPS and aligned > 0.99999 and minf(offset.x, offset.z) < EPS and absf(maxf(offset.x, offset.z) - Parts.MODULE) < EPS:
+				best = maxf(best, strength)
+			continue
+		if s.part == "stairs":
+			var landing := s.transform.affine_inverse() * xf.origin
+			if absf(dy - Parts.STOREY) < EPS and absf(landing.z + Parts.MODULE) < EPS and absf(landing.x) <= (Parts.MODULE - s.def().size.x) * 0.5 + EPS:
+				best = maxf(best, strength)
+			continue
+		if part == "ladder" and deck and absf(dy + Parts.STOREY) < EPS:
+			var mount := xf.affine_inverse() * s.position
+			if absf(mount.z + Parts.MODULE * 0.5 + Parts.LADDER_OFFSET) < EPS and absf(mount.x) < EPS:
+				best = maxf(best, strength)
+			continue
 		# A corner alone cannot carry an adjacent panel.
 		if d.get("snap") in ["floor", "roof", "spire"] and s.part not in ["pillar", "ladder"]:
 			var local := xf.affine_inverse() * s.position
@@ -114,7 +134,7 @@ static func support(part: String, xf: Transform3D, near: Array, values: Dictiona
 				continue
 		if dy < -EPS:
 			continue
-		if absf(dy - s.def().size.y) < EPS or (s.part in ["ladder", "stairs"] and absf(dy - Parts.STOREY) < EPS):
+		if absf(dy - s.def().size.y) < EPS or (s.part == "ladder" and absf(dy - Parts.STOREY) < EPS):
 			best = maxf(best, strength)
 		elif absf(dy) < EPS and (deck or part == "ladder"):
 			best = maxf(best, strength)

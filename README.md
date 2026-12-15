@@ -13,7 +13,9 @@ poleceniem `godot --headless res://tools/art/furniture.tscn`.
 ## Ustawianie budowli
 
 Podgląd i serwer sprawdzają obrócone obrysy elementów, także na poligonie i przy budowaniu z Alt.
-Schody wymagają miejsca na cały bieg. Skrzynia i stacje muszą stać na ziemi lub na pełnej podstawie
+Schody wymagają miejsca na cały bieg. Podłoga przedłużana w bok musi stykać się z sąsiednią
+płytą całą krawędzią. Sam narożnik nie przenosi obciążenia.
+Skrzynia i stacje muszą stać na ziemi lub na pełnej podstawie
 z podłóg albo płaskich dachów. Mogą stać na styku kilku płyt. Wyposażenie nie podpiera innych
 elementów. Fundamenty uwzględniają łagodne nierówności doliny. Po rozbiórce gra ponownie sprawdza podparcie.
 

@@ -81,8 +81,10 @@ func _run() -> void:
 	ok(not builds.check("stairs", cross).ok, "wall blocks rotated stairs")
 	ok(builds.check("stairs", Transform3D(Basis(Vector3.UP, PI/2), at + Vector3.BACK)).ok, "parallel stairs")
 	builds.remove(id)
+	ok(not builds.check("floor", Transform3D(Basis.IDENTITY, at + Vector3.UP*0.1)).ok, "no floating foundation")
 	var left := builds.place("floor", at, 0)
 	var seam := at + Vector3(1.25, Parts.BOARD, 0)
+	ok(not builds.check("floor", Transform3D(Basis.IDENTITY, seam)).ok, "no stacking half a tile")
 	for part in ["chest", "workbench", "forge", "alchemy"]:
 		var mesh: Mesh = Structure.TIMBER[part]
 		var size: Vector3 = Parts.DB[part].size
@@ -100,5 +102,10 @@ func _run() -> void:
 	id = builds.place("workbench", seam, PI/5)
 	builds.remove(left)
 	ok(not builds.all.has(id), "bench loses half of its base")
+	var high := Vector3(-9,Parts.STOREY,-8)
+	builds.place("floor", high, 0)
+	for shift: float in [0, 1.25, 2.5]:
+		var next := Transform3D(Basis.IDENTITY, high + Vector3(2.5, 0, shift))
+		ok(builds.check("floor", next).ok == (shift == 0), "shared edge length " + str(2.5-shift))
 	print("RESULT ",_checks," checks, ",_fails," failed")
 	get_tree().quit(_fails)
