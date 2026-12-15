@@ -18,33 +18,15 @@ var _surface := SurfaceTool.new()
 
 
 func _ready() -> void:
-	for part: String in ["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf", "battlement", "flat_roof", "roof", "gable", "half_wall", "spire", "ladder", "pillar"]:
+	_bake(["floor", "wall", "slit", "stairs", "door", "gate", "door_leaf", "gate_leaf", "battlement", "flat_roof", "roof", "gable", "half_wall", "spire", "ladder", "pillar"])
+
+
+func _bake(parts: Array) -> void:
+	for part: String in parts:
 		_rng.seed = part.hash()
 		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_surface.set_smooth_group(-1)
-		match part:
-			"battlement":
-				_battlement()
-			"flat_roof", "roof":
-				_roof(part == "roof")
-			"gable", "half_wall":
-				_attic(part == "gable")
-			"spire":
-				_spire()
-			"ladder":
-				_ladder()
-			"pillar":
-				_pillar()
-			"floor":
-				_floorboards()
-			"wall", "slit":
-				_wall(part == "slit")
-			"stairs":
-				_stairs()
-			"door", "gate":
-				_frame(part)
-			"door_leaf", "gate_leaf":
-				_leaf(part.trim_suffix("_leaf"))
+		_model(part)
 		_surface.generate_normals()
 		_surface.index()
 		_surface.set_material(MATERIAL)
@@ -60,9 +42,35 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _model(part: String) -> void:
+	match part:
+		"battlement":
+			_battlement()
+		"flat_roof", "roof":
+			_roof(part == "roof")
+		"gable", "half_wall":
+			_attic(part == "gable")
+		"spire":
+			_spire()
+		"ladder":
+			_ladder()
+		"pillar":
+			_pillar()
+		"floor":
+			_floorboards()
+		"wall", "slit":
+			_wall(part == "slit")
+		"stairs":
+			_stairs()
+		"door", "gate":
+			_frame(part)
+		"door_leaf", "gate_leaf":
+			_leaf(part.trim_suffix("_leaf"))
+
+
 ## The long axis is local Y. Cut the corners and bevel the end grain before
 ## rotating the plank, so the grain follows even the diagonal braces.
-func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, bevel := 0.022, wood := true, top_slope := 0.0) -> void:
+func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, bevel := 0.022, wood := true, top_slope := 0.0, glow := 0.0) -> void:
 	var b := minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.28)
 	var x := size.x * 0.5
 	var y := size.y * 0.5
@@ -77,7 +85,7 @@ func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, be
 			row.append(Vector3(p.x * (1.0 - inset / x), height, p.y * (1.0 - inset / z)))
 		rings.append(row)
 	_surface.set_color(tint.srgb_to_linear())
-	_surface.set_uv2(Vector2(_rng.randf_range(0, 20), 1.0) if wood else Vector2.ZERO)
+	_surface.set_uv2(Vector2(_rng.randf_range(0, 20), 1.0) if wood else Vector2(0, -glow))
 	var points := PackedVector3Array()
 	for i in 8:
 		var j := (i + 1) % 8

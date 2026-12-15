@@ -3,6 +3,10 @@ extends StaticBody3D
 ## One built piece. Lives on every peer; hp and state are pushed by Structures.
 
 const TIMBER := {
+	"chest": preload("res://models/timber/chest.res"),
+	"workbench": preload("res://models/timber/workbench.res"),
+	"forge": preload("res://models/timber/forge.res"),
+	"alchemy": preload("res://models/timber/alchemy.res"),
 	"gable": preload("res://models/timber/gable.res"),
 	"half_wall": preload("res://models/timber/half_wall.res"),
 	"battlement": preload("res://models/timber/battlement.res"),
@@ -65,6 +69,8 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 			_entrance(v, body, d)
 		elif body:
 			body._timber_collision(p, s)
+			if p == "forge":
+				_light(v, Color("ff7a2e"), 1.0, 5.0, 1.3)
 		return
 	var mat := Grey.grid(d.color, true, 0.5)
 	var dark := Grey.flat(Color(d.color).darkened(0.35))
@@ -114,25 +120,6 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 			Grey.ball(v, 0.13, Vector3(0, 1.4, 0), Grey.flat(Color("ffb35a"), 3.0))
 			if body:
 				_light(v, Color("ff9d4a"), 1.5, 11.0, 1.6)
-		"chest":
-			Grey.box(v, Vector3(1.2, 0.55, 0.7), Vector3(0, 0.275, 0), mat)
-			Grey.box(v, Vector3(1.24, 0.22, 0.74), Vector3(0, 0.66, 0), dark)
-			Grey.box(v, Vector3(0.16, 0.2, 0.06), Vector3(0, 0.5, 0.38), Grey.flat(Color("c9a53b")))
-		"workbench":
-			Grey.box(v, Vector3(1.6, 0.14, 0.8), Vector3(0, 0.88, 0), mat)
-			for c: Vector2 in [Vector2(-0.7, -0.3), Vector2(0.7, -0.3), Vector2(-0.7, 0.3), Vector2(0.7, 0.3)]:
-				Grey.box(v, Vector3(0.12, 0.82, 0.12), Vector3(c.x, 0.41, c.y), dark)
-			Grey.box(v, Vector3(0.5, 0.06, 0.12), Vector3(0.2, 0.98, 0), Grey.flat(Color("9a9c9e")))
-		"forge":
-			Grey.box(v, Vector3(1.4, 0.8, 1.0), Vector3(0, 0.4, 0), mat)
-			Grey.box(v, Vector3(0.8, 0.1, 0.6), Vector3(0, 0.82, 0), Grey.flat(Color("ff7a2e"), 2.0))
-			Grey.box(v, Vector3(0.35, 1.1, 0.35), Vector3(0.5, 1.2, -0.3), dark)
-			if body:
-				_light(v, Color("ff7a2e"), 1.0, 5.0, 1.3)
-		"alchemy":
-			Grey.box(v, Vector3(1.2, 0.85, 0.8), Vector3(0, 0.425, 0), mat)
-			Grey.ball(v, 0.18, Vector3(-0.3, 1.0, 0), Grey.flat(Color("c8463c"), 0.6))
-			Grey.ball(v, 0.14, Vector3(0.25, 0.97, 0.1), Grey.flat(Color("7dff9a"), 0.6))
 		"turret":
 			Grey.cyl(v, 0.3, 0.45, 1.5, Vector3(0, 0.75, 0), mat, 6)
 			var gem := Grey.box(v, Vector3(0.32, 0.5, 0.32), Vector3(0, 1.9, 0), Grey.flat(Color("b48cff"), 2.2))

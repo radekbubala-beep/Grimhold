@@ -20,6 +20,8 @@ void fragment() {
 		tint *= 1.0 + detail*(0.09*sin(46.0*u) - stain);
 	}
 	ALBEDO = tint;
+	// Negative UV2.y marks incandescent coals in the smithy.
+	EMISSION = tint * max(-UV2.y, 0.0);
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.21;
 }

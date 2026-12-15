@@ -84,6 +84,10 @@ func _run() -> void:
 	var left := builds.place("floor", at, 0)
 	var seam := at + Vector3(1.25, Parts.BOARD, 0)
 	for part in ["chest", "workbench", "forge", "alchemy"]:
+		var mesh: Mesh = Structure.TIMBER[part]
+		var size: Vector3 = Parts.DB[part].size
+		var bounds := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+		ok(mesh.get_surface_count() == 1 and bounds.grow(0.001).encloses(mesh.get_aabb()), "mesh fits " + part)
 		ok(not builds.check(part, Transform3D(turn, seam)).ok, "no overhang " + part)
 		var pos := at + Vector3.UP * Parts.BOARD
 		ok(builds.check(part, Transform3D(turn, pos)).ok, "supported " + part)

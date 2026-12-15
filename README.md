@@ -3,6 +3,13 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Wyposażenie osady
+
+Warsztat ma imadło i drewniany pobijak, kuźnia kamienne palenisko z kowadłem, a stół alchemiczny
+miedziany kociołek i półkę z fiolkami. Skrzynię wyróżniają łukowe wieko, żelazne pasy i mosiężny zamek.
+Każdy model korzysta z jednej siatki i materiału sosnowych modułów. Modele można wygenerować ponownie
+poleceniem `godot --headless res://tools/art/furniture.tscn`.
+
 ## Ustawianie budowli
 
 Podgląd i serwer sprawdzają obrócone obrysy elementów, także na poligonie i przy budowaniu z Alt.
