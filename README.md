@@ -21,6 +21,11 @@ elementów. Fundamenty uwzględniają łagodne nierówności doliny. Po rozbiór
 
 ## Nocne najazdy
 
+Grupy po 3–5 przeciwników przeplatają się z falami po 8–11 potworów.
+Przerwy są losowe. Po oczyszczeniu pola oczekiwanie skraca się do maksymalnie
+8–16 sekund. Ostatnia fala atakuje z kilku stron i może liczyć do 12 potworów.
+Noc kończy się po pokonaniu wszystkich przeciwników z całego najazdu.
+
 Pierwszą noc otwiera ghul. W falach walczą tylko ghule i szkieletowi łucznicy.
 Wilki, Tarany i Rogaty Kolos mogą pojawić się od drugiej nocy.
 Łucznik zachowuje identyfikator `spitter` dla sieci i punktacji. Naciąga cięciwę

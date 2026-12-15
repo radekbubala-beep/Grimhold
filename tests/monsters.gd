@@ -23,6 +23,29 @@ func _ready() -> void:
 	raid.prepare(2)
 	raid.begin(2, 120, "")
 	check(raid._queue.any(func(entry: Dictionary) -> bool: return entry.kind == "brute"), "Second night breakers")
+	for tempo: Dictionary in Tuning.TEMPOS:
+		for n in range(1, 21):
+			raid.prepare(n)
+			raid.begin(n, tempo.night, "blood" if n % 2 else "")
+			var count := 0
+			var prev := -1.0
+			var dirs := {}
+			for entry: Dictionary in raid._queue:
+				if entry.wave:
+					if count > 0:
+						check(count in [3, 4, 5, 8, 9, 10, 11], "Wave size")
+						check(entry.t - prev > 1.0, "Rest between waves")
+					count = 0
+					dirs.clear()
+				else:
+					check(entry.t > prev and entry.t - prev < 0.3, "Grouped arrivals")
+				count += 1
+				dirs[entry.dir] = true
+				prev = entry.t
+			check(count >= 8 and count <= 12 and dirs.size() > 1, "Final assault")
+			check(not raid.finished(), "Queued enemies keep night active")
+	raid._queue.clear()
+	check(raid.finished(), "Clear field ends completed raid")
 	raid.free()
 	for k: String in Bestiary.DB:
 		for id: String in [k, k+"_fall"]:
@@ -52,5 +75,5 @@ func _ready() -> void:
 	shots.fire("bone_arrow", Vector3.UP, Vector3.FORWARD, -1, 10.0)
 	check(shots.get_child_count() == 1 and shots.get_child(0).by == -1, "Arrow spawned on host")
 	shots.free()
-	print("100 raids, 5 species, failures = ", failures)
+	print("160 raids, 5 species, failures = ", failures)
 	get_tree().quit(1 if failures else 0)

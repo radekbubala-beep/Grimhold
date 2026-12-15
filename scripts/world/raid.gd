@@ -1,6 +1,6 @@
 class_name Raid
 extends Node3D
-## Night director: schedules a trickle of monsters plus three waves from a few random directions.
+## Night director: schedules alternating packs and assaults from a few random directions.
 
 const SNAP := 1.0 / 12.0
 const DIR_NAMES: Array[String] = ["wschodu", "południowego wschodu", "południa", "południowego zachodu",
@@ -17,6 +17,7 @@ var active := false
 var _queue: Array = []  ## [{t, kind, dir, wave}] sorted by t
 var _dirs: Array[float] = []
 var _time := 0.0
+var _break_limit := 0.0
 var _next := 1
 var _snap_t := 0.0
 var _traps: Array = []
@@ -43,27 +44,50 @@ func begin(n: int, length: float, event: String) -> void:
 	_queue.clear()
 	_time = 0.0
 	active = true
-	var total := roundi((Tuning.RAID_BASE + Tuning.RAID_PER_NIGHT * n) * pow(length / 120.0, 0.6) * (1.35 if event == "blood" else 1.0))
-	var trickle := roundi(total * 0.4)
-	for i in trickle:
-		_queue.append({"t": length * (0.02 + 0.9 * i / trickle), "kind": _roll(n), "dir": _dirs.pick_random(), "wave": false})
-	var shares := [0.25, 0.3, 0.45]
-	var moments := [0.15, 0.45, 0.8]
-	for w in 3:
-		var count := maxi(2, roundi((total - trickle) * shares[w]))
+	var base := roundi((Tuning.RAID_BASE + Tuning.RAID_PER_NIGHT * n) * pow(length / 120.0, 0.6) * (1.35 if event == "blood" else 1.0))
+	# Keep the two guaranteed enemies and optional boss inside the wave budget.
+	var boss := n >= 2 and randf() < 0.25
+	var total := maxi(11, base + 2 + int(boss))
+	var sizes := _wave_sizes(total)
+	var start := randf_range(2.0, 5.0)
+	var spacing := minf(0.28, length * 0.2 / total)
+	var gap := (length * 0.88 - start - spacing * (total - sizes.size())) / (sizes.size() - 1)
+	_break_limit = start
+	for w in sizes.size():
+		var count := sizes[w]
+		var last := w == sizes.size() - 1
 		var dir: float = _dirs.pick_random()
 		for i in count:
-			# The last wave comes from everywhere at once, so one wall or one choke point is not enough.
-			var from: float = _dirs[i % _dirs.size()] if w == 2 else dir
-			_queue.append({"t": length * moments[w] + i * 0.35, "kind": _roll(n), "dir": from, "wave": i == 0})
-	# The opening night starts with a ghoul and guarantees archers in later waves.
-	if n == 1:
-		_queue[0].kind = "ghoul"
-	for w: float in [0.45, 0.8]:
-		_queue.append({"t": length * w + 1.0, "kind": "spitter" if n == 1 else "brute", "dir": _dirs.pick_random(), "wave": false})
-	if n >= 2 and randf() < 0.25:
-		_queue.append({"t": length * 0.6, "kind": "boss", "dir": _dirs.pick_random(), "wave": false})
-	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
+			var kind := _roll(n)
+			if n == 1 and w == 0 and i == 0:
+				kind = "ghoul"
+			elif w >= sizes.size() - 2 and i == 2:
+				kind = "spitter" if n == 1 else "brute"
+			elif boss and last and i == 1:
+				kind = "boss"
+			var from: float = _dirs[i % _dirs.size()] if last else dir
+			_queue.append({"t": start + i * spacing, "kind": kind, "dir": from, "wave": i == 0})
+		start += (count - 1) * spacing + gap * randf_range(0.65, 1.15)
+
+
+## Reserve a multi-directional finale. Split surplus into small packs between assaults.
+func _wave_sizes(total: int) -> Array[int]:
+	var sizes: Array[int] = []
+	while total > 12 or sizes.is_empty():
+		var count := randi_range(3, mini(5, total - 8))
+		sizes.append(count)
+		total -= count
+		if total in [16, 17, 18] and sizes.size() == 1:
+			# Short opening nights can fit two assaults with a repair break between them.
+			var first := randi_range(8, total - 8)
+			sizes.append(first)
+			total -= first
+		elif total >= 19:
+			var assault := randi_range(8, mini(11, total - 11))
+			sizes.append(assault)
+			total -= assault
+	sizes.append(total)
+	return sizes
 
 
 func _roll(n: int) -> String:
@@ -124,11 +148,14 @@ func _physics_process(delta: float) -> void:
 	if active and Game.inst.phase == Game.Phase.NIGHT:
 		_time += delta
 		# Field already clear: do not make the team wait for the next group.
-		if all.is_empty() and not _queue.is_empty() and float(_queue[0].t) - _time > 6.0:
-			_time = float(_queue[0].t) - 6.0
+		if all.is_empty() and not _queue.is_empty() and float(_queue[0].t) - _time > _break_limit:
+			_time = float(_queue[0].t) - _break_limit
 		while not _queue.is_empty() and float(_queue[0].t) <= _time and all.size() < Tuning.MAX_ALIVE_ENEMIES:
 			var e: Dictionary = _queue.pop_front()
+			# Freeze the schedule under population pressure instead of stacking overdue waves.
+			_time = minf(_time, float(e.t) + delta)
 			if e.wave:
+				_break_limit = randf_range(8.0, 16.0)
 				Game.inst.toast_all("Nadciąga fala!", true)
 			spawn(e.kind, e.dir)
 	_tick_traps(delta)
