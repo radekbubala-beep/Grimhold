@@ -4,6 +4,7 @@ extends StaticBody3D
 ## Trees and rocks are slow to fell but pay out a big pile at the end. After the first blow a glowing weak point
 ## (an X on bark, a glowing seam on stone) shows near the striker: hitting it does WEAK_DMG damage and moves it.
 
+const ForestTree := preload("res://scripts/world/forest_tree.gd")
 const KINDS := {
 	"tree": {"name": "Drzewo", "tool": "axe", "hits": 18, "item": "wood", "n": 16, "basic": true},
 	"rock": {"name": "Skała", "tool": "pick", "hits": 21, "item": "stone", "n": 13, "basic": true},
@@ -46,9 +47,8 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			collision_layer = Tuning.L_RES
 			var h := rng.randf_range(4.5, 7.0)
 			_trunk = h
-			Grey.cyl(_vis, 0.2, 0.34, h, Vector3(0, h * 0.5, 0), Grey.flat(Color("5b4a3a")))
-			for i in 3:
-				Grey.cyl(_vis, 0.0, 1.9 - i * 0.45, 1.9, Vector3(0, h * 0.5 + 0.6 + i * 1.1, 0), Grey.flat(Color("46543f").darkened(i * 0.06)), 7)
+			# Reuse the same three world RNG draws so later resources keep their positions.
+			ForestTree.new().plant(_vis, id, s, h)
 			Grey.col_cyl(self, 0.4, h, Vector3(0, h * 0.5, 0))
 		"rock", "iron", "crystal":
 			collision_layer = Tuning.L_RES
@@ -105,7 +105,7 @@ func _build_mark() -> void:
 func weak_spot(w: Vector2) -> Vector3:
 	var d := Vector3(cos(w.x), 0.0, sin(w.x))
 	if kind == "tree":
-		return d * (lerpf(0.34, 0.2, w.y / _trunk) + 0.01) + Vector3.UP * w.y
+		return d * ForestTree.mark_radius(w, _trunk) + Vector3.UP * w.y
 	# Outermost of the two boulders along the ray from the rock's axis.
 	var o := Vector3(0, w.y, 0)
 	var r := 0.2
@@ -136,8 +136,10 @@ func on_weak(at: Vector3) -> bool:
 	if not alive or not weak.is_finite() or not at.is_finite():
 		return false
 	var l := to_local(at)
+	# Keep the original angular tolerance for chopping, independent of the thicker bark.
 	var spot := weak_spot(weak)
-	var arc := absf(angle_difference(atan2(l.z, l.x), weak.x)) * Vector2(spot.x, spot.z).length()
+	var radius := lerpf(0.34, 0.2, weak.y / _trunk) + 0.01 if kind == "tree" else Vector2(spot.x, spot.z).length()
+	var arc := absf(angle_difference(atan2(l.z, l.x), weak.x)) * radius
 	return arc < WEAK_R and absf(l.y - spot.y) < WEAK_R
 
 
