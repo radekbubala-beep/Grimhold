@@ -24,6 +24,7 @@ func _run() -> void:
 	var space := get_viewport().world_3d.direct_space_state
 	for mesh: ArrayMesh in models:
 		var tree: ResNode = models[mesh]
+		ok(mesh.get("_surfaces")[0].get("lods", []).is_empty(), "bark and foliage stay in the mesh at distance")
 		ok(mesh.get_surface_count() == 1 and mesh.surface_get_array_index_len(0) <= 2500 * 3,
 				"single surface and triangle budget for tree %d" % tree.rid)
 		ok(_marks(tree, space), "mark sits on bark and accepts a physics hit for tree %d" % tree.rid)

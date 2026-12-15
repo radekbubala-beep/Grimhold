@@ -34,6 +34,25 @@ func _run() -> void:
 	expected.merge(World.LITTER)
 	ok(counts == expected, "resource counts " + str(counts))
 	ok(misses == 0 and high > 0, "resource height mismatches %d, raised %d" % [misses, high])
+	var contacts := 0
+	var branch: ResNode
+	var textures := {}
+	for n in world.nodes:
+		if n.kind != "branch":
+			continue
+		branch = n
+		var contact := n._vis.get_child(0).get_node("GroundContact") as Decal
+		if contact and not contact.distance_fade_enabled and contact.cull_mask == 1 << 19:
+			contacts += 1
+			textures[contact.texture_albedo] = true
+	ok(contacts == World.LITTER.branch and textures.size() == 6, "all branches share six persistent ground contact textures")
+	var contact := branch._vis.get_child(0).get_node("GroundContact") as Decal
+	branch.deplete(Vector3.ZERO)
+	await frames(25)
+	ok(not contact.is_visible_in_tree(), "gathered branch leaves no contact imprint")
+	branch.regrow()
+	await frames(55)
+	ok(contact.is_visible_in_tree(), "regrown branch restores contact imprint")
 	var errors := 0
 	for z in range(-79, 80, 2):
 		for x in range(-79, 80, 2):

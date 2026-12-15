@@ -59,6 +59,7 @@ przeciwnika walczącego wręcz na 0,6 s.
 
 ## Pomysły i zasady (aktualizowane przy każdej zmianie)
 
+- **Spójność modeli przy oddalaniu (15.12.2026).** Kora, pęknięcia, mech, roślinność i sylwetka pozostają częścią modelu; LOD nie może ich nagle usuwać po lekkim oddaleniu kamery. Drzewa i skały zachowują pełną siatkę. Gałęzie mają miękkie zacienienie kontaktowe dopasowane do ich kształtu, rzutowane tylko na teren i usuwane razem z zebranym patykiem. Każdy nowy model sprawdzamy z bliska i podczas płynnego oddalania.
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
 - **Proporcje budowli (14.12.2026).** Kapsuła gracza ma 1,70 m. Podłoga ma 2,50 × 2,50 m i 15 cm grubości,
   ściana 2,50 × 2,75 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.

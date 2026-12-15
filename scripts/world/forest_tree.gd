@@ -67,8 +67,8 @@ func _build(variant: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_INDEX] = _main + _fine
 	var mesh := ArrayMesh.new()
-	# Drop small bark chips, twig forks and secondary leaf clusters at distance.
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.018: _main})
+	# Bark, twigs and foliage define the model at every viewing distance.
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if not _material:
 		_material = StandardMaterial3D.new()
 		_material.vertex_color_use_as_albedo = true

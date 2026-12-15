@@ -26,6 +26,7 @@ func _run() -> void:
 	var space := get_viewport().world_3d.direct_space_state
 	for mesh: ArrayMesh in models:
 		var n: ResNode = models[mesh]
+		ok(mesh.get("_surfaces")[0].get("lods", []).is_empty(), "cracks, moss and minerals stay in the mesh at distance")
 		var tris := mesh.surface_get_array_index_len(0) / 3
 		ok(mesh.get_surface_count() == 1 and tris <= 600, "%s %d: one surface, %d triangles" % [n.kind, n.rid, tris])
 	for n in rocks:

@@ -69,8 +69,8 @@ func _build(kind: String, variant: int) -> void:
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_INDEX] = _solid + _detail
 	mesh = ArrayMesh.new()
-	var lod := {} if _detail.is_empty() else {0.005: _solid}
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lod)
+	# Keep cracks, moss and mineral seams together with the rock at every distance.
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if not _material:
 		_material = ShaderMaterial.new()
 		_material.shader = preload("res://scripts/world/stone.gdshader")

@@ -61,6 +61,7 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 			var half := n.basis.z * 0.5 * n._size
 			var rise := height_at(n.position + half) - height_at(n.position - half)
 			n._vis.get_child(0).rotation.x = -atan2(rise, n._size)
+			preload("res://scripts/world/branch_contact.gd").attach(n._vis.get_child(0))
 		if n.is_big():
 			_tint(colors, n.position, n.kind == "tree")
 	var arrays := []
@@ -88,6 +89,8 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 	material.set_shader_parameter("wear", _texture)
 	material.set_shader_parameter("span", float(Tuning.MAP_HALF * 2))
 	var surface := MeshInstance3D.new()
+	# Layer 20 receives contact shading without darkening the branch itself.
+	surface.set_layer_mask_value(20, true)
 	surface.mesh = mesh
 	surface.material_override = material
 	add_child(surface)
