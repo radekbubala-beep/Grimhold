@@ -369,7 +369,7 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 		return
 	n.regrow_night = Game.inst.night + Tuning.REGROW_DAYS if d.basic else -1
 	_deplete.rpc(rid, p.global_position)
-	p.inv.give(d.item, d.n, true, d.tool != "pick")
+	p.inv.give(d.item, d.n, true, false)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -390,7 +390,8 @@ func _hit_fx(rid: int, hp: int, w: Vector2, crit: bool) -> void:
 func _deplete(rid: int, from: Vector3) -> void:
 	var n := nodes[rid]
 	n.deplete(from)
-	Sfx.at("tree_fall" if n.kind == "tree" else ("rock_break" if n.is_big() else "rustle"), n.global_position)
+	var cue: String = {"pebble": "pickup_stone", "branch": "pickup_wood", "herb": "pickup_herb", "bush": "pickup_fiber"}.get(n.kind, "rock_break")
+	Sfx.at("tree_fall" if n.kind == "tree" else cue, n.global_position)
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), false)
 

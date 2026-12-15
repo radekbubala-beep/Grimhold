@@ -8,3 +8,8 @@ Grimhold, 2026-12-15. Pliki i identyfikatory generacji w ElevenLabs.
 - `audio/sfx/mine.mp3` — `MCjuXBp4RihK2gzqvWWU`
 - `audio/sfx/rock_break.mp3` — `MfRdYtJS6wHR96XVdpYB`
 - `audio/sfx/hammer.mp3` — `BdZXoEmyHPuzjhHwChmO`
+- mine.mp3 — COXVk3DgojswiE0UW6VR
+- pickup_stone.mp3 — afKmciURrELD1o1qMmIN
+- pickup_wood.mp3 — hpb4WhgZUHiBFsFTFevT
+- pickup_herb.mp3 — w3mHUymfia7p42oLovYe
+- pickup_fiber.mp3 — 24J7HGGGXKqG9l10Tx1T

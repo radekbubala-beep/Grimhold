@@ -3,6 +3,8 @@ extends Node
 
 ## id -> [start offset s, length s (0 = whole clip), gain dB]. Offsets skip the silence at the start of a clip.
 const CLIPS := {
+	"pickup_stone": [0.0, 0.0, -9.0], "pickup_wood": [0.0, 0.0, -9.0],
+	"pickup_herb": [0.0, 0.0, -9.0], "pickup_fiber": [0.0, 0.0, -9.0],
 	"equip": [0.0, 0.0, -11.0], "full": [0.0, 0.0, -12.0], "rock_break": [0.0, 0.0, -6.0],
 	"ghoul_fall": [0.0, 0.0, -8.0], "spitter_fall": [0.0, 0.0, -6.0], "stalker_fall": [0.0, 0.0, -7.0],
 	"brute_fall": [0.0, 0.0, -5.0], "boss_fall": [0.0, 0.0, -1.0], "bone_release": [0.0, 0.0, -4.0],
