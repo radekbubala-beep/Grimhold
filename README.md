@@ -3,6 +3,33 @@
 Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
 night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
 
+## Światło w dolinie
+
+Przed postawieniem artefaktu trwa świt. Wschodzące słońce rozświetla chłodną mgłę, w południe wędruje nad południową część doliny, a wieczorem rzuca długie cienie na wschód. Nocą księżyc oświetla polany i krawędzie drzew. Magiczna mgła skraca widoczność, a krwawy księżyc barwi niebo i światło na czerwono.
+
+Chmury przesuwają się na dwóch wysokościach. W rendererze Forward+ światło rozprasza się w zagajnikach i przy ziemi do 18 m od kamery. Cienie koron wyznaczają położenie promieni. Dalsze plany rozdziela mgła zależna od odległości. Niebo i oświetlenie korzystają z jednego zegara i jednego światła kierunkowego.
+
+<details>
+<summary>Porównanie oświetlenia w pięciu ujęciach</summary>
+
+Każda para pokazuje ten sam kadr na mapie o ziarnie 452 i tym samym etapie cyklu. W poprzedniej wersji świt korzystał z ustawień dnia.
+
+| Pora i miejsce | Przed | Po |
+| --- | --- | --- |
+| Świt | ![Świt przed zmianą](docs/lighting/east-dawn-before.webp) | ![Świt nad skałami](docs/lighting/east-dawn-after.webp) |
+| Dzień | ![Dzień przed zmianą](docs/lighting/west-day-before.webp) | ![Chmury nad polaną](docs/lighting/west-day-after.webp) |
+| Zachód | ![Zachód przed zmianą](docs/lighting/west-dusk-before.webp) | ![Długie cienie o zachodzie](docs/lighting/west-dusk-after.webp) |
+| Noc | ![Noc przed zmianą](docs/lighting/glade-night-before.webp) | ![Polana w świetle księżyca](docs/lighting/glade-night-after.webp) |
+| Pod koronami | ![Las przed zmianą](docs/lighting/canopy-afternoon-before.webp) | ![Popołudniowe promienie w lesie](docs/lighting/canopy-afternoon-after.webp) |
+
+```sh
+godot --headless --fixed-fps 60 res://tests/sky_cycle.tscn
+godot --fixed-fps 60 res://tests/sky_shots.tscn -- res://build/sky_shots
+godot --disable-vsync res://tests/sky_shots.tscn -- res://build/sky_shots bench
+```
+
+</details>
+
 ## Ręce i pozyskiwanie surowców w FPP
 
 Barki podążają za ruchem tułowia, a łokcie wyznacza dwukościowy układ IK. Przy patrzeniu w dół ręce kołyszą się naprzemiennie. Siekiera i kilof mają dwa stałe punkty chwytu na jednym trzonku. Siekiera cofa się szeroko po prawej stronie, przechodzi poprzecznie przez cel i wychodzi z nacięcia bocznym ruchem. Kilof wędruje wysoko nad linię wzroku, opada stromo i wraca krótszym ruchem w górę. Dłonie prowadzą zamach, a głowica przyspiesza tuż przed kontaktem. Trafienie na chwilę zatrzymuje ruch narzędzia i wywołuje odrzut. Kamera obraca się lekko wokół osi celowania. Czas gry i kierunek celowania pozostają bez zmian.

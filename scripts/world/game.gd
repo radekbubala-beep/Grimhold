@@ -70,6 +70,7 @@ func _ready() -> void:
 	shots = _add(Shots.new(), "Shots")
 	fx = _add(Fx.new(), "Fx")
 	world.generate(Net.match_seed, structures)
+	sky.add_grove_mist(world.groves)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	for i in ids.size():
