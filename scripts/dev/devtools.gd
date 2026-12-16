@@ -33,7 +33,6 @@ var _tabs := TabContainer.new()
 var _info: Label
 var _kind := "ghoul"
 var _count := 1
-var _gear_r := 0  ## Rarity of the weapons the hand buttons give.
 var _dummy := false
 var _night: SpinBox
 var _event: OptionButton
@@ -234,6 +233,9 @@ func set_class(cls: String, abil: Array = []) -> void:
 	p.act.cds.clear()
 	p.act.charge = 0.0
 	# Weapons of the old class do not fit the new one: its first weapon (and a shield) of the same rarity instead.
+	for slot: String in Items.ARMOR_SLOTS:
+		if p.inv.gear[slot] != "":
+			p.inv.gear[slot] = Items.armor_id(cls, slot, Items.rarity_of(p.inv.gear[slot]))
 	p.inv.gear.main = "%s_%d" % [Items.weapon_line(cls), rarity] if armed else ""
 	p.inv.gear.off = "shield_%d" % rarity if armed and "shield" in Items.hands_of(cls).off else ""
 	p.inv.push()
@@ -267,18 +269,18 @@ func give(id: String) -> void:
 
 
 ## Both hands at once: lines from Items.LINES ("" = empty hand), in the given rarity.
-func arm(main_line: String, off_line: String, r: int) -> void:
+func arm(main_line: String, off_line: String, r := 0) -> void:
 	var inv := _me().inv
 	inv.gear.main = "%s_%d" % [main_line, r] if main_line != "" else ""
 	inv.gear.off = "%s_%d" % [off_line, r] if off_line != "" else ""
 	inv.push()
 
 
-## All five armour pieces of one tier, -1 takes the armour off.
+## All four armour pieces of one tier, -1 takes the armour off.
 func wear_set(r: int) -> void:
 	var inv := _me().inv
 	for slot: String in Items.ARMOR_SLOTS:
-		inv.gear[slot] = "%s_%d" % [slot, r] if r >= 0 else ""
+		inv.gear[slot] = Items.armor_id(_me().cls, slot, r) if r >= 0 else ""
 	inv.push()
 
 
@@ -589,13 +591,13 @@ func _tab_player() -> void:
 	_head(v, "Broń w rękach (rzadkość jak niżej)")
 	f = _flow(v)
 	for hs: Array in hand_sets(_me().cls):
-		_btn(f, hs[0], func() -> void: arm(hs[1], hs[2], _gear_r))
+		for tier in Items.TIERS:
+			_btn(f, hs[0] + " · " + Items.SET_NAMES[tier], arm.bind(hs[1], hs[2], tier))
 	_btn(f, "Puste ręce", arm.bind("", "", 0))
 	_btn(f, "Zamach w zwolnionym tempie (ręka z ciała)", slow_swing)
-	_choice(v, [0, 1, 2, 3, 4], Items.RARITY_NAMES, _gear_r, func(r: int) -> void: _gear_r = r)
 	_head(v, "Pancerz: cały komplet (ikona napierśnika przy pasku, w drużynie i nad głową manekina)")
 	f = _flow(v)
-	for r in 5:
+	for r in Items.TIERS:
 		_btn(f, "%d  %s" % [r, Items.SET_NAMES[r]], wear_set.bind(r)).add_theme_color_override("font_color", ArmorBadge.tint(r).lightened(0.2))
 	_btn(f, "Zdejmij pancerz", wear_set.bind(-1))
 	_btn(f, "Do celownika  [F12]", func() -> void: teleport(aim_point()))

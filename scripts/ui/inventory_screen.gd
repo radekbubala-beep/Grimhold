@@ -149,10 +149,6 @@ static func gear_text(inv: PlayerInventory) -> String:
 		lines.append("Blok tarczą" if inv.has_shield() else "Parowanie bronią (słabsze niż tarcza)")
 	var cut := inv.armor_cut()
 	lines.append("Pancerz −%d%%, życie +%d" % [roundi(cut * 100.0), inv.armor_hp()] if cut > 0.0 else "Bez pancerza")
-	if inv.set_bonus():
-		lines.append("Komplet: %s (obrażenia −%d%%)" % [Items.SET_NAMES[inv.set_tier()], roundi(Items.SET_BONUS * 100.0)])
-	elif inv.player.cls == "warrior":
-		lines.append("Pięć części jednego rodzaju (od skórzanych): komplet, −%d%%" % roundi(Items.SET_BONUS * 100.0))
 	return "\n".join(lines)
 
 
@@ -178,16 +174,22 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array) -> void:
 	h.add_child(IconRect.make(it.icon, 40, it.color))
 	var v := UI.vbox(h, 2)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
-	var name_row := UI.hbox(v, 8)
-	name_row.add_child(UI.label(it.name + (" ×%d" % r.n if r.n > 1 else ""), 18, UI.BONE))
-	name_row.add_child(UI.label(it.get("desc", ""), 14, UI.DIM))
-	var costs := UI.hbox(v, 6)
-	for id: String in r.cost:
+	var name_row := UI.vbox(v, 1)
+	name_row.add_child(UI.label(it.name + (" ×%d" % r.n if r.n > 1 else ""), 18, it.color if it.get("rarity", 0) > 0 else UI.BONE))
+	var description := UI.label(it.get("desc", ""), 14, UI.DIM)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_row.add_child(description)
+	var cost := Recipes.cost_for(r, src)
+	if r.has("alternative"):
+		v.add_child(UI.label("3 × tkanina lub 1 × tkanina i 1 × wyprawiona skóra", 14, UI.DIM))
+	var costs := HFlowContainer.new()
+	v.add_child(costs)
+	for id: String in cost:
 		var have := ItemBox.total(src, id)
 		costs.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
-		costs.add_child(UI.label("%d/%d %s" % [have, r.cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= r.cost[id] else UI.BLOOD.lightened(0.2)))
+		costs.add_child(UI.label("%d/%d %s" % [have, cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= cost[id] else UI.BLOOD.lightened(0.2)))
 	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id))
-	b.disabled = not ItemBox.can_pay(src, r.cost)
+	b.disabled = not ItemBox.can_pay(src, cost)
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = FOCUS_NONE
 	h.add_child(b)

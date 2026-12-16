@@ -5,6 +5,7 @@ const RARITY_NAMES: Array[String] = ["Zwykły", "Niezwykły", "Rzadki", "Epicki"
 const RARITY_COLORS: Array[Color] = [
 	Color("b8b8b8"), Color("7fae5c"), Color("5b8fd6"), Color("a56be0"), Color("e0912f"),
 ]
+const TIERS := 2
 ## Damage multiplier of a weapon per rarity.
 const WEAPON_POWER: Array[float] = [1.0, 1.25, 1.55, 1.9, 2.3]
 
@@ -20,15 +21,15 @@ const HANDS := {
 ## (dot product with the aim, lower is wider), push = knockback. Not a constant: the test range tunes it.
 static var LINES := {
 	"sword": {"cls": "warrior", "hand": "one", "icon": "sword", "melee": 36.0, "pace": 0.64, "swing": 8.0, "reach": 2.25,
-		"cone": 0.5, "push": 2.4, "names": ["Wyszczerbiony miecz", "Hartowany miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]},
+		"cone": 0.5, "push": 2.4, "names": ["Wyszczerbiony miecz", "Żelazny miecz", "Miecz strażnika", "Ostrze zmierzchu", "Pogromca klątwy"]},
 	"waraxe": {"cls": "warrior", "hand": "one", "icon": "waraxe", "melee": 40.0, "pace": 0.66, "swing": 9.0, "reach": 2.8,
 		"cone": 0.5, "push": 5.0, "names": ["Wyszczerbiony topór", "Hartowany topór", "Topór strażnika", "Topór zmierzchu", "Rozłupywacz klątw"]},
 	"greatsword": {"cls": "warrior", "hand": "two", "icon": "greatsword", "melee": 64.0, "pace": 0.95, "swing": 14.0, "reach": 3.6,
 		"cone": 0.2, "push": 7.0, "names": ["Ciężki miecz", "Hartowany dwuręcznik", "Wielki miecz strażnika", "Dwuręcznik zmierzchu", "Kat klątwy"]},
 	"shield": {"cls": "warrior", "hand": "off", "icon": "shield",
-		"names": ["Deskowa tarcza", "Okuta tarcza", "Tarcza strażnika", "Tarcza zmierzchu", "Puklerz pierwszego strażnika"]},
-	"bow": {"cls": "archer", "hand": "two", "icon": "bow", "names": ["Krótki łuk", "Łuk myśliwski", "Łuk strażnika", "Łuk zmierzchu", "Cięciwa losu"]},
-	"staff": {"cls": "mage", "hand": "two", "icon": "staff", "names": ["Kij adepta", "Kostur runiczny", "Kostur strażnika", "Kostur zmierzchu", "Berło otchłani"]},
+		"names": ["Deskowa tarcza", "Tarcza z żelaznym okuciem", "Tarcza strażnika", "Tarcza zmierzchu", "Puklerz pierwszego strażnika"]},
+	"bow": {"cls": "archer", "hand": "two", "icon": "bow", "names": ["Krótki łuk", "Łuk tropiciela", "Łuk strażnika", "Łuk zmierzchu", "Cięciwa losu"]},
+	"staff": {"cls": "mage", "hand": "two", "icon": "staff", "names": ["Różdżka adepta", "Różdżka zaklinacza", "Kostur strażnika", "Kostur zmierzchu", "Berło otchłani"]},
 }
 ## Two weapons: each swing comes from the other hand, this much quicker than either weapon alone.
 const DUAL_PACE := 0.75
@@ -43,21 +44,43 @@ const PARRY_COST := 1.5
 const ARMOR_SLOTS: Array[String] = ["helm", "chest", "hands", "legs"]
 ## Everything a player wears, in the order of the equipment slots on the [Tab] screen.
 const GEAR_SLOTS: Array[String] = ["main", "off", "helm", "chest", "hands", "legs"]
-const SLOT_NAMES := {"main": "Prawa ręka", "off": "Lewa ręka", "helm": "Hełm", "chest": "Napierśnik", "hands": "Rękawice",
+const SLOT_NAMES := {"main": "Prawa ręka", "off": "Lewa ręka", "helm": "Głowa", "chest": "Korpus", "hands": "Dłonie",
 	"legs": "Nogi i buty"}
 const SHARE := {"helm": 0.15, "chest": 0.35, "hands": 0.12, "legs": 0.38}
 const ARMOR_POWER: Array[float] = [0.05, 0.12, 0.22, 0.32, 0.42]
 const ARMOR_HP: Array[float] = [8.0, 15.0, 25.0, 35.0, 50.0]
-## Warrior only: all four pieces of one tier (from Skórzany up) stop this much more.
-const SET_BONUS := 0.05
-const SET_NAMES: Array[String] = ["Podróżny", "Skórzany", "Kolczy", "Zmierzchu", "Pierwszego strażnika"]
+const SET_NAMES := ["Szary", "Zielony"]
+# Each row follows ARMOR_SLOTS. Keep the original warrior ids for existing shortcuts.
 const ARMOR_NAMES := {
-	"helm": ["Kaptur podróżny", "Skórzany kaptur", "Kolczy czepiec", "Hełm zmierzchu", "Koronowany hełm strażnika"],
-	"chest": ["Kaftan podróżny", "Skórzany kaftan", "Kolczuga", "Napierśnik zmierzchu", "Napierśnik pierwszego strażnika"],
-	"hands": ["Rękawice podróżne", "Skórzane rękawice", "Kolcze rękawice", "Rękawice zmierzchu", "Rękawice pierwszego strażnika"],
-	"legs": ["Spodnie i buty podróżne", "Skórzane spodnie", "Kolcze nogawice", "Nagolenniki zmierzchu", "Nagolenniki pierwszego strażnika"],
-
+	"warrior": [
+		["Pikowany czepiec", "Przeszywanica", "Pikowane rękawice", "Pikowane nogawice i buty"],
+		["Żelazny hełm", "Żelazny kirys", "Żelazne rękawice", "Żelazne nagolenniki i buty"]],
+	"archer": [
+		["Płócienny kaptur", "Lekki kaftan", "Rękawiczki strzelca", "Spodnie i trzewiki strzelca"],
+		["Kaptur tropiciela", "Kaftan tropiciela", "Karwasze tropiciela", "Spodnie i buty tropiciela"]],
+	"mage": [
+		["Czapka adepta", "Szata adepta", "Owijki adepta", "Nogawice i ciżmy adepta"],
+		["Kapelusz zaklinacza", "Szata zaklinacza", "Rękawice zaklinacza", "Nogawice i buty zaklinacza"]],
 }
+const MATERIALS := {
+	"cloth": ["Tkanina", "dbc8a0", "Płótno na podstawowe ubrania i podszycia."],
+	"leather": ["Wyprawiona skóra", "c6814d", "Miękka skóra na lekkie ubrania i do utwardzania."],
+	"hardened_leather": ["Utwardzona skóra", "955337", "Żywica usztywnia skórę na pancerz tropiciela."],
+	"reinforced_cloth": ["Wzmocniona tkanina", "92aa77", "Gęsty splot na strój i łuk tropiciela."],
+	"iron_bar": ["Sztabka żelaza", "adc6d4", "Metal na żelazny rynsztunek i narzędzia."],
+	"magic_dust": ["Magiczny pył", "c695fa", "Zmielony kryształ do nasycania tkanin i różdżek."],
+	"infused_cloth": ["Nasycona tkanina", "9583e6", "Płótno przesycone magią na szaty zaklinacza."],
+}
+const IRON_TOOLS := {
+	"axe": ["Żelazna siekiera", "Ścinanie drzew +25%."],
+	"pick": ["Żelazny kilof", "Wydobycie +25%."],
+	"hammer": ["Żelazny młotek", "Naprawa +25% na uderzenie."],
+}
+
+
+static func armor_id(cls: String, slot: String, tier: int) -> String:
+	return ("" if cls == "warrior" else cls + "_") + "%s_%d" % [slot, tier]
+
 
 static var DB: Dictionary = _build()
 
@@ -73,14 +96,14 @@ static func _build() -> Dictionary:
 			"desc": "Bursztynowe krople ze ściętych sosen i świerków."},
 		"stone": {"name": "Kamień", "kind": "mat", "stack": 50, "icon": "rock", "color": Color("9a9c9e")},
 		"fiber": {"name": "Włókno", "kind": "mat", "stack": 50, "icon": "leaf", "color": Color("a8b36a")},
-		"iron": {"name": "Żelazo", "kind": "mat", "stack": 50, "icon": "ingot", "color": Color("c08a6a")},
+		"iron": {"name": "Ruda żelaza", "kind": "mat", "stack": 50, "icon": "rock", "color": Color("c08a6a")},
 		"herb": {"name": "Zioła", "kind": "mat", "stack": 50, "icon": "leaf", "color": Color("6fb07f")},
 		"crystal": {"name": "Kryształ", "kind": "mat", "stack": 50, "icon": "crystal", "color": Color("a479e8")},
 		"axe": {"name": "Kamienna siekiera", "kind": "tool", "stack": 1, "icon": "axe", "color": Color("d9d0bd"),
 			"desc": "Ścina drzewa. Klawisz [2]."},
 		"pick": {"name": "Kamienny kilof", "kind": "tool", "stack": 1, "icon": "pick", "color": Color("d9d0bd"),
 			"desc": "Kruszy skały i rudę. Klawisz [3]."},
-		"hammer": {"name": "Młotek", "kind": "tool", "stack": 1, "icon": "hammer", "color": Color("d9d0bd"),
+		"hammer": {"name": "Kamienny młotek", "kind": "tool", "stack": 1, "icon": "hammer", "color": Color("d9d0bd"),
 			"desc": "Stawia i naprawia budowle. Klawisz [4]."},
 		"potion_hp": {"name": "Mikstura życia", "kind": "use", "stack": 5, "icon": "flask",
 			"color": Color("c8463c"), "heal": 60, "desc": "Przywraca 60 życia."},
@@ -99,18 +122,28 @@ static func _build() -> Dictionary:
 		"phoenix": {"name": "Pióro feniksa", "kind": "charm", "stack": 1, "icon": "feather", "color": Color("ffb35a"),
 			"desc": "Noszone ratuje przed śmiercią."},
 	}
+	for id: String in MATERIALS:
+		var mat: Array = MATERIALS[id]
+		db[id] = {"name": mat[0], "kind": "mat", "stack": 50, "icon": id, "color": Color(mat[1]), "desc": mat[2]}
+	for tool: String in IRON_TOOLS:
+		var id := "iron_" + tool
+		db[id] = {"name": IRON_TOOLS[tool][0], "kind": "tool", "stack": 1, "icon": id,
+			"rarity": 1, "color": RARITY_COLORS[1], "desc": IRON_TOOLS[tool][1]}
 	for line: String in LINES:
 		var l: Dictionary = LINES[line]
-		for r in 5:
+		for r in TIERS:
 			db["%s_%d" % [line, r]] = {"name": l.names[r], "kind": "weapon", "cls": l.cls, "line": line, "hand": l.hand,
-				"stack": 1, "icon": l.icon, "rarity": r, "color": RARITY_COLORS[r], "desc": _weapon_desc(line, r)}
+				"stack": 1, "icon": l.icon if r == 0 else "green_" + line, "rarity": r, "color": RARITY_COLORS[r], "desc": _weapon_desc(line, r)}
 	for slot: String in ARMOR_SLOTS:
-		for r in 5:
+		for r in TIERS:
 			var cut := armor_of(slot, r)
 			var hp := hp_of(slot, r)
-			db["%s_%d" % [slot, r]] = {"name": ARMOR_NAMES[slot][r], "kind": "armor", "slot": slot, "stack": 1,
-				"icon": "armor_%d" % r if slot == "chest" else slot, "rarity": r, "color": RARITY_COLORS[r],
-				"armor": cut, "hp": hp, "desc": "Obrażenia −%s%%, życie +%d." % [_pct(cut), hp]}
+			for cls: String in ARMOR_NAMES:
+				var id := armor_id(cls, slot, r)
+				db[id] = {"name": ARMOR_NAMES[cls][r][ARMOR_SLOTS.find(slot)], "kind": "armor", "cls": cls,
+					"slot": slot, "stack": 1, "icon": "kit_%s_%s_%d" % [cls, slot, r], "rarity": r,
+					"color": RARITY_COLORS[r], "armor": cut, "hp": hp,
+					"desc": "%s · obrażenia −%s%%, życie +%d." % [Classes.DB[cls].name, _pct(cut), hp]}
 	return db
 
 
@@ -171,8 +204,10 @@ static func _weapon_desc(line: String, r: int) -> String:
 	var l: Dictionary = LINES[line]
 	var hand: String = {"one": "Jednoręczna", "two": "Oburęczna", "off": "Tylko lewa ręka"}[l.hand]
 	if line == "shield":
-		return "%s. Blok zatrzymuje %d%% obrażeń. Unieś tarczę tuż przed ciosem wręcz z przodu, by ogłuszyć wroga i uniknąć obrażeń. Nie działa na bossów." % [hand, roundi(SHIELD_BLOCK[r] * 100.0)]
+		return "%s. Blok zatrzymuje %d%% obrażeń. Blok w porę ogłusza zwykłych wrogów w zwarciu." % [hand, roundi(SHIELD_BLOCK[r] * 100.0)]
 	var out: String = hand + "."
+	if r == 1:
+		out += " " + {"sword": "Ostrze z żelaza.", "bow": "Łęczysko z dębu.", "staff": "Dąb nasycony pyłem."}.get(line, "")
 	if l.has("melee"):
 		out += " Cios %d co %s s." % [roundi(l.melee * WEAPON_POWER[r]), String.num(l.pace, 2).replace(".", ",")]
 	elif r > 0:

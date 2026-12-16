@@ -50,6 +50,8 @@ var _reverse := false
 var _chain := 0.0
 var _swing := 1.0  ## 0..1 progress, 1 = idle
 var _swing_left := false  ## Two weapons: this swing is the left hand's.
+var iron := false
+var sleeves := []
 var built_for := []  ## The hands the weapons were built for (main, off), so a change in the bag rebuilds them.
 var _raise := 0.0  ## 0..1 equip animation
 var _tool := "weapon"
@@ -115,6 +117,7 @@ func set_skin(id: String) -> void:
 	skin = id
 	for h: FPHand in hands.values():
 		h.paint(id)
+		preload("res://scripts/player/outfit.gd").apply(h.model, player.cls, player.inv.gear)
 
 
 func held() -> String:
@@ -214,6 +217,9 @@ func show_tool(t: String) -> void:
 	if _hands_cls != player.cls:
 		_make_hands()
 	built_for = [player.inv.main(), player.inv.off()]
+	iron = player.inv.improved(t)
+	sleeves = [player.inv.gear.chest, player.inv.gear.hands]
+	set_skin(skin)
 	_raise = 0.0
 	_work_ready = 0.0
 	_struck = false
@@ -267,9 +273,9 @@ func _show_model_hands(t: String) -> void:
 		var holder: Node3D = _rp if i == 0 else _lp
 		var h: FPHand = hands["R" if i == 0 else "L"]
 		if want[i] in ["axe", "pick"]:
-			preload("res://scripts/player/work_tool.gd").build(holder, t)
+			preload("res://scripts/player/work_tool.gd").build(holder, t, iron)
 		else:
-			ToolProps.build(holder, want[i])
+			ToolProps.build(holder, want[i], iron or Items.rarity_of(built_for[i]) == 1 and t == "weapon")
 		# A blade turns on its own handle so its flat faces the camera, as the primitive weapons did (the grip stays).
 		holder.rotation.y = PI / 2.0 if want[i] in ["sword", "waraxe", "greatsword"] else 0.0
 		# The forearm is square to the handle: a handle leaning back over the wrist and in towards the middle brings the

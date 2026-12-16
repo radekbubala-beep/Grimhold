@@ -90,8 +90,7 @@ Ostatnie uderzenie kilofa odtwarza tylko rozpad skały, a informacja o zebraniu 
 
 Każdy gatunek ma własne ostrzeżenie i odgłos śmierci z ElevenLabs Sound Effects v3.
 Rogaty Kolos po pokonaniu upuszcza sześć kryształów i losowy sprzęt dla klasy
-jednego z graczy. Poziom sprzętu jest ograniczony do najwyższej dostępnej
-rzadkości, maksymalnie epickiej.
+jednego z graczy. Obecnie jest to zielona broń lub tarcza.
 
 ## Game feel — wojownik
 
@@ -612,21 +611,30 @@ przeciwnika walczącego wręcz na 0,6 s.
     swojej dłoni (`grip_R` / `grip_L`), z palcami zaciśniętymi na trzonku. **Do zrobienia:** modele broni i tarcz oraz
     animacje oburęczne i ciosy lewą ręką.
 - **Cztery części pancerza.** Głowa, korpus, dłonie i nogi z obuwiem. Nogi i buty zajmują jeden slot
-  i dają razem 38% ochrony kompletu. Strój podróżny daje 5% redukcji obrażeń i 8 punktów życia.
-  Tabele przewidują pięć stopni (szary, zielony, niebieski, fioletowy i legendarny). W grze działa tylko szary.
-- **Rzemiosło.** Ręcznie powstają siekiera, kilof i młotek. Warsztat służy do szycia stroju i wyrobu
-  łuku, strzał, kostura i tarczy. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
+  i dają razem 38% ochrony kompletu. Można mieszać części obu poziomów swojej klasy.
+  Szary komplet daje 5% redukcji obrażeń i 8 życia. Zielony daje 12% i 15 życia.
+- **Przetwarzanie.** W warsztacie 2 włókna dają tkaninę. Dodatkowe włókno wzmacnia ją,
+  a magiczny pył nasyca ją magią. Surową skórę można wyprawić i utwardzić żywicą.
+  Kuźnia przetapia rudę w sztabki, a alchemia rozciera kryształy na magiczny pył.
+- **Szare wyposażenie.** Wojownik szyje przeszywanicę, łucznik lekki kaftan, mag szatę adepta.
+  Każdy komplet kosztuje 8 tkanin (16 włókien). Gdy brakuje płótna, łucznik może zastąpić
+  2 tkaniny wyprawioną skórą przy szyciu kaftana lub spodni. Pancerze nie wymagają drewna.
+- **Zielony ekwipunek solo.** Poniższe sumy obejmują pancerz i broń, u wojownika także tarczę.
+  Nie obejmują budowy stanowisk ani amunicji. Każda klasa potrzebuje 4 sztuk twardego drewna z jednego dębu.
+  - Wojownik potrzebuje jeszcze 8 rudy, 8 włókien i 2 żywic na żelazny zestaw z kuźni.
+  - Łucznik potrzebuje 2 surowych skór, 2 żywic i 15 włókien na zestaw tropiciela z warsztatu.
+  - Mag potrzebuje 8 kryształów i 10 włókien na szaty zaklinacza z warsztatu oraz różdżkę z alchemii.
+- **Narzędzia.** Żelazna siekiera, kilof i młotek kosztują po 2 sztabki i 4 drewna w kuźni.
+  W plecaku automatycznie zastępują kamienne odpowiedniki. Siekiera i kilof dodają 25% pracy
+  z przenoszeniem reszty między trafieniami. Młotek naprawia 25% zamiast 20% za jednostkę surowca.
+- **Rzemiosło.** Ręcznie powstają kamienne narzędzia. Warsztat pozwala też wykonać podstawowy
+  łuk, strzały, różdżkę i tarczę. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
   Lista uwzględnia klasę, odblokowania i stanowiska w promieniu 5 m. Gdy w plecaku i skrzyniach
   w promieniu 12 m brakuje materiałów, receptura pozostaje widoczna. Gra wyróżnia braki na czerwono
   i wyłącza przycisk „Wytwórz”. Host ponownie sprawdza warunki przy wytwarzaniu.
-- **Pancerz widać w interfejsie, a nie na modelu (12.12.2026).** Osobny model postaci na każdy pancerz to za dużo pracy, a
-  dodatki na ciele (hełm, naramienniki) gryzłyby się ze skinami. Dlatego model klasy zostaje zawsze ten sam, a pancerz to
-  **ikona noszonego napierśnika w kolorze jego rzadkości**: płaszcz z kapturem (strój podróżny), skórzany kaftan, kolczuga,
-  napierśnik zmierzchu z naramiennikami i napierśnik pierwszego strażnika z koroną. Ikona stoi przy pasku życia (nad paskiem
-  łączna redukcja obrażeń i dopisek „komplet”), na liście drużyny i nad głową innych graczy, nad nickiem (bez pancerza sam
-  nick). Pozostałe części mają własne ikony (hełm, rękawice, spodnie z butami). Pierwsza wersja z kolorową ramką paska i
-  tarczą z cyfrą wyglądała zbyt zabawkowo, więc odpadła.
-  Skórka to inne kolory i części tego samego modelu (`Skins`), a ikona i narzędzia działają na niej same.
+- **Wygląd.** Każda część ubioru zmienia odpowiednie fragmenty modelu. Rękawy i rękawice
+  widać też z pierwszej osoby. Pozostali gracze widzą założone części, broń i narzędzia.
+  Kolor odznaki pancerza zależy od korpusu. Standardowa skórka wraca po zdjęciu danej części.
 - **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do prawej
   dłoni w miejsce broni (`ClassBody.hold`), a tarcza albo druga broń zostaje w lewej; to samo narzędzie (`ToolProps`),
   w tej samej dłoni modelu, jest w widoku z pierwszej osoby. Na razie z brył. Narzędzie, które ma model `models/tools/<narzędzie>.glb`, używa go zamiast brył.

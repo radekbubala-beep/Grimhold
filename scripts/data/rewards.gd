@@ -13,15 +13,7 @@ static func roll(cls: String, night: int) -> Array:
 	return [supplies, special, {"id": _gear(cls, night), "n": 1}]
 
 
-## Rarity drifts upwards with the nights survived.
-static func _gear(cls: String, night: int) -> String:
-	var r := 1
-	var luck := randf() + night * 0.06
-	if luck > 0.9:
-		r = 2
-	if luck > 1.2:
-		r = 3
-	if luck > 1.5:
-		r = 4
-	var line: String = Items.ARMOR_SLOTS.pick_random() if randf() < 0.4 else Items.lines_of(cls).pick_random()
-	return "%s_%d" % [line, r]
+static func _gear(cls: String, _night: int) -> String:
+	if randf() < 0.4:
+		return Items.armor_id(cls, Items.ARMOR_SLOTS.pick_random(), 1)
+	return "%s_1" % Items.lines_of(cls).pick_random()

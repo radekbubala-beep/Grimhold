@@ -18,7 +18,116 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 	var dot := func(x: float, y: float, rad: float, col: Color = c) -> void: ci.draw_circle(at.call(x, y), rad * s, col, true, -1.0, true)
 	var arc := func(x: float, y: float, rad: float, a0: float, a1: float, col: Color = c, k := 1.0) -> void:
 		ci.draw_arc(at.call(x, y), rad * s, deg_to_rad(a0), deg_to_rad(a1), 24, col, w * k, true)
+	var shine := c.lightened(0.52)
+	if icon.begins_with("kit_"):
+		var keys := icon.split("_")
+		var cls := keys[1]
+		var piece := keys[2]
+		var green := keys[3] == "1"
+		var palette: Array = preload("res://scripts/player/outfit.gd").PALETTES[cls][int(green)]
+		var fabric := Color(palette[0]).lightened(0.15) if c.v > 0 else c
+		var seam := Color(palette[2]) if c.v > 0 else c
+		var shade := fabric.darkened(0.52)
+		match piece:
+			"helm":
+				if cls == "mage":
+					poly.call([0.13,0.67, 0.42,0.12, 0.7,0.06, 0.62,0.21, 0.82,0.68], fabric)
+					line.call([0.24,0.53, 0.51,0.59, 0.75,0.5], seam)
+					poly.call([0.04,0.7, 0.5,0.62, 0.96,0.7, 0.84,0.83, 0.31,0.89, 0.08,0.82], shade)
+				elif cls == "archer":
+					poly.call([0.05,0.85, 0.21,0.58, 0.25,0.21, 0.55,0.05, 0.8,0.26, 0.78,0.57, 0.94,0.86, 0.5,0.95], fabric)
+					poly.call([0.31,0.46, 0.53,0.25, 0.72,0.46, 0.57,0.79, 0.37,0.67], shade)
+					line.call([0.26,0.47, 0.53,0.21, 0.75,0.43], seam, 0.65)
+				else:
+					draw(ci, "helm", r, fabric)
+					arc.call(0.5,0.44,0.24,195,265,seam,0.6)
+			"chest":
+				if cls == "mage":
+					poly.call([0.35,0.08, 0.5,0.2, 0.65,0.08, 0.9,0.25, 0.81,0.56, 0.66,0.51, 0.79,0.93, 0.21,0.93, 0.34,0.51, 0.19,0.56, 0.1,0.25], fabric)
+					line.call([0.34,0.12, 0.52,0.43, 0.43,0.9], seam,0.65)
+				else:
+					draw(ci, "armor_3" if green and cls == "warrior" else "armor_1", r, fabric)
+					if cls == "archer":
+						line.call([0.7,0.16, 0.33,0.64], Color(palette[1]) if c.v > 0 else c,1.3)
+					elif not green:
+						for x in [0.34,0.46,0.58]:
+							line.call([x,0.4,x+0.12,0.6],seam,0.42)
+							line.call([x,0.6,x+0.12,0.4],shade,0.42)
+				line.call([0.29,0.64,0.71,0.64], shade,1.1)
+				dot.call(0.5,0.64,0.055,seam)
+			"hands":
+				draw(ci, "hands", r, fabric)
+				line.call([0.28,0.78,0.71,0.78],seam,0.78)
+				if cls == "archer":
+					line.call([0.34,0.49,0.66,0.65,0.66,0.49,0.34,0.65],shade,0.54)
+			"legs":
+				draw(ci, "legs", r, fabric)
+				for x in [0.33,0.67]:
+					line.call([x-0.09,0.67,x+0.09,0.67],seam,0.74)
+					if green:
+						line.call([x,0.45,x,0.62],seam,1.2)
+		if green:
+			var y := 0.33 if piece == "chest" else (0.22 if piece == "legs" else 0.55)
+			poly.call([0.5,y-0.12,0.6,y,0.5,y+0.12,0.4,y],seam)
+			dot.call(0.5,y,0.052,c)
+		return
+	if icon.begins_with("iron_") and icon != "iron_bar" or icon.begins_with("green_"):
+		var kind := icon.get_slice("_",1)
+		var steel := Color("b8d2de")
+		var gold := Color("dfb477")
+		if kind == "shield":
+			dot.call(0.5,0.5,0.43,steel)
+			dot.call(0.5,0.5,0.36,dark)
+			for i in 8:
+				var a := i * TAU / 8.0
+				line.call([0.5,0.5,0.5+0.34*cos(a),0.5+0.34*sin(a)],steel,0.55)
+			dot.call(0.5,0.5,0.13,gold)
+		else:
+			draw(ci,kind,r,steel if kind != "bow" else gold)
+			if kind == "staff":
+				poly.call([0.68,0.04,0.82,0.26,0.68,0.48,0.54,0.26],Color("a58bfa"))
+				line.call([0.42,0.21,0.49,0.49,0.78,0.51],gold,0.7)
+			elif kind == "bow":
+				arc.call(0.3,0.5,0.36,-53,53,c,0.8)
+			elif kind == "sword":
+				line.call([0.28,0.43,0.22,0.52,0.48,0.78,0.57,0.72],gold)
+				dot.call(0.16,0.84,0.076,c)
+			else:
+				line.call([0.28,0.84,0.48,0.47],c,0.92)
+				dot.call(0.57,0.29,0.066,gold)
+		return
 	match icon:
+		"cloth", "reinforced_cloth", "infused_cloth":
+			for y in [0.24,0.08]:
+				poly.call([0.09,y+0.26,0.51,y+0.04,0.92,y+0.23,0.91,y+0.4,0.48,y+0.66,0.09,y+0.49],dark)
+				poly.call([0.09,y+0.26,0.51,y+0.04,0.92,y+0.23,0.47,y+0.49],c)
+				line.call([0.12,y+0.4,0.45,y+0.58],shine,0.48)
+			if icon == "reinforced_cloth":
+				for x in [0.32,0.48]:
+					line.call([x,0.25,x+0.34,0.43,x+0.34,0.7],Color("754a2b"),1.1)
+			if icon == "infused_cloth":
+				line.call([0.5,0.18,0.7,0.32,0.5,0.46,0.3,0.32,0.5,0.18],shine,0.7)
+				dot.call(0.5,0.32,0.05,shine)
+		"leather", "hardened_leather":
+			poly.call([0.09,0.31,0.63,0.1,0.92,0.24,0.79,0.46,0.92,0.7,0.41,0.9,0.18,0.75],dark)
+			poly.call([0.1,0.28,0.61,0.12,0.8,0.31,0.68,0.49,0.79,0.64,0.32,0.81],c)
+			line.call([0.17,0.34,0.35,0.72,0.7,0.59],shine,0.48)
+			if icon == "hardened_leather":
+				line.call([0.27,0.22,0.53,0.83],dark,1.6)
+				for y in [0.32,0.63]:
+					dot.call(0.16+0.43*y,y,0.05,Color("efbb60"))
+		"iron_bar":
+			poly.call([0.06,0.53,0.53,0.22,0.85,0.25,0.95,0.5,0.46,0.84,0.06,0.77],dark)
+			poly.call([0.06,0.53,0.53,0.22,0.85,0.25,0.39,0.57],shine)
+			poly.call([0.39,0.57,0.85,0.25,0.95,0.5,0.46,0.84],c)
+			line.call([0.55,0.54,0.66,0.46],shine,0.6)
+		"magic_dust":
+			poly.call([0.06,0.77,0.32,0.59,0.47,0.38,0.64,0.55,0.93,0.76,0.55,0.9,0.19,0.86],dark)
+			poly.call([0.06,0.77,0.32,0.59,0.47,0.38,0.64,0.55,0.38,0.78],c)
+			for pos in [Vector2(0.26,0.34),Vector2(0.66,0.21),Vector2(0.71,0.65)]:
+				var x: float = pos.x
+				var y: float = pos.y
+				poly.call([x,y-0.15,x+0.036,y-0.036,x+0.11,y,x+0.036,y+0.036,x,y+0.15,x-0.036,y+0.036,x-0.11,y,x-0.036,y-0.036],shine)
 		"log":
 			poly.call([0.15, 0.62, 0.65, 0.22, 0.85, 0.42, 0.35, 0.82], dark)
 			dot.call(0.25, 0.72, 0.14)

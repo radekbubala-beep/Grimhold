@@ -72,6 +72,10 @@ func paint(skin_id: String) -> void:
 	var only: Array = []
 	for slot: String in SLOTS:
 		only.append(slot + side)
+	for mi: MeshInstance3D in Skins.parts(model):
+		if not mi.has_meta("undressed"):
+			mi.set_meta("undressed", mi.mesh)
+		mi.mesh = mi.get_meta("undressed")
 	Skins.paint(model, cls, skin_id, only)
 
 

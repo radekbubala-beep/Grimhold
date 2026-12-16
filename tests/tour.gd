@@ -119,8 +119,8 @@ func _tour() -> void:
 	p.global_position = Vector3(0, 0.3, -3.5)
 	await secs(0.5)
 	# A few armour pieces, so the worn slots are not empty on the screenshot.
-	for id: String in ["helm_0", "chest_0", "hands_0", "legs_0"]:
-		p.inv.put_on(id)
+	for slot: String in Items.ARMOR_SLOTS:
+		p.inv.put_on(Items.armor_id(p.cls, slot, 0))
 	g.hud.open_inventory(-1)
 	await shot("09_inventory")
 	g.hud.open_inventory(g.structures.boxes.keys()[0])

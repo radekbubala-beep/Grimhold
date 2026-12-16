@@ -25,7 +25,7 @@ static func tint(r: int) -> Color:
 
 
 static func icon_of(r: int) -> String:
-	return Items.DB["chest_%d" % clampi(r, 0, 4)].icon
+	return Items.DB["chest_%d" % clampi(r, 0, Items.TIERS - 1)].icon
 
 
 func _process(delta: float) -> void:

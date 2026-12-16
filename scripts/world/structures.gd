@@ -225,7 +225,7 @@ func req_repair(sid: int) -> void:
 		return
 	ItemBox.pay([p.inv.box], {main: 1})
 	p.inv.push()
-	_set_hp.rpc(sid, minf(max_hp, s.hp + max_hp * 0.2))
+	_set_hp.rpc(sid, minf(max_hp, s.hp + max_hp * (0.25 if p.inv.improved("hammer") else 0.2)))
 
 
 @rpc("any_peer", "call_local", "reliable")

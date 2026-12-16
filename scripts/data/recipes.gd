@@ -26,36 +26,55 @@ static func _build() -> Array:
 		{"id": "phoenix", "n": 1, "station": "alchemy", "node": "phoenix", "cost": {"herb": 8, "crystal": 6}},
 		{"id": "hook", "n": 1, "station": "workbench", "node": "hook", "cost": {"wood": 6, "fiber": 12, "iron": 3}},
 	]
-	# Warrior weapons; the greatsword takes more of everything, the shield is mostly wood.
-	out.append({"id": "waraxe_0", "n": 1, "station": "forge", "cost": {"wood": 5, "stone": 6}})
 	out.append({"id": "shield_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "fiber": 3}})
+	out.append({"id": "waraxe_0", "n": 1, "station": "forge", "cost": {"wood": 5, "stone": 6}})
 	out.append({"id": "greatsword_0", "n": 1, "station": "forge", "cost": {"wood": 6, "stone": 10}})
-	for line: String in Items.LINES:
-		var k: float = {"greatsword": 1.5}.get(line, 1.0)
-		var tiers: Array = [{"wood": 16, "fiber": 10}, {"iron": 12, "wood": 12}, {"iron": 14, "crystal": 10}]
-		if line == "shield":
-			tiers = [{"wood": 18, "fiber": 6}, {"iron": 10, "wood": 14}, {"iron": 12, "crystal": 8}]
-		for r in 3:
-			out.append({"id": "%s_%d" % [line, r + 1], "n": 1, "station": "workbench" if r == 0 else "forge", "cost": _scaled(tiers[r], k)})
-	# Armour: a whole set costs about a quarter more than the one-piece armour did; each piece pays its share.
-	var sets: Array = [["workbench", {"fiber": 14, "wood": 4}], ["workbench", {"fiber": 20, "wood": 10}],
-		["forge", {"iron": 18, "fiber": 12}], ["forge", {"iron": 20, "crystal": 10}]]
-	for slot: String in Items.ARMOR_SLOTS:
-		for r in sets.size():
-			out.append({"id": "%s_%d" % [slot, r], "n": 1, "station": sets[r][0], "cost": _scaled(sets[r][1], Items.SHARE[slot])})
+	var add := func(id: String, cost: Dictionary, station := "workbench") -> void:
+		out.append({"id": id, "n": 1, "station": station, "cost": cost})
+	add.call("cloth", {"fiber": 2})
+	add.call("leather", {"rawhide": 1})
+	add.call("hardened_leather", {"leather": 1, "resin": 1})
+	add.call("reinforced_cloth", {"cloth": 1, "fiber": 1})
+	add.call("iron_bar", {"iron": 1}, "forge")
+	add.call("magic_dust", {"crystal": 1}, "alchemy")
+	add.call("infused_cloth", {"cloth": 1, "magic_dust": 1})
+	for tool: String in Items.IRON_TOOLS:
+		add.call("iron_" + tool, {"iron_bar": 2, "wood": 4}, "forge")
+	add.call("waraxe_1", {"iron_bar": 2, "resin": 1}, "forge")
+	add.call("greatsword_1", {"iron_bar": 3, "resin": 2}, "forge")
+	add.call("sword_1", {"iron_bar": 2, "resin": 1}, "forge")
+	add.call("shield_1", {"iron_bar": 1, "hardwood": 4, "resin": 1}, "forge")
+	add.call("bow_1", {"hardwood": 4, "reinforced_cloth": 1})
+	add.call("staff_1", {"hardwood": 4, "magic_dust": 2}, "alchemy")
+	# One vein, one crystal cluster or one hunt, plus one oak for a complete green kit.
+	var green := {
+		"warrior": [{"iron_bar": 1, "cloth": 1}, {"iron_bar": 2, "cloth": 1},
+			{"iron_bar": 1, "cloth": 1}, {"iron_bar": 1, "cloth": 1}],
+		"archer": [{"reinforced_cloth": 1}, {"reinforced_cloth": 1, "hardened_leather": 1},
+			{"reinforced_cloth": 1}, {"reinforced_cloth": 1, "hardened_leather": 1}],
+		"mage": [{"infused_cloth": 1}, {"infused_cloth": 2, "magic_dust": 1},
+			{"infused_cloth": 1}, {"infused_cloth": 1}],
+	}
+	for cls: String in green:
+		for i in Items.ARMOR_SLOTS.size():
+			var slot := Items.ARMOR_SLOTS[i]
+			var count: int = [1, 3, 1, 3][i]
+			add.call(Items.armor_id(cls, slot, 0), {"cloth": count})
+			if cls == "archer" and count == 3:
+				out.back()["alternative"] = {"cloth": 1, "leather": 1}
+			add.call(Items.armor_id(cls, slot, 1), green[cls][i], "forge" if cls == "warrior" else "workbench")
 	return out
 
 
-static func _scaled(cost: Dictionary, k: float) -> Dictionary:
-	var out := {}
-	for id: String in cost:
-		out[id] = maxi(1, roundi(cost[id] * k))
-	return out
+static func cost_for(r: Dictionary, sources: Array) -> Dictionary:
+	if r.has("alternative") and not ItemBox.can_pay(sources, r.cost) and ItemBox.can_pay(sources, r.alternative):
+		return r.alternative
+	return r.cost
 
 
 ## Missing materials disable crafting but leave the recipe visible.
 static func available(r: Dictionary, p: Player, sources: Array) -> bool:
-	return visible_to(r, p) and ItemBox.can_pay(sources, r.cost)
+	return visible_to(r, p) and ItemBox.can_pay(sources, cost_for(r, sources))
 
 
 static func visible_to(r: Dictionary, p: Player) -> bool:

@@ -351,7 +351,10 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 	if d.tool != tool_id or (tool_id != "" and not p.inv.has_tool(tool_id)):
 		return
 	var crit := n.on_weak(at)
-	n.hp -= ResNode.weak_dmg if crit else 1
+	var damage := ResNode.weak_dmg if crit else 1
+	if p.inv.improved(tool_id):
+		damage = p.inv.iron_damage(tool_id, damage)
+	n.hp -= damage
 	if n.hp > 0:
 		# The weak point shows after the first blow and moves each time it is struck.
 		var w := n.weak

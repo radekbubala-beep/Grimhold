@@ -14,18 +14,18 @@ var lower := Vector3.ZERO
 var flash := 0.0
 
 
-func build() -> void:
+func build(green := false) -> void:
 	var binding := Grey.flat(Color("492e25"))
-	var bronze := Grey.flat(Color("bd8c50"))
-	var yew := Grey.flat(Color("855332"))
+	var bronze := Grey.flat(Color("d6b770") if green else Color("674534"))
+	var yew := Grey.flat(Color("423124") if green else Color("855332"))
 	var cord := Grey.flat(Color("998468"))
 	Grey.cyl(self, 0.017, 0.017, 0.16, Vector3.ZERO, binding)
 	for side: float in [-1.0, 1.0]:
 		Grey.cyl(self, 0.023, 0.023, 0.024, Vector3.UP * side * 0.077, bronze)
 		for j in SEGMENTS:
-			var r := 0.021 - j * 0.0019
-			var mat := bronze if j == 5 else (binding if j == 1 else yew)
-			limbs.append(Grey.cyl(self, r - 0.0016, r, 1.0, Vector3.ZERO, mat, 6))
+			var r := (0.026 if green else 0.021) - j * 0.0019
+			var mat := bronze if j == 5 or (green and j == 2) else (binding if j == 1 else yew)
+			limbs.append(Grey.cyl(self, r - 0.0016, r, 1.0, Vector3.ZERO, mat, 12))
 		strings.append(Grey.cyl(self, 0.00165, 0.00165, 1.0, Vector3.ZERO, cord, 5))
 	Grey.box(self, Vector3(0.035, 0.009, 0.024), Vector3(-0.031, 0.092, 0), bronze)
 	add_child(arrow)

@@ -98,9 +98,14 @@ func has_slot(i: int) -> bool:
 func _on_inventory() -> void:
 	if not has_slot(tool):
 		select(0)
+	elif tool != 0 and player.view.iron != player.inv.improved(tool_name()):
+		player.view.swap_to(tool_name())
 	elif tool == 0 and player.view.built_for != [player.inv.main(), player.inv.off()]:
 		charge = 0.0
 		player.view.swap_to("weapon")
+	if player.view.sleeves != [player.inv.gear.chest, player.inv.gear.hands]:
+		player.view.sleeves = [player.inv.gear.chest, player.inv.gear.hands]
+		player.view.set_skin(player.view.skin)
 
 
 func select(i: int) -> void:

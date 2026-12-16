@@ -427,6 +427,11 @@ func _process(delta: float) -> void:
 		_tools[i].selected = i == me.act.tool
 	for i in PlayerActions.TOOLS.size():
 		_tools[i].affordable = me.act.has_slot(i) and (i > 0 or not me.act.unarmed())
+		var id: String = me.inv.main() if i == 0 else PlayerActions.TOOLS[i]
+		if me.inv.improved(id):
+			id = "iron_" + id
+		_tools[i].icon = Items.DB[id].icon if id != "" else me.info().icon
+		_tools[i].tint = Items.RARITY_COLORS[1] if Items.rarity_of(id) == 1 else (me.info().color.lightened(0.25) if i == 0 else UI.BONE)
 	_tools[4].count = me.inv.box.count("potion_hp")
 	_tools[0].count = me.act.arrows() if me.cls == "archer" and not me.act.unarmed() else -1
 	_tools[7].count = me.inv.box.count("potion_mana")
@@ -500,7 +505,7 @@ static func armor_text(inv: PlayerInventory) -> String:
 	var cut := inv.armor_cut()
 	if cut <= 0.0:
 		return "bez pancerza"
-	return "pancerz −%d%%%s" % [roundi(cut * 100.0), " (komplet)" if inv.set_bonus() else ""]
+	return "pancerz −%d%%" % roundi(cut * 100.0)
 
 
 func _gather_text(me: Player, id: String) -> String:

@@ -13,6 +13,14 @@ var box := ItemBox.new(Tuning.INVENTORY_SLOTS)
 ## What is worn: Items.GEAR_SLOTS -> item id, "" for an empty slot. Empty hands = bare fists.
 var gear := {}
 var _shown := []
+var _quarters := {"axe": 0, "pick": 0}
+
+
+## Preserve fractional work across hits and targets without rounding weak hits separately.
+func iron_damage(tool: String, damage: int) -> int:
+	var work: int = _quarters[tool] + damage
+	_quarters[tool] = work % 4
+	return damage + (work >> 2)
 
 
 func _init() -> void:
@@ -54,19 +62,28 @@ func full_kit() -> void:
 
 ## Tools work while carried. The test range can hand them out for free.
 func has_tool(id: String) -> bool:
-	return (Devtools.on("tools") and (id != "hook" or player.knows("hook"))) or box.count(id) > 0
+	return (Devtools.on("tools") and (id != "hook" or player.knows("hook"))) or box.count(id) > 0 or improved(id)
+
+
+func improved(tool: String) -> bool:
+	return tool in Items.IRON_TOOLS and box.count("iron_" + tool) > 0
+
+
+func appearance() -> Dictionary:
+	var look := gear.duplicate()
+	for tool: String in Items.IRON_TOOLS:
+		look[tool] = improved(tool)
+	return look
 
 
 # --- What the gear gives -----------------------------------------------------------------
 
-## Part of every blow the worn armour stops, the warrior's set bonus included.
+## Part of every blow the worn armour stops.
 func armor_cut() -> float:
 	var cut := 0.0
 	for slot: String in Items.ARMOR_SLOTS:
 		if gear[slot] != "":
 			cut += float(Items.DB[gear[slot]].armor)
-	if set_bonus():
-		cut += Items.SET_BONUS
 	return cut
 
 
@@ -76,24 +93,6 @@ func armor_hp() -> int:
 		if gear[slot] != "":
 			hp += int(Items.DB[gear[slot]].hp)
 	return hp
-
-
-## Tier of a full set of five pieces, -1 when the pieces are missing or mixed.
-func set_tier() -> int:
-	var tier := -1
-	for slot: String in Items.ARMOR_SLOTS:
-		if gear[slot] == "":
-			return -1
-		var r := Items.rarity_of(gear[slot])
-		if tier >= 0 and r != tier:
-			return -1
-		tier = r
-	return tier
-
-
-## Warrior only, and not for the travelling clothes.
-func set_bonus() -> bool:
-	return player.cls == "warrior" and set_tier() >= 1
 
 
 ## The armour badge shows the chest piece (0, plain clothes, without one).
@@ -116,7 +115,7 @@ func fits(id: String, slot: String) -> bool:
 	var d: Dictionary = Items.DB.get(id, {})
 	match str(d.get("kind", "")):
 		"armor":
-			return d.slot == slot
+			return d.slot == slot and d.cls == player.cls
 		"weapon":
 			if d.cls != player.cls or slot not in ["main", "off"]:
 				return false
@@ -131,7 +130,7 @@ func fits(id: String, slot: String) -> bool:
 func slot_for(id: String) -> String:
 	var d: Dictionary = Items.DB.get(id, {})
 	if d.get("kind", "") == "armor":
-		return d.slot
+		return d.slot if fits(id, d.slot) else ""
 	if fits(id, "main") and fits(id, "off"):
 		var main_free: bool = gear.main == "" or Items.DB[gear.main].hand == "two"
 		return "off" if not main_free and gear.off == "" else "main"
@@ -145,19 +144,22 @@ func push() -> void:
 	if not player.offline:
 		_sync.rpc_id(player.pid, box.slots, gear)
 	var hp := float(player.info().hp + armor_hp())
-	var now := [gear.main, gear.off, badge_rarity(), hp]
+	var look := appearance()
+	var now := [look, hp]
 	if now != _shown:
 		_shown = now
-		_show_gear.rpc(gear.main, gear.off, badge_rarity(), hp)
+		_show_gear.rpc(look, hp)
 		if player.hp > hp:
 			player.restore(hp)
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_gear(main_id: String, off_id: String, armor_rarity: int, hp: float) -> void:
+func _show_gear(look: Dictionary, hp: float) -> void:
 	player.max_hp = hp
-	player.show_hands(Items.line_of(main_id), Items.line_of(off_id))
-	player.show_armor(armor_rarity)
+	player.show_hands(Items.line_of(look.main), Items.line_of(look.off))
+	player.show_armor(Items.rarity_of(look.chest))
+	if player._body:
+		player._body.dress(look)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -455,7 +457,7 @@ func req_craft(id: String) -> void:
 	if not Recipes.available(r, player, src):
 		Game.inst.toast_to(player.pid, "Nie można teraz tego wytworzyć")
 		return
-	ItemBox.pay(src, r.cost)
+	ItemBox.pay(src, Recipes.cost_for(r, src))
 	var slot := slot_for(id) if Items.DB[id].kind in ["weapon", "armor"] else ""
 	if slot != "" and gear[slot] == "" and (slot != "off" or not _two_handed()):
 		# Made for an empty slot: straight on (the first weapon into the hand, a first helmet onto the head).

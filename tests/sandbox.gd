@@ -164,21 +164,21 @@ func _sandbox() -> void:
 		t.clear_inventory()
 		t.give(id)
 	# The shield came last: it pushed the greatsword out of the hands.
-	ok(p.inv.off() == "shield_4" and p.inv.main() == "" and p.inv.set_tier() == 4, "rozdawanie przedmiotow: zbroja 4 i tarcza (zdjela wielki miecz)")
+	ok(p.inv.off() == "shield_1" and p.inv.main() == "" and p.inv.gear.chest == "chest_1", "rozdawanie przedmiotow: zbroja 1 i tarcza (zdjela wielki miecz)")
 	t.clear_inventory()
 	await _hands(g, t, p)
-	t.wear_set(4)
+	t.wear_set(1)
 
 	# Health bar and armour in the HUD.
 	var hud := g.hud
 	await frames(2)
-	ok(hud._armor_badge.rarity == 4 and p.armor_r == 4, "pancerz 4: ikona przy pasku i stan u wszystkich")
-	ok(ArmorBadge.icon_of(4) == "armor_4" and Items.DB.chest_4.icon == "armor_4", "kazdy napiersnik ma wlasna ikone")
-	ok(hud._armor_name.text == "pancerz −47% (komplet)", "przy pasku pancerz razem z kompletem: " + hud._armor_name.text)
+	ok(hud._armor_badge.rarity == 1 and p.armor_r == 1, "pancerz 1: ikona przy pasku i stan u wszystkich")
+	ok(ArmorBadge.icon_of(1) == Items.DB.chest_1.icon, "kazdy napiersnik ma wlasna ikone")
+	ok(hud._armor_name.text == "pancerz −12%", "przy pasku pancerz razem z kompletem: " + hud._armor_name.text)
 	t.wear_set(-1)
 	await frames(2)
 	ok(hud._armor_badge.rarity == 0 and p.armor_r == 0 and hud._armor_name.text == "bez pancerza", "bez pancerza: ikona zwyklego stroju")
-	t.wear_set(2)
+	t.wear_set(1)
 	t.set_hp(1.0)
 	await frames(2)
 	var full: Color = hud._hp.fill_color()
@@ -199,7 +199,7 @@ func _sandbox() -> void:
 	ok(absf(hud._hp._shown - 1.0) < 0.01, "i dochodzi do pelna")
 	hud.preview_mate = true
 	await frames(2)
-	ok(hud._team_rows.has(-1) and hud._team_rows[-1][2].rarity == 2, "wiersz druzyny z ikona pancerza")
+	ok(hud._team_rows.has(-1) and hud._team_rows[-1][2].rarity == 1, "wiersz druzyny z ikona pancerza")
 	await shot("hud_armor")
 	hud.preview_mate = false
 	await frames(2)
@@ -207,9 +207,9 @@ func _sandbox() -> void:
 	t.spawn_mannequin()
 	await frames(2)
 	var plate: Nameplate = t.mannequin.get_node("Nameplate")
-	ok(plate.rarity == 2 and plate.badge.visible, "ikona pancerza nad glowa (manekin nosi twoj pancerz)")
+	ok(plate.rarity == 1 and plate.badge.visible, "ikona pancerza nad glowa (manekin nosi twoj pancerz)")
 	if _out != "":
-		t.wear_set(4)
+		t.wear_set(1)
 		await secs(0.3)
 		await shot("nameplate")
 	t.wear_set(-1)
@@ -715,7 +715,7 @@ func _hands(g: Game, t: Devtools, p: Player) -> void:
 	t.set_class("warrior")
 	t.wear_set(-1)
 	t.arm("sword", "shield", 0)
-	await frames(2)
+	await until(func() -> bool: return p.view.built_for == ["sword_0", "shield_0"])
 	ok(p.inv.has_shield() and not p.inv.dual() and p.view.built_for == ["sword_0", "shield_0"], "przycisk: miecz i tarcza w rekach")
 	ok(Items.ARMOR_SLOTS == ["helm", "chest", "hands", "legs"] and not Items.DB.has("boots_0"), "cztery sloty")
 	for tier in Items.RARITY_NAMES.size():
@@ -750,15 +750,15 @@ func _hands(g: Game, t: Devtools, p: Player) -> void:
 	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "shield_0"))
 	ok(p.inv.off() == "shield_0" and p.inv.main() == "" and p.inv.box.count("greatsword_1") == 1, "tarcza zdejmuje wielki miecz")
 	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "sword_0"))
-	p.inv.box.add("waraxe_2", 1)
-	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "waraxe_2"))
-	ok(p.inv.main() == "waraxe_2" and p.inv.off() == "shield_0", "topor zastepuje miecz, gdy lewa reka ma tarcze")
+	p.inv.box.add("waraxe_1", 1)
+	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "waraxe_1"))
+	ok(p.inv.main() == "waraxe_1" and p.inv.off() == "shield_0", "topor zastepuje miecz, gdy lewa reka ma tarcze")
 	p.inv.req_move(PlayerInventory.GEAR, 1, -1, p.inv.box.slots.find(null))
 	p.inv.box.add("waraxe_0", 1)
 	p.inv.req_use(p.inv.box.slots.find_custom(func(x: Variant) -> bool: return x != null and x.id == "waraxe_0"))
 	ok(p.inv.off() == "waraxe_0" and p.inv.dual(), "drugi topor sam idzie do wolnej lewej reki")
 	p.inv.req_move(PlayerInventory.GEAR, 0, PlayerInventory.GEAR, 1)
-	ok(p.inv.main() == "waraxe_0" and p.inv.off() == "waraxe_2", "topory da sie zamienic rekami")
+	ok(p.inv.main() == "waraxe_0" and p.inv.off() == "waraxe_1", "topory da sie zamienic rekami")
 	t.clear_inventory()
 	# Block with a shield, parry without one (god mode off for a moment).
 	t.flags.god = false
@@ -771,24 +771,21 @@ func _hands(g: Game, t: Devtools, p: Player) -> void:
 		ok(is_equal_approx(p.max_hp - p.hp, c[2]), "%s (%.0f)" % [c[3], p.max_hp - p.hp])
 	p.blocking = false
 	t.flags.god = true
-	# Armour: health and damage reduction from each piece, the set bonus for the warrior only.
-	t.arm("sword", "shield", 0)
-	t.wear_set(4)
+	t.wear_set(0)
 	await frames(2)
-	var hp4 := 0
+	var hp0 := 0
 	for slot: String in Items.ARMOR_SLOTS:
-		hp4 += Items.hp_of(slot, 4)
-	ok(p.max_hp == Classes.DB.warrior.hp + hp4 and is_equal_approx(p.inv.armor_cut(), 0.42 + Items.SET_BONUS) and p.inv.set_bonus(),
-		"komplet 4: zycie +%d, obrazenia −%d%% z bonusem kompletu" % [hp4, roundi(p.inv.armor_cut() * 100.0)])
+		hp0 += Items.hp_of(slot, 0)
+	ok(p.max_hp == Classes.DB.warrior.hp + hp0 and is_equal_approx(p.inv.armor_cut(), 0.05),
+		"komplet 0: zycie +%d, obrazenia −%d%%" % [hp0, roundi(p.inv.armor_cut() * 100.0)])
 	p.restore(p.max_hp)
 	p.inv.req_unequip(Items.GEAR_SLOTS.find("helm"))
-	ok(not p.inv.set_bonus() and p.max_hp == Classes.DB.warrior.hp + hp4 - Items.hp_of("helm", 4) and p.hp == p.max_hp and p.inv.box.count("helm_4") == 1,
-		"bez helmu: nie ma kompletu, zycia ubywa")
+	ok(p.max_hp == Classes.DB.warrior.hp + hp0 - Items.hp_of("helm", 0) and p.hp == p.max_hp and p.inv.box.count("helm_0") == 1,
+		"bez helmu zycia ubywa")
 	t.clear_inventory()
 	t.set_class("mage")
 	await frames(4)
-	ok(not p.inv.set_bonus() and is_equal_approx(p.inv.armor_cut(), 0.42 - Items.armor_of("helm", 4)) and not p.inv.fits("shield_0", "off") and p.inv.slot_for("staff_1") == "main",
-		"mag nosi zbroje bez bonusu kompletu, tarczy nie zalozy")
+	ok(not p.inv.fits("shield_0", "off") and p.inv.slot_for("staff_0") == "main", "mag nie zalozy tarczy")
 	t.set_class("warrior")
 	await frames(4)
 	t.wear_set(-1)

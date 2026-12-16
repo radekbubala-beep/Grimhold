@@ -37,6 +37,7 @@ var _blades: Array[Node3D] = []  ## Greybox: what a tool replaces in the weapon 
 var _grip: Node3D  ## Right hand: where a prop goes, handle along +Y, head to -Z (see ToolProps).
 var _left_grip: Node3D  ## The same in the left hand (a greybox makes it when first needed).
 var _in_grip := ""  ## What ToolProps built in _grip.
+var outfit := {}
 var held := "weapon"  ## weapon, axe, pick or hammer.
 ## Weapon lines in the hands (Items.LINES), "" for an empty hand.
 var main_line := ""
@@ -118,13 +119,13 @@ static func _grip_in(m: Node, side: String) -> Node3D:
 
 
 ## Puts `prop` into a grip (emptying it first), its handle's centre the handle's radius towards the palm.
-static func fill(g: Node3D, prop: String, side: String) -> void:
+static func fill(g: Node3D, prop: String, side: String, green := false) -> void:
 	for c in g.get_children():
 		c.hide()
 		c.queue_free()
 	g.set_meta("prop", prop)
 	if prop != "":
-		ToolProps.build(g, prop)
+		ToolProps.build(g, prop, green)
 		g.position = Vector3(HandGrip.palm_side(side) * ToolProps.grip(prop), 0, 0)
 
 
@@ -133,6 +134,18 @@ func apply_skin(id: String) -> void:
 	skin = id
 	if model:
 		Skins.paint(model, cls, id)
+		preload("res://scripts/player/outfit.gd").apply(model, cls, outfit)
+
+
+func dress(look: Dictionary) -> void:
+	outfit = look
+	if model:
+		for mi: MeshInstance3D in Skins.parts(model):
+			if not mi.has_meta("undressed"):
+				mi.set_meta("undressed", mi.mesh)
+			mi.mesh = mi.get_meta("undressed")
+		apply_skin(skin)
+		_show_model_gear()
 
 
 func _build_grey() -> void:
@@ -372,8 +385,10 @@ func _show_model_gear() -> void:
 		var side := "R" if i == 0 else "L"
 		if g == null:
 			continue
-		if g.get_meta("prop", "-") != want[i]:
-			fill(g, want[i], side)
+		var green := ToolProps.upgraded(want[i], outfit)
+		if g.get_meta("prop", "-") != want[i] or g.get_meta("green", false) != green:
+			g.set_meta("green", green)
+			fill(g, want[i], side, green)
 			for prop in g.get_children():
 				if prop.is_queued_for_deletion():
 					continue
