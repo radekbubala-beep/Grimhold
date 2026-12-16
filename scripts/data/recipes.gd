@@ -53,16 +53,18 @@ static func _scaled(cost: Dictionary, k: float) -> Dictionary:
 	return out
 
 
-## The host rechecks the same conditions when a request arrives.
+## Missing materials disable crafting but leave the recipe visible.
 static func available(r: Dictionary, p: Player, sources: Array) -> bool:
+	return visible_to(r, p) and ItemBox.can_pay(sources, r.cost)
+
+
+static func visible_to(r: Dictionary, p: Player) -> bool:
 	return not r.is_empty() and Items.DB.has(r.id) and Items.DB[r.id].get("cls", p.cls) == p.cls \
-		and (not r.has("node") or p.knows(r.node)) and p.inv.station_near(r.station) \
-		and ItemBox.can_pay(sources, r.cost)
+		and (not r.has("node") or p.knows(r.node)) and p.inv.station_near(r.station)
 
 
 static func for_player(p: Player) -> Array:
-	var sources := p.inv.sources()
-	return LIST.filter(func(r: Dictionary) -> bool: return available(r, p, sources))
+	return LIST.filter(func(r: Dictionary) -> bool: return visible_to(r, p))
 
 
 static func find(id: String) -> Dictionary:

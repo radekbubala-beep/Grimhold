@@ -600,6 +600,9 @@ func _bare_run(cls: String) -> void:
 		ok(not n.alive and p.inv.box.count(ResNode.KINDS[kind].item) == 1, "E podnosi: " + ResNode.KINDS[kind].name)
 	p.inv.req_craft.rpc_id(1, "axe")
 	ok(p.inv.box.count("axe") == 0, "za malo materialow na siekiere")
+	g.hud._inventory._fill_recipes(p.inv)
+	var axe_button := recipe_button(g.hud._inventory._recipes, "axe")
+	ok(axe_button != null and axe_button.disabled, "bez materialow widac przepis z nieaktywnym przyciskiem")
 	var tree: ResNode = g.world.nodes[0]
 	p.global_position = tree.position + Vector3(1.5, 0.1, 0)
 	for i in tree.hits():

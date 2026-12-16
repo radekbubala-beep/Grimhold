@@ -187,6 +187,7 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array) -> void:
 		costs.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
 		costs.add_child(UI.label("%d/%d %s" % [have, r.cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= r.cost[id] else UI.BLOOD.lightened(0.2)))
 	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id))
+	b.disabled = not ItemBox.can_pay(src, r.cost)
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = FOCUS_NONE
 	h.add_child(b)

@@ -606,8 +606,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   Tabele przewidują pięć stopni (szary, zielony, niebieski, fioletowy i legendarny). W grze działa tylko szary.
 - **Rzemiosło.** Ręcznie powstają siekiera, kilof i młotek. Warsztat służy do szycia stroju i wyrobu
   łuku, strzał, kostura i tarczy. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
-  Lista uwzględnia klasę, odblokowania, stanowiska w promieniu 5 m oraz materiały w plecaku i skrzyniach
-  w promieniu 12 m. Host sprawdza te warunki ponownie przy wytwarzaniu.
+  Lista uwzględnia klasę, odblokowania i stanowiska w promieniu 5 m. Gdy w plecaku i skrzyniach
+  w promieniu 12 m brakuje materiałów, receptura pozostaje widoczna. Gra wyróżnia braki na czerwono
+  i wyłącza przycisk „Wytwórz”. Host ponownie sprawdza warunki przy wytwarzaniu.
 - **Pancerz widać w interfejsie, a nie na modelu (12.12.2026).** Osobny model postaci na każdy pancerz to za dużo pracy, a
   dodatki na ciele (hełm, naramienniki) gryzłyby się ze skinami. Dlatego model klasy zostaje zawsze ten sam, a pancerz to
   **ikona noszonego napierśnika w kolorze jego rzadkości**: płaszcz z kapturem (strój podróżny), skórzany kaftan, kolczuga,
