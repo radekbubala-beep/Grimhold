@@ -49,6 +49,12 @@ class SettingsPanel:
 	func _ready() -> void:
 		var v := UI.modal(self, 620)
 		v.add_child(UI.label("Ustawienia", 30, UI.BONE, true))
+		add_fields(v)
+		v.add_child(UI.button("Gotowe", func() -> void:
+			Settings.save()
+			closed.emit()))
+
+	static func add_fields(v: VBoxContainer) -> void:
 		_slider(v, "Czułość myszy", 0.05, 2.0, 0.05, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)
 		_slider(v, "Pole widzenia", 60, 110, 1, Settings.fov, func(x: float) -> void: Settings.fov = x)
 		_slider(v, "Głośność", 0.0, 1.0, 0.05, Settings.vol_master, func(x: float) -> void:
@@ -68,11 +74,8 @@ class SettingsPanel:
 		chk.button_pressed = Settings.fullscreen
 		chk.toggled.connect(func(on: bool) -> void: Settings.fullscreen = on)
 		row.add_child(chk)
-		v.add_child(UI.button("Gotowe", func() -> void:
-			Settings.save()
-			closed.emit()))
 
-	func _slider(v: VBoxContainer, title: String, lo: float, hi: float, step: float, now: float, set_value: Callable) -> void:
+	static func _slider(v: VBoxContainer, title: String, lo: float, hi: float, step: float, now: float, set_value: Callable) -> void:
 		var row := UI.hbox(v, 12)
 		var t := UI.label(title, 18)
 		t.custom_minimum_size.x = 190

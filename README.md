@@ -1,7 +1,22 @@
-# Grimhold: greybox prototype
+# Grimhold
 
-Godot 4.7, GDScript. No external art; sounds and music in `audio/` were generated with ElevenLabs. Phase 1 of the GDD: one test map, warrior / archer / mage, building,
-night raids, solo and 1–4 player co-op. Main scene: `scenes/main_menu.tscn` (F5 in the editor).
+Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
+
+## Menu główne
+
+Nocną warownię otaczają drzewa i poruszające się na wietrze runo. Pochodnie oświetlają bramę, a światło przeklętego serca pulsuje we mgle. Poziomy ruch myszy płynnie przesuwa kamerę i zmienia kierunek spojrzenia. Po opuszczeniu okna kadr wraca do środka. Logo oraz przyciski pozostają na miejscu.
+
+- **Graj** prowadzi do wyboru klasy solo lub kooperacji. W kooperacji możesz założyć grę albo dołączyć przez adres IP.
+- **Progresja** łączy maestrie klas i stałe drzewko konta. Widać tu sumę wolnych punktów maestrii i dostępny popiół dusz.
+- **Kronika** pokazuje rekord, popiół oraz do 50 ostatnich podejść z aktywnego profilu. Korzysta z dotychczasowych zapisów.
+- **Ustawienia** udostępniają czułość myszy, pole widzenia, głośność, muzykę, efekty i pełny ekran.
+- **Wyjdź** zamyka grę.
+
+Strzałki zmieniają zaznaczenie, Enter otwiera zakładkę, a Esc cofa o poziom. Wyjście z ustawień zapisuje zmiany. Tylko wersja deweloperska ma w lewym dolnym rogu **Dev Tools** z poligonem i przełącznikiem profilu.
+
+Scenę buduje `scripts/ui/title_stage.gd` z tych samych modeli, oświetlenia i roślinności co dolina. W `scripts/ui/title_style.gd` są wspólne elementy stylu dla kolejnych ekranów, w tym grafitowe panele, złote ornamenty i typografia. [Logo](assets/menu/grimhold.svg) oraz [krój Cinzel](assets/menu/OFL.txt) są dołączone do gry.
+
+Test nawigacji i ruchu kamery uruchamia polecenie `godot --headless --fixed-fps 60 res://tests/menu.tscn`.
 
 ## Światło w dolinie
 
@@ -182,7 +197,7 @@ przeciwnika walczącego wręcz na 0,6 s.
 - **Ekran startu.** Czyta się go od góry do dołu: klasa, podklasa, umiejętności, start. Podklasę zmieniasz jednym kliknięciem
   i za darmo, a każda pamięta swój układ punktów. Umiejętności zamieniasz miejscami, klikając dwie po kolei. Opis pokazuje się
   po najechaniu. Bez punktów maestrii żadna podklasa nie jest wybrana, obie można tylko obejrzeć. Cztery paski
-  (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie są w menu głównym.
+  (życie, obrażenia, zasięg, szybkość) porównują klasy. Drużyna i start są w osobnej kolumnie po prawej. Drzewko progresji i pełne maestrie otworzysz w zakładce Progresja.
 - **Plan: 8–12 klas na wyjście gry.** Ekran startu i maestrie czytają listę klas z danych i mieszczą 12 bez przewijania,
   więc nowa klasa nie wymaga przebudowy ekranów. Sprawdza to test na 12 klasach.
 - **Modele klas i scena na ekranie startu.** Kierunek artystyczny od 13.12.2026: **gładkie, stylizowane modele** w duchu
@@ -630,7 +645,7 @@ przeciwnika walczącego wręcz na 0,6 s.
 
 ## Test range (debug builds)
 
-"Poligon" in the main menu starts a solo run with developer tools; your real profile is never touched. The artifact already
+Choose **Dev Tools → Poligon** to start a solo run on a separate profile. The artifact already
 stands, the clock is stopped and you are immortal. **F1** opens the tool panel: player, monsters, time, items, building,
 live balance values, debug views, abilities in mastery order, class mastery (level, subclass, any mix of single nodes, the free subclass change of the start screen) and
 progression tree, a console. The "Gracz" tab sets your health to any share (works while immortal), shows a team list row
@@ -640,7 +655,7 @@ are in "Przedmioty", which also renews every tree and rock, shows weak points on
 weak-point damage (×1 turns it off); aiming at a tree or rock shows its strength, loot and whether you are on the weak point. The mannequin in "Podgląd" holds any tool or any of those weapon sets and wears your armour icon above its head.
 Keep it up to date: whatever is added to the game must be reachable here. Balance edits last until you leave the range.
 
-**Developer profiles.** The "Profil" button in the main menu (debug builds) switches the account for solo and co-op:
+**Developer profiles.** In debug builds, **Dev Tools → Profil** switches the account for solo and co-op.
 "Mój" (the real one, always on after start), "Testowy" (an account of its own in `profile_dev.json`, normal rules) and
 "Wszystko" (everything unlocked, never saved). The "Progresja" tab of the range does the same: "Wszystko" is the default;
 "Testowy" turns the cheats off and earns mastery and ash as in a real run. The tab can also jump to a stage, give ash,

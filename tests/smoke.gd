@@ -156,6 +156,7 @@ func _progress_run() -> void:
 	await frames(5)
 	ok(int(Settings.profile.currency) == 70 + Tuning.currency_for(1), "wyjscie z gry tez wyplaca popiol za przetrwana noc")
 	# The mastery screen in the menu.
+	await press(find_button("Progresja"))
 	await press(find_button("Maestrie"))
 	await press(find_button("Wojownik"))
 	await press(find_button("Zacznij od nowa"))
@@ -1281,6 +1282,7 @@ func recipe_button(rows: Node, item: String) -> Button:
 func _ui_run() -> void:
 	get_tree().change_scene_to_file(Net.MENU)
 	await frames(5)
+	await press(find_button("Graj"))
 	await press(find_button("Graj solo"))
 	ok(get_tree().current_scene.name == "Lobby", "menu: Graj solo otwiera wybor klasy")
 	await press(find_button("Mag"))

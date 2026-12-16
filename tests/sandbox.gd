@@ -845,6 +845,7 @@ func _natural(saved: Dictionary) -> void:
 	var disk := Settings._load_profile(Settings.TEST_PATH)
 	ok(int(disk.currency) == ash + Tuning.currency_for(2) and disk.tree.size() == 3, "wyjscie wyplaca popiol profilowi testowemu")
 	# The same switch in the main menu.
+	await press(find_button("Dev Tools"))
 	await press(find_button("Profil: Mój"))
 	ok(Settings.profile_mode == "test" and Settings._badge.visible and find_button("Profil: Testowy") != null, "profil testowy z menu")
 	await shot("menu_profile")
@@ -852,12 +853,14 @@ func _natural(saved: Dictionary) -> void:
 	ok(normal.tools == null and normal.me().tree.size() == 3 and normal.me().abil.size() == 2, "zwykla gra na profilu testowym")
 	Net.leave_to_menu()
 	await frames(5)
+	await press(find_button("Dev Tools"))
 	await press(find_button("Profil: Testowy"))
 	ok(Settings.profile_mode == "all", "wszystko z menu")
 	normal = await start("archer", [], false)
 	ok(normal.me().tree.size() == Progress.TREE.size() and normal.me().abil.size() == 3, "zwykla gra ze wszystkim")
 	Net.leave_to_menu()
 	await frames(5)
+	await press(find_button("Dev Tools"))
 	await press(find_button("Profil: Wszystko"))
 	ok(Settings.profile_mode == "mine" and Settings.profile == saved and not Settings._badge.visible, "powrot do mojego profilu")
 	Net.sandbox_profile = "all"

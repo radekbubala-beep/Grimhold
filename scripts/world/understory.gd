@@ -13,14 +13,19 @@ var _flex := 0.0
 
 func build(ground: Node3D, match_seed: int, resources: Array[ResNode], wear: ImageTexture) -> void:
 	_scatter(ground, match_seed, resources)
+	build_batches(_groups, wear)
+	_groups.clear()
+
+
+## Also used with hand-placed clumps on the title screen.
+func build_batches(groups: Dictionary, wear: ImageTexture) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/world/understory.gdshader")
 	mat.set_shader_parameter("wear", wear)
 	mat.set_shader_parameter("span", float(Tuning.MAP_HALF * 2))
 	_rng.seed = 1342
-	for kind in _groups:
-		_batch(kind, _groups[kind], mat)
-	_groups.clear()
+	for kind in groups:
+		_batch(kind, groups[kind], mat)
 
 
 func _scatter(ground: Node3D, match_seed: int, resources: Array[ResNode]) -> void:

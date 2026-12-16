@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1014" viewBox="0 0 640 338">
+  <defs>
+    <linearGradient id="alloy" x2="0" y2="1">
+      <stop stop-color="#ffe9af"/>
+      <stop offset=".42" stop-color="#c39353"/>
+      <stop offset=".66" stop-color="#f9dda0"/>
+      <stop offset="1" stop-color="#95602d"/>
+    </linearGradient>
+    <linearGradient id="type" x2="0" y2="1">
+      <stop stop-color="#b68952"/>
+      <stop offset=".15" stop-color="#ffedc8"/>
+      <stop offset=".35" stop-color="#fae2ad"/>
+      <stop offset=".57" stop-color="#ddbc81"/>
+      <stop offset=".68" stop-color="#bd8c53"/>
+      <stop offset=".85" stop-color="#efcd89"/>
+      <stop offset="1" stop-color="#9d693a"/>
+    </linearGradient>
+    <g id="wing">
+      <path d="M302 31A64 64 0 0 0 261 117 M302 37A58 58 0 0 0 265 111" fill="none" stroke="#ae8148" stroke-width="1.25"/>
+      <path d="M270 49L255 24 267 40 M263 56L245 40 256 47 M286 36L278 15 280 26 M256 71L228 57 248 64 M250 92L220 88 250 89 M257 108L238 111 247 108" fill="#c6a066"/>
+      <path d="M229 80l4 -4 4 4 -4 4Z M244 60l3 -3 3 3 -3 3Z M280 12l2 -6 2 6 -2 5Z" fill="#e1ba7d"/>
+      <path d="M317 35L301 75H305V84L317 72Z M285 49L271 86H275V113L286 119V74L293 83Z M292 92V122L303 129V104L309 96V86L300 93V87Z" fill="url(#alloy)"/>
+      <path d="M322 38L320 11 316 21 319 24 320 38 M285 55V31L283 39 285 41 275 45 284 46Z" fill="#e6bc76"/>
+      <path d="M265 106Q280 128 316 136V150Q274 135 265 106 M262 115Q280 145 315 156V163Q277 148 262 115Z" fill="url(#alloy)"/>
+      <path d="M249 121Q270 134 276 145Q261 140 249 121 M260 144Q277 145 294 158Q275 156 260 144 M289 164L310 166 321 177Z" fill="#b68b51"/>
+      <path d="M221 126L225 120 229 126 225 132Z M75 126L219 125 219 127Z M230 126L248 125 251 127Z" fill="#bb915b"/>
+      <path d="M157 129L211 130 204 132Z" fill="#907046"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(640 0) scale(-1 1)"/>
+  <path d="M320 7L323 24 320 29 317 24Z M320 28L341 77 336 77 320 46 304 77 299 77Z" fill="url(#alloy)"/>
+  <path d="M320 68L339 100 320 139 301 100Z" fill="#15131f" stroke="#f4cb7b" stroke-width="2"/>
+  <path d="M320 78L333 100 320 130 307 100Z" fill="#8f56dd"/>
+  <path d="M320 78L324 99 307 100Z" fill="#ecceff"/>
+  <path d="M320 78L324 99 333 100Z" fill="#b57bee"/>
+  <path d="M320 130L324 99 333 100Z" fill="#63379d"/>
+  <path d="M320 130L318 100 307 100Z" fill="#cf8eff"/>
+  <path d="M320 143L324 154 320 166 316 154Z" fill="#f3cf92"/>
+  <!-- Hand-lettered uncial terminals, raised outer letters and split stems. -->
+  <g transform="translate(2 0) scale(.958 1)" fill="url(#type)" stroke="#ffdfa1" stroke-width=".58" fill-rule="evenodd">
+    <path d="M85 180L85 211Q71 186 52 190C11 196 13 277 56 280Q74 281 75 265V245Q75 236 58 234L66 230H98L89 239V274Q85 273 80 276C58 294 10 287 7 241Q4 184 58 184Q69 184 78 187Z"/>
+    <path transform="translate(3 0)" d="M97 196L135 196C174 196 176 233 149 241C162 255 170 276 190 288Q160 284 149 267L131 242C156 238 154 197 122 202V236L127 241 122 245V267L132 276H98L107 267V206Z"/>
+    <path transform="translate(6 0)" d="M170 196H204L194 205V229L199 235 194 241V267L204 276H170L180 267V241L175 235 180 229V205Z"/>
+    <path transform="translate(11 0)" d="M208 196H230L260 252 287 196H307L299 205 305 267 314 276H279L289 268 285 217 256 281 223 218 219 267 229 276H203L212 267 216 205Z"/>
+    <path transform="translate(17 0)" d="M312 196H348L338 205V232H371V205L361 196H397L386 205V266L395 276H361L371 267V238H338V267L348 276H312L323 267V241L318 235 323 229V205Z"/>
+    <path transform="translate(20 0)" d="M439 191C452 202 480 200 480 235Q480 265 439 281Q398 269 398 236Q398 205 439 191ZM437 199C402 203 410 270 441 273C474 269 471 201 437 199Z"/>
+    <path transform="translate(23 0)" d="M482 196H518L507 205V270Q530 271 543 251L537 276H482L492 267V206Z"/>
+    <path transform="translate(26 0)" d="M540 182Q553 187 575 185C646 180 656 282 575 283L541 285 553 274V195ZM569 192V276C630 286 636 188 569 192Z"/>
+  </g>
+  <path d="M73 312L264 310 284 312 264 314Z M567 312L376 310 356 312 376 314Z M308 312L320 296 332 312 320 327Z M285 312L290 307 295 312 290 317Z M345 312L350 307 355 312 350 317Z" fill="url(#alloy)"/>
+  <path d="M297 312H343 M298 302L320 318 342 302 M298 322L320 306 342 322" fill="none" stroke="#edcd93" stroke-width="1.4"/>
+  <path d="M315 312L320 304 325 312 320 320Z" fill="#513b2c"/>
+</svg>
