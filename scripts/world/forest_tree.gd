@@ -3,8 +3,10 @@ extends RefCounted
 ## on the mesh child only. The parent stays at ground level for shaking and falling.
 
 enum { SPRUCE, PINE, OAK, WILLOW }
+const NAMES := ["Świerk", "Sosna", "Dąb", "Wierzba"]
+const BONUS := ["resin", "resin", "hardwood", ""]
 const BARK := [Color("675044"), Color("76533e"), Color("604a38"), Color("63574b")]
-const LEAVES := [Color("39574b"), Color("45573a"), Color("55603a"), Color("405d50")]
+const LEAVES := [Color("39574b"), Color("45573a"), Color("757337"), Color("405d50")]
 const SIDES := 12
 const STEP := TAU / SIDES
 const FOOT := 0.57
@@ -36,8 +38,8 @@ static func mark_radius(w: Vector2, h: float) -> float:
 	return radius * cos(STEP * 0.5) / cos(fposmod(w.x, STEP) - STEP * 0.5) + 0.012
 
 
-func plant(parent: Node3D, id: int, size: float, h: float) -> void:
-	var variant := id % 4 + (4 if size > 1.025 else 0)
+func plant(parent: Node3D, species: int, size: float, h: float) -> void:
+	var variant := species + (4 if size > 1.025 else 0)
 	if not _meshes.has(variant):
 		_meshes[variant] = _build(variant)
 	var tree := MeshInstance3D.new()
@@ -55,6 +57,8 @@ func _build(variant: int) -> ArrayMesh:
 		_green = _green.lerp(Color("717845"), 0.2)
 		_wood = _wood.darkened(0.08)
 	_trunk()
+	if species in [SPRUCE, PINE]:
+		_pitch()
 	match species:
 		SPRUCE: _spruce()
 		PINE: _pine()
@@ -168,6 +172,26 @@ func _knot(center: Vector3, side: Vector3, lift: Vector3, bark: Color) -> void:
 		_face(p, p + u * 0.61, p + v * 0.61, bark.darkened(0.38), true)
 		_face(p + u * 0.61, p + u - lift, p + v - lift, rim, true)
 		_face(p + u * 0.61, p + v - lift, p + v * 0.61, rim, true)
+
+
+## Amber beads following the grain. Shallow enough to stay behind the chopping mark.
+func _pitch() -> void:
+	for i in [1, 5, 9]:
+		var d := _dir((i + 0.5) * STEP)
+		var side := d.cross(Vector3.UP)
+		for j in 2:
+			var y := 1.12 + 0.46 * sin(i * 3.8) + j * 0.13
+			var radius := lerpf(BASE_RADIUS, NECK_RADIUS, inverse_lerp(FOOT, FORK, y))
+			var p := d * (radius * cos(STEP * 0.5) + 0.005) + Vector3.UP * y + side * (0.062 * j - 0.03)
+			var up := Vector3.UP - d * 0.034
+			var a := p + up * (0.29 - j * 0.15)
+			var b := p - up * 0.063
+			var edge := side * (0.037 - j * 0.012)
+			var mid := p + d * 0.006
+			_face(a, p - edge, mid, Color("dd8526"), true)
+			_face(mid, p - edge, b, Color("ffc552"), true)
+			_face(a, mid, p + edge, Color("a65019"), true)
+			_face(mid, b, p + edge, Color("d67915"), true)
 
 
 func _split(a: Vector3, b: Vector3, c: Vector3, width: Vector3, bark: Color) -> void:
@@ -327,7 +351,7 @@ func _oak() -> void:
 			_limb([twig, twig - side * 0.25 + Vector3.UP * 0.18], [0.036, 0.009], 4, true)
 		for j in 3:
 			var offset := _dir(a + j * 1.23 - 1.2) * 1.05
-			_tuft(end + offset, Vector3(0.47, 0.44, 0.54), a, color.darkened(-0.12), true)
+			_tuft(end + offset, Vector3(0.47, 0.44, 0.54), a, color.lerp(Color("be8e39"), 0.59), true)
 		_tuft(end, Vector3(1.24, 1.09, 1.21), a, color)
 		_tuft(fork, Vector3(0.89, 0.84, 0.87), a, color.darkened(0.1))
 		_tuft(end + d * 0.82 - Vector3.UP * 0.29, Vector3(0.74, 0.64, 0.72), a, color, true)

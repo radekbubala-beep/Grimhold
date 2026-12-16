@@ -20,6 +20,7 @@ const KINDS := {
 
 var rid := 0
 var kind := "tree"
+var species := -1
 var hp := 1
 var alive := true
 var regrow_night := -1
@@ -51,7 +52,8 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			var h := rng.randf_range(4.5, 7.0)
 			_trunk = h
 			# Reuse the same three world RNG draws so later resources keep their positions.
-			ForestTree.new().plant(_vis, id, s, h)
+			species = id % ForestTree.NAMES.size()
+			ForestTree.new().plant(_vis, species, s, h)
 			Grey.col_cyl(self, 0.4, h, Vector3(0, h * 0.5, 0))
 		"rock", "iron", "crystal":
 			collision_layer = Tuning.L_RES
@@ -183,7 +185,12 @@ func prompt(p: Player) -> String:
 		return "[E]  Zbierz: " + KINDS[kind].name
 	var axe: bool = KINDS[kind].tool == "axe"
 	if not p.inv.has_tool(KINDS[kind].tool):
-		return "%s  ·  wytwórz %s [Tab]" % [KINDS[kind].name, "siekierę" if axe else "kilof"]
+		var label: String = KINDS[kind].name
+		if axe:
+			label = ForestTree.NAMES[species]
+			if ForestTree.BONUS[species] != "":
+				label += "  ·  " + Items.get_name_of(ForestTree.BONUS[species])
+		return "%s  ·  wytwórz %s [Tab]" % [label, "siekierę" if axe else "kilof"]
 	return ""  ## With the right tool in the bag there is nothing to say: the glowing mark speaks for itself.
 
 

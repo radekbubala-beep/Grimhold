@@ -362,6 +362,10 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 	n.regrow_night = Game.inst.night + Tuning.REGROW_DAYS if d.basic else -1
 	_deplete.rpc(rid, p.global_position, at)
 	p.inv.give(d.item, d.n, true, false)
+	if n.kind == "tree":
+		var extra: String = ResNode.ForestTree.BONUS[n.species]
+		if extra != "":
+			p.inv.give(extra, 4 if extra == "hardwood" else 2, true, false)
 
 
 @rpc("authority", "call_local", "reliable")

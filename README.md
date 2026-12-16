@@ -153,6 +153,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   Żelazo rozpoznasz po rdzawych żyłach i bryłkach rudy, a kryształ klątwy po świecących fioletowych szpicach.
   Każdy rodzaj skały, w tym klify na obrzeżach, ma sześć współdzielonych wariantów. Drobne detale znikają
   z daleka. Kolizje i znaki wydobycia korzystają z tych samych ścian skalnych. Układ zasobów pozostaje bez zmian.
+- **Drewno i żywica (16.12.2026).** Każde ścięte drzewo nadal daje 16 sztuk drewna. Rozłożysty dąb ze
+  złotozieloną koroną daje dodatkowo 4 sztuki twardego drewna. Sosna i świerk z bursztynowymi smugami na
+  korze dają po 2 sztuki żywicy. Wierzba daje samo drewno. Po odrośnięciu drzewo zachowuje gatunek.
 - **Stary las (15.12.2026).** W zagajnikach rosną świerki, krzywe sosny, rozłożyste dęby i wierzby o zwisających pędach.
   Każdy gatunek ma dwa warianty. Spękania kory biegną przez rozwidlenia pnia aż na grubsze konary.
   Drzewa współdzielą osiem siatek i jeden materiał. Z daleka silnik pomija drobne detale.
