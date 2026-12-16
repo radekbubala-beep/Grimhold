@@ -111,6 +111,8 @@ func _physics_process(delta: float) -> void:
 		var next := s.position + s.vel * delta
 		var mask := Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES
 		mask |= Tuning.L_PLAYER if d.has("hostile") else Tuning.L_ENEMY
+		if s.by > 0 and not d.has("hostile"):
+			mask |= Tuning.L_WILDLIFE
 		var q := PhysicsRayQueryParameters3D.create(s.position, next, mask, s.through)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		s.life -= delta
@@ -121,7 +123,7 @@ func _physics_process(delta: float) -> void:
 				Game.inst.fx.scatter(hit.position, hit.normal, d.color, s.trail != null)
 			else:
 				Game.inst.fx.burst(hit.position, d.color, 5)
-			if d.has("pierce") and hit.collider is Enemy:
+			if d.has("pierce") and (hit.collider is Enemy or hit.collider is Game.Wildlife.Animal):
 				s.through.append(hit.rid)
 				s.position = hit.position
 			else:
@@ -150,9 +152,13 @@ func _resolve(s: Shot, d: Dictionary, hit: Dictionary) -> void:
 			g.raid.add_fire_zone(hit.position, 2.8, 4.0, 6.0, s.by)
 		g.fx.play.rpc("ring", hit.position, {"r": d.aoe, "c": d.color, "s": "explosion"})
 		g.structures.ignite(hit.position, d.aoe)
+		if p:
+			g.wildlife.blast(hit.position + hit.normal * 0.02, d.aoe, p, s.dmg)
 		for e: Enemy in g.raid.within(hit.position, d.aoe):
 			e.burn(d.burn, 3.0, s.by)
 			e.take(s.dmg, s.by, (e.global_position - hit.position).normalized() * 3.0)
+	elif hit.collider is Game.Wildlife.Animal:
+		g.wildlife.hit(hit.collider, p, s.dmg)
 	elif hit.collider is Enemy:
 		var e: Enemy = hit.collider
 		var dmg := s.dmg

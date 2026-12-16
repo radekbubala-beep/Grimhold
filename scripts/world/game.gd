@@ -5,6 +5,7 @@ extends Node3D
 
 enum Phase { SETUP, DAY, NIGHT, OVER }
 
+const Wildlife := preload("res://scripts/world/wildlife.gd")
 const EVENT_NAMES := {"": "", "mist": "Magiczna mgła", "blood": "Krwawy księżyc"}
 
 static var inst: Game
@@ -19,6 +20,7 @@ var stats := {"nights": 0, "kills": 0, "built": 0, "time": 0.0}
 var players := {}  ## pid -> Player
 
 var world: World
+var wildlife: Wildlife
 var structures: Structures
 var raid: Raid
 var drops: Drops
@@ -70,6 +72,8 @@ func _ready() -> void:
 	shots = _add(Shots.new(), "Shots")
 	fx = _add(Fx.new(), "Fx")
 	world.generate(Net.match_seed, structures)
+	wildlife = _add(Wildlife.new(), "Wildlife")
+	wildlife.populate(world, Net.match_seed)
 	sky.add_grove_mist(world.groves)
 	var ids: Array = Net.players.keys()
 	ids.sort()
@@ -211,6 +215,7 @@ func end_night() -> void:
 	_set_phase.rpc(Phase.DAY, tempo().day, night, "")
 	structures.heal_heart()
 	world.regrow_due(night)
+	wildlife.dawn(night)
 	for p: Player in players.values():
 		p.restore(p.max_hp)
 		if not p.offline:

@@ -153,6 +153,13 @@ przeciwnika walczącego wręcz na 0,6 s.
   Żelazo rozpoznasz po rdzawych żyłach i bryłkach rudy, a kryształ klątwy po świecących fioletowych szpicach.
   Każdy rodzaj skały, w tym klify na obrzeżach, ma sześć współdzielonych wariantów. Drobne detale znikają
   z daleka. Kolizje i znaki wydobycia korzystają z tych samych ścian skalnych. Układ zasobów pozostaje bez zmian.
+- **Jelenie i dziki (16.12.2026).** Jelenie pasą się parami na obrzeżach lasu, a dziki ryją w ziemi
+  bliżej drzew. Pierwszej pary dzików szukaj w jednym z najbliższych zagajników. Gdy dzik podniesie łeb,
+  masz chwilę na dobiegnięcie do niego i cios zwykłym mieczem. Łucznik i mag mogą polować z dystansu.
+  Podejdź do łupu, by zebrać surową skórę (2 z dzika, 3 z jelenia). Przy pełnym plecaku łup zostaje na ziemi.
+  Zwierzęta wracają po dwóch nocach, jeśli w pobliżu jest wolne miejsce z dala od graczy i budowli.
+  Host rozstrzyga trafienia i przyznaje łup. Polowanie nie daje maestrii i nie wpływa na licznik najazdu.
+  Nowe materiały można przechowywać w skrzyniach. Obecne receptury wyposażenia ich nie wymagają.
 - **Drewno i żywica (16.12.2026).** Każde ścięte drzewo nadal daje 16 sztuk drewna. Rozłożysty dąb ze
   złotozieloną koroną daje dodatkowo 4 sztuki twardego drewna. Sosna i świerk z bursztynowymi smugami na
   korze dają po 2 sztuki żywicy. Wierzba daje samo drewno. Po odrośnięciu drzewo zachowuje gatunek.

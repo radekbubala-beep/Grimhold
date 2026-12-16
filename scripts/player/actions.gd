@@ -472,6 +472,10 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 			hits += 1
 			if hits >= 3:
 				break
+	if hits == 0:
+		var damage := float(w.melee) * (1.0 if fists else _power(id))
+		if Game.inst.wildlife.melee(player, flat, w, damage):
+			hits += 1
 	if hits > 0 and not fists:
 		_contact.rpc_id(player.pid)
 

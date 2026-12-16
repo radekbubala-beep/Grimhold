@@ -45,10 +45,27 @@ func _spawn(id: int, item: String, n: int, pos: Vector3, manual: bool) -> void:
 	d.collision_layer = Tuning.L_ITEM
 	d.collision_mask = 0
 	d.position = pos
-	d.vis = Grey.box(d, Vector3.ONE * 0.32, Vector3(0, 0.45, 0), Grey.flat(Items.DB[item].color, 0.6))
+	if item == "rawhide":
+		d.vis = _hide_roll(d)
+	else:
+		d.vis = Grey.box(d, Vector3.ONE * 0.32, Vector3(0, 0.45, 0), Grey.flat(Items.DB[item].color, 0.6))
 	Grey.col_box(d, Vector3.ONE * 0.7, Vector3(0, 0.4, 0))
 	add_child(d)
 	all[id] = d
+
+
+## A rolled pelt with pale cut edges and two leather ties.
+func _hide_roll(drop: Drop) -> MeshInstance3D:
+	var leather := Grey.flat(Items.DB.rawhide.color, 0.32)
+	var ties := Grey.flat(Color("543126"))
+	var edge := Grey.flat(Color("efc185"), 0.25)
+	var roll := Grey.cyl(drop, 0.125, 0.119, 0.46, Vector3.UP * 0.45, leather, 9)
+	roll.rotation.z = 1.24
+	for side in [-1, 1]:
+		Grey.cyl(roll, 0.13, 0.13, 0.038, Vector3.UP * side * 0.115, ties, 9)
+		Grey.cyl(roll, 0.095, 0.095, 0.012, Vector3.UP * side * 0.23, edge, 9)
+		Grey.cyl(roll, 0.053, 0.053, 0.014, Vector3.UP * side * 0.232, ties, 8)
+	return roll
 
 
 @rpc("any_peer", "call_local", "reliable")

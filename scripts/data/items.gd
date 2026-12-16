@@ -65,6 +65,8 @@ static var DB: Dictionary = _build()
 static func _build() -> Dictionary:
 	var db := {
 		"wood": {"name": "Drewno", "kind": "mat", "stack": 50, "icon": "log", "color": Color("a9794a")},
+		"rawhide": {"name": "Surowa skóra", "kind": "mat", "stack": 50, "icon": "rawhide", "color": Color("c4885c"),
+			"desc": "Z jeleni na skraju lasu i dzików w zagajnikach."},
 		"hardwood": {"name": "Twarde drewno", "kind": "mat", "stack": 50, "icon": "hardwood", "color": Color("c5844f"),
 			"desc": "Rdzeń rozłożystego dębu o złotozielonej koronie."},
 		"resin": {"name": "Żywica", "kind": "mat", "stack": 50, "icon": "resin", "color": Color("f5ac37"),

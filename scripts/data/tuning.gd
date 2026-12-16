@@ -26,6 +26,7 @@ const L_PLAYER := 4
 const L_ENEMY := 8
 const L_RES := 16
 const L_ITEM := 32
+const L_WILDLIFE := 64
 
 
 ## Permanent currency paid when the run ends. Small consolation prize for night 0.

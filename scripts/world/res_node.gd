@@ -33,7 +33,7 @@ var _vis := Node3D.new()
 var _stone_shape: ConcavePolygonShape3D
 var _size := 1.0
 var _trunk := 5.0
-var _mark := Node3D.new()
+var _mark: Node3D
 var _pulse: Tween
 
 
@@ -81,6 +81,7 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 
 
 func _build_mark() -> void:
+	_mark = Node3D.new()
 	_vis.add_child(_mark)
 	_mark.hide()
 	var wood := kind == "tree"
@@ -147,6 +148,8 @@ func on_weak(at: Vector3) -> bool:
 
 func set_weak(w: Vector2) -> void:
 	weak = w
+	if not _mark:
+		return
 	if _pulse:
 		_pulse.kill()
 	if not w.is_finite() or not alive:
