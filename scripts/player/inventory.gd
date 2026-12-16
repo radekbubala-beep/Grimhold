@@ -451,10 +451,8 @@ func req_craft(id: String) -> void:
 	if not _allowed():
 		return
 	var r := Recipes.find(id)
-	if r.is_empty() or Items.DB[id].get("cls", player.cls) != player.cls or (r.has("node") and not player.knows(r.node)):
-		return
 	var src := sources()
-	if not station_near(r.station) or not ItemBox.can_pay(src, r.cost):
+	if not Recipes.available(r, player, src):
 		Game.inst.toast_to(player.pid, "Nie można teraz tego wytworzyć")
 		return
 	ItemBox.pay(src, r.cost)

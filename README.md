@@ -601,20 +601,19 @@ przeciwnika walczącego wręcz na 0,6 s.
   - Inni gracze widzą, co trzymasz. Miecz, topór, wielki miecz i tarcza są na razie z brył (`ToolProps`), każde w uchwycie
     swojej dłoni (`grip_R` / `grip_L`), z palcami zaciśniętymi na trzonku. **Do zrobienia:** modele broni i tarcz oraz
     animacje oburęczne i ciosy lewą ręką.
-- **Zbroja z pięciu części (13.12.2026).** Hełm, napierśnik, rękawice, spodnie i buty zakłada się osobno, w pięciu
-  rodzajach: podróżny, skórzany, kolczy, zmierzchu, pierwszego strażnika. **Każda część daje tylko pancerz (mniej
-  obrażeń) i życie**, bez innych cech. Cały komplet daje 5 / 12 / 22 / 32 / 42% mniej obrażeń i 8 / 15 / 25 / 35 / 50 życia,
-  a części dzielą to tak: napierśnik 35%, spodnie 25%, hełm 15%, buty 13%, rękawice 12%. Części różnych rodzajów po prostu
-  się sumują. **Bonus kompletu ma tylko wojownik i jest mały:** pięć części jednego rodzaju (od skórzanego w górę) to
-  dodatkowe 5% mniej obrażeń. Podróżne części robi się ręcznie z włókna, skórzane w warsztacie, kolcze i zmierzchu w
-  kuźni; komplet kosztuje około ćwierć więcej niż dawny pancerz z jednej sztuki. Części pierwszego strażnika są tylko w
-  nagrodach o świcie.
+- **Cztery części pancerza.** Głowa, korpus, dłonie i nogi z obuwiem. Nogi i buty zajmują jeden slot
+  i dają razem 38% ochrony kompletu. Strój podróżny daje 5% redukcji obrażeń i 8 punktów życia.
+  Tabele przewidują pięć stopni (szary, zielony, niebieski, fioletowy i legendarny). W grze działa tylko szary.
+- **Rzemiosło.** Ręcznie powstają siekiera, kilof i młotek. Warsztat służy do szycia stroju i wyrobu
+  łuku, strzał, kostura i tarczy. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
+  Lista uwzględnia klasę, odblokowania, stanowiska w promieniu 5 m oraz materiały w plecaku i skrzyniach
+  w promieniu 12 m. Host sprawdza te warunki ponownie przy wytwarzaniu.
 - **Pancerz widać w interfejsie, a nie na modelu (12.12.2026).** Osobny model postaci na każdy pancerz to za dużo pracy, a
   dodatki na ciele (hełm, naramienniki) gryzłyby się ze skinami. Dlatego model klasy zostaje zawsze ten sam, a pancerz to
   **ikona noszonego napierśnika w kolorze jego rzadkości**: płaszcz z kapturem (strój podróżny), skórzany kaftan, kolczuga,
   napierśnik zmierzchu z naramiennikami i napierśnik pierwszego strażnika z koroną. Ikona stoi przy pasku życia (nad paskiem
   łączna redukcja obrażeń i dopisek „komplet”), na liście drużyny i nad głową innych graczy, nad nickiem (bez pancerza sam
-  nick). Pozostałe części mają własne ikony (hełm, rękawice, spodnie, buty). Pierwsza wersja z kolorową ramką paska i
+  nick). Pozostałe części mają własne ikony (hełm, rękawice, spodnie z butami). Pierwsza wersja z kolorową ramką paska i
   tarczą z cyfrą wyglądała zbyt zabawkowo, więc odpadła.
   Skórka to inne kolory i części tego samego modelu (`Skins`), a ikona i narzędzia działają na niej same.
 - **Narzędzie w dłoni.** Inni gracze widzą, co trzymasz: siekierę, kilof, młotek albo broń. Narzędzie trafia do prawej
@@ -640,7 +639,7 @@ przeciwnika walczącego wręcz na 0,6 s.
 | LMB, RMB | attack (or use the tool; two weapons take turns), class secondary: block with a shield or parry / aim / fireball |
 | Q, R, F | abilities (R rotates while placing a piece) |
 | E | interact, pick up; hold to revive a team mate |
-| Tab | inventory, worn equipment (two hands, five armour pieces) and crafting |
+| Tab | inventory, worn equipment (two hands, four armour pieces) and crafting |
 | K | mastery tree of your class: spend points earned during the run |
 | Hammer: LMB / RMB | place / build menu. R or wheel turns by 90°, Alt places freely (wheel: 15°), X dismantles |
 | Esc | close a screen, pause (solo) |

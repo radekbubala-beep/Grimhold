@@ -485,7 +485,7 @@ func _objective_text(g: Game, me: Player) -> String:
 			if me.cls == "archer" and me.act.arrows() < 20:
 				return _gather_text(me, "arrow")
 			if me.cls == "mage" and me.inv.box.count("potion_mana") == 0:
-				return "Zioła i włókno to mikstury many: zrób kilka przed nocą [Tab], pijesz je klawiszem [C]."
+				return "Przy stole alchemicznym zrób mikstury many z ziół i włókna [Tab]. Wypij miksturę [C]."
 			if g.structures.all.size() > 1:
 				return "Otocz artefakt murem, zanim zapadnie zmrok. [Tab] rzemiosło."
 			if me.inv.box.count("wood") < 8:
@@ -504,7 +504,10 @@ static func armor_text(inv: PlayerInventory) -> String:
 
 
 func _gather_text(me: Player, id: String) -> String:
-	var cost: Dictionary = Recipes.find(id).cost
+	var recipe := Recipes.find(id)
+	if not me.inv.station_near(recipe.station):
+		return "Zbuduj lub znajdź stanowisko (%s), aby wytworzyć %s." % [Parts.STATION_NAMES[recipe.station], Items.get_name_of(id)]
+	var cost: Dictionary = recipe.cost
 	var src := me.inv.sources()
 	if ItemBox.can_pay(src, cost):
 		return "Otwórz [Tab] i wytwórz: %s." % Items.get_name_of(id)

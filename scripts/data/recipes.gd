@@ -13,11 +13,12 @@ static func _build() -> Array:
 		{"id": "axe", "n": 1, "station": "", "cost": {"wood": 5, "stone": 4}},
 		{"id": "pick", "n": 1, "station": "", "cost": {"wood": 5, "stone": 5}},
 		{"id": "hammer", "n": 1, "station": "", "cost": {"wood": 4, "stone": 3}},
-		{"id": "sword_0", "n": 1, "station": "", "cost": {"wood": 5, "stone": 6}},
-		{"id": "bow_0", "n": 1, "station": "", "cost": {"wood": 8, "fiber": 6}},
-		{"id": "staff_0", "n": 1, "station": "", "cost": {"wood": 8, "stone": 4}},
-		{"id": "arrow", "n": 10, "station": "", "cost": {"wood": 2, "stone": 1, "fiber": 1}},
-		{"id": "potion_mana", "n": 1, "station": "", "cost": {"herb": 1, "fiber": 2}},
+		# Station equipment and supplies.
+		{"id": "sword_0", "n": 1, "station": "forge", "cost": {"wood": 5, "stone": 6}},
+		{"id": "bow_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "fiber": 6}},
+		{"id": "staff_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "stone": 4}},
+		{"id": "arrow", "n": 10, "station": "workbench", "cost": {"wood": 2, "stone": 1, "fiber": 1}},
+		{"id": "potion_mana", "n": 1, "station": "alchemy", "cost": {"herb": 1, "fiber": 2}},
 		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 4}},
 		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 3, "fiber": 3}},
 		{"id": "bomb", "n": 2, "station": "alchemy", "node": "bomb", "cost": {"stone": 4, "fiber": 3, "herb": 2}},
@@ -25,10 +26,10 @@ static func _build() -> Array:
 		{"id": "phoenix", "n": 1, "station": "alchemy", "node": "phoenix", "cost": {"herb": 8, "crystal": 6}},
 		{"id": "hook", "n": 1, "station": "workbench", "node": "hook", "cost": {"wood": 6, "fiber": 12, "iron": 3}},
 	]
-	# Warrior weapons made by hand; the greatsword takes more of everything, the shield is mostly wood.
-	out.append({"id": "waraxe_0", "n": 1, "station": "", "cost": {"wood": 5, "stone": 6}})
-	out.append({"id": "shield_0", "n": 1, "station": "", "cost": {"wood": 8, "fiber": 3}})
-	out.append({"id": "greatsword_0", "n": 1, "station": "", "cost": {"wood": 6, "stone": 10}})
+	# Warrior weapons; the greatsword takes more of everything, the shield is mostly wood.
+	out.append({"id": "waraxe_0", "n": 1, "station": "forge", "cost": {"wood": 5, "stone": 6}})
+	out.append({"id": "shield_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "fiber": 3}})
+	out.append({"id": "greatsword_0", "n": 1, "station": "forge", "cost": {"wood": 6, "stone": 10}})
 	for line: String in Items.LINES:
 		var k: float = {"greatsword": 1.5}.get(line, 1.0)
 		var tiers: Array = [{"wood": 16, "fiber": 10}, {"iron": 12, "wood": 12}, {"iron": 14, "crystal": 10}]
@@ -37,7 +38,7 @@ static func _build() -> Array:
 		for r in 3:
 			out.append({"id": "%s_%d" % [line, r + 1], "n": 1, "station": "workbench" if r == 0 else "forge", "cost": _scaled(tiers[r], k)})
 	# Armour: a whole set costs about a quarter more than the one-piece armour did; each piece pays its share.
-	var sets: Array = [["", {"fiber": 14, "wood": 4}], ["workbench", {"fiber": 20, "wood": 10}],
+	var sets: Array = [["workbench", {"fiber": 14, "wood": 4}], ["workbench", {"fiber": 20, "wood": 10}],
 		["forge", {"iron": 18, "fiber": 12}], ["forge", {"iron": 20, "crystal": 10}]]
 	for slot: String in Items.ARMOR_SLOTS:
 		for r in sets.size():
@@ -52,11 +53,16 @@ static func _scaled(cost: Dictionary, k: float) -> Dictionary:
 	return out
 
 
-## Recipes a player can use: weapons of other classes and locked recipes are hidden. A class with weapons for both hands
-## (the warrior) sees each of them.
+## The host rechecks the same conditions when a request arrives.
+static func available(r: Dictionary, p: Player, sources: Array) -> bool:
+	return not r.is_empty() and Items.DB.has(r.id) and Items.DB[r.id].get("cls", p.cls) == p.cls \
+		and (not r.has("node") or p.knows(r.node)) and p.inv.station_near(r.station) \
+		and ItemBox.can_pay(sources, r.cost)
+
+
 static func for_player(p: Player) -> Array:
-	return LIST.filter(func(r: Dictionary) -> bool:
-		return Items.DB[r.id].get("cls", p.cls) == p.cls and (not r.has("node") or p.knows(r.node)))
+	var sources := p.inv.sources()
+	return LIST.filter(func(r: Dictionary) -> bool: return available(r, p, sources))
 
 
 static func find(id: String) -> Dictionary:

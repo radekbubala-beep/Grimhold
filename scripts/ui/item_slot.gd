@@ -5,7 +5,7 @@ extends Control
 
 const PX := 72.0
 const EMPTY_ICONS := {"main": "sword", "off": "shield", "helm": "helm", "chest": "armor_1", "hands": "hands",
-	"legs": "legs", "boots": "boots"}
+	"legs": "legs"}
 
 var box_id := -1  ## -1 = own inventory, PlayerInventory.GEAR = worn equipment, otherwise chest sid
 var index := 0

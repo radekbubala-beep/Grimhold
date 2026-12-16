@@ -3,7 +3,7 @@ class_name Items
 
 const RARITY_NAMES: Array[String] = ["Zwykły", "Niezwykły", "Rzadki", "Epicki", "Legendarny"]
 const RARITY_COLORS: Array[Color] = [
-	Color("b9b3a6"), Color("7fae5c"), Color("5b8fd6"), Color("a56be0"), Color("e0912f"),
+	Color("b8b8b8"), Color("7fae5c"), Color("5b8fd6"), Color("a56be0"), Color("e0912f"),
 ]
 ## Damage multiplier of a weapon per rarity.
 const WEAPON_POWER: Array[float] = [1.0, 1.25, 1.55, 1.9, 2.3]
@@ -38,25 +38,25 @@ const SHIELD_BLOCK: Array[float] = [0.8, 0.84, 0.87, 0.9, 0.92]
 const PARRY := 0.5
 const PARRY_COST := 1.5
 
-## Armour: five pieces, each worn on its own. A piece gives only damage reduction and health. A full set gives
+## Armour: four pieces, each worn on its own. A piece gives only damage reduction and health. A full set gives
 ## ARMOR_POWER and ARMOR_HP of its tier, split between the pieces by SHARE; pieces of different tiers simply add up.
-const ARMOR_SLOTS: Array[String] = ["helm", "chest", "hands", "legs", "boots"]
+const ARMOR_SLOTS: Array[String] = ["helm", "chest", "hands", "legs"]
 ## Everything a player wears, in the order of the equipment slots on the [Tab] screen.
-const GEAR_SLOTS: Array[String] = ["main", "off", "helm", "chest", "hands", "legs", "boots"]
+const GEAR_SLOTS: Array[String] = ["main", "off", "helm", "chest", "hands", "legs"]
 const SLOT_NAMES := {"main": "Prawa ręka", "off": "Lewa ręka", "helm": "Hełm", "chest": "Napierśnik", "hands": "Rękawice",
-	"legs": "Spodnie", "boots": "Buty"}
-const SHARE := {"helm": 0.15, "chest": 0.35, "hands": 0.12, "legs": 0.25, "boots": 0.13}
+	"legs": "Nogi i buty"}
+const SHARE := {"helm": 0.15, "chest": 0.35, "hands": 0.12, "legs": 0.38}
 const ARMOR_POWER: Array[float] = [0.05, 0.12, 0.22, 0.32, 0.42]
 const ARMOR_HP: Array[float] = [8.0, 15.0, 25.0, 35.0, 50.0]
-## Warrior only: all five pieces of one tier (from Skórzany up) stop this much more.
+## Warrior only: all four pieces of one tier (from Skórzany up) stop this much more.
 const SET_BONUS := 0.05
 const SET_NAMES: Array[String] = ["Podróżny", "Skórzany", "Kolczy", "Zmierzchu", "Pierwszego strażnika"]
 const ARMOR_NAMES := {
 	"helm": ["Kaptur podróżny", "Skórzany kaptur", "Kolczy czepiec", "Hełm zmierzchu", "Koronowany hełm strażnika"],
 	"chest": ["Kaftan podróżny", "Skórzany kaftan", "Kolczuga", "Napierśnik zmierzchu", "Napierśnik pierwszego strażnika"],
 	"hands": ["Rękawice podróżne", "Skórzane rękawice", "Kolcze rękawice", "Rękawice zmierzchu", "Rękawice pierwszego strażnika"],
-	"legs": ["Spodnie podróżne", "Skórzane spodnie", "Kolcze nogawice", "Nagolenniki zmierzchu", "Nagolenniki pierwszego strażnika"],
-	"boots": ["Buty podróżne", "Skórzane buty", "Okute buty", "Trzewiki zmierzchu", "Trzewiki pierwszego strażnika"],
+	"legs": ["Spodnie i buty podróżne", "Skórzane spodnie", "Kolcze nogawice", "Nagolenniki zmierzchu", "Nagolenniki pierwszego strażnika"],
+
 }
 
 static var DB: Dictionary = _build()
@@ -154,6 +154,9 @@ static func armor_of(slot: String, r: int) -> float:
 
 
 static func hp_of(slot: String, r: int) -> int:
+	# Assign the rounding remainder to the combined piece at every rarity.
+	if slot == "legs":
+		return int(ARMOR_HP[r]) - hp_of("helm", r) - hp_of("chest", r) - hp_of("hands", r)
 	return roundi(ARMOR_HP[r] * SHARE[slot])
 
 

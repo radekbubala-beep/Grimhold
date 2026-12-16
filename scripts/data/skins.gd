@@ -53,7 +53,10 @@ static func paint(root: Node, cls: String, id: String, only: Array = []) -> void
 	var colors: Dictionary = skin.colors
 	var hide: Array = skin.get("hide", [])
 	for mi: MeshInstance3D in parts(root):
+		# Keep separate materials and rigging, but dress both meshes together.
 		var slot := slot_of(mi)
+		if slot == "boots":
+			slot = "legs"
 		mi.visible = slot not in hide and (only.is_empty() or slot in only)
 		for s in mi.mesh.get_surface_count():
 			var base := mi.mesh.surface_get_material(s) as BaseMaterial3D

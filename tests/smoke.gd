@@ -284,6 +284,7 @@ func _tree_run() -> void:
 		await frames(1)
 		top = maxf(top, p.global_position.y)
 	ok(top > 4.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
+	g.structures.place("alchemy", p.global_position + Vector3.RIGHT * 3, 0.0)
 	p.inv.req_craft.rpc_id(1, "potion_mana")
 	p.mana = 10.0
 	var flasks := p.inv.box.count("potion_mana")
@@ -625,6 +626,9 @@ func _bare_run(cls: String) -> void:
 	await secs(0.5)
 	ok(is_equal_approx(e.hp, e.max_hp - 8.0), "piesci bija za 8")
 	var line := Items.weapon_line(cls) + "_0"
+	var manual := Recipes.for_player(p).map(func(r: Dictionary) -> String: return r.id)
+	ok(manual == ["axe", "pick", "hammer"], "tylko trzy narzedzia bez stanowisk")
+	g.structures.place("forge" if cls == "warrior" else "workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
 	for id: String in ["axe", "pick", "hammer", line]:
 		p.inv.req_craft.rpc_id(1, id)
 	await frames(2)
@@ -896,7 +900,10 @@ func _input_run() -> void:
 	for id: String in ["wood", "stone", "fiber"]:
 		p.inv.give(id, 2, false)
 	p.inv.req_craft.rpc_id(1, "arrow")
-	ok(p.inv.box.count("arrow") == 10, "strzaly robi sie w rece")
+	ok(p.inv.box.count("arrow") == 0, "host odrzuca strzaly bez warsztatu")
+	g.structures.place("workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
+	p.inv.req_craft.rpc_id(1, "arrow")
+	ok(p.inv.box.count("arrow") == 10, "strzaly powstaja w warsztacie")
 	p.hp = 20.0
 	await tap(KEY_5)
 	ok(p.hp == 80.0 and p.inv.box.count("potion_hp") == 1, "5: mikstura leczy")

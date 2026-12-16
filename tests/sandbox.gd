@@ -717,9 +717,13 @@ func _hands(g: Game, t: Devtools, p: Player) -> void:
 	t.arm("sword", "shield", 0)
 	await frames(2)
 	ok(p.inv.has_shield() and not p.inv.dual() and p.view.built_for == ["sword_0", "shield_0"], "przycisk: miecz i tarcza w rekach")
-	var made := Recipes.for_player(p).map(func(r: Dictionary) -> String: return r.id)
-	ok(["waraxe_0", "shield_0", "greatsword_0", "helm_0", "boots_3"].all(func(id: String) -> bool: return id in made),
-		"wojownik ma przepisy na topor, tarcze, wielki miecz i kazda czesc zbroi")
+	ok(Items.ARMOR_SLOTS == ["helm", "chest", "hands", "legs"] and not Items.DB.has("boots_0"), "cztery sloty")
+	for tier in Items.RARITY_NAMES.size():
+		var total := 0
+		for piece in Items.ARMOR_SLOTS:
+			total += Items.hp_of(piece, tier)
+		ok(total == Items.ARMOR_HP[tier], "zycie kompletu %d" % tier)
+	ok(Recipes.find("sword_0").station == "forge" and Recipes.find("legs_0").station == "workbench", "stanowiska")
 	# Two axes: the hands take turns, each swing quicker than one axe.
 	t.arm("waraxe", "waraxe", 0)
 	await frames(2)

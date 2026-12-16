@@ -109,15 +109,13 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 				var x := 0.35 + i * 0.1
 				line.call([x, 0.44, x, 0.16 + absf(i - 1.5) * 0.05], c, 1.2)
 			line.call([0.31, 0.62, 0.14, 0.42], c, 1.3)
-		"legs":  # Trousers with a belt.
+		"legs":  # Trousers and boots.
 			poly.call([0.26, 0.12, 0.74, 0.12, 0.8, 0.9, 0.56, 0.9, 0.5, 0.42, 0.44, 0.9, 0.2, 0.9])
 			line.call([0.26, 0.21, 0.74, 0.21], dark, 1.2)
 			line.call([0.24, 0.8, 0.44, 0.8], dark, 0.8)
 			line.call([0.56, 0.8, 0.76, 0.8], dark, 0.8)
-		"boots":  # A tall boot.
-			poly.call([0.3, 0.12, 0.56, 0.12, 0.56, 0.6, 0.84, 0.7, 0.88, 0.86, 0.3, 0.86])
-			poly.call([0.27, 0.1, 0.59, 0.1, 0.59, 0.24, 0.27, 0.24], dark)
-			line.call([0.28, 0.88, 0.9, 0.88], dark, 1.3)
+			poly.call([0.24, 0.68, 0.44, 0.68, 0.44, 0.94, 0.1, 0.94, 0.1, 0.84, 0.22, 0.8], dark)
+			poly.call([0.56, 0.68, 0.76, 0.68, 0.78, 0.8, 0.9, 0.84, 0.9, 0.94, 0.56, 0.94], dark)
 		"waraxe":  # Bearded battle axe with a spike behind.
 			line.call([0.2, 0.9, 0.66, 0.14], dark, 1.4)
 			poly.call([0.54, 0.3, 0.68, 0.12, 0.9, 0.22, 0.94, 0.58, 0.74, 0.64, 0.62, 0.46])

@@ -1,7 +1,7 @@
 class_name InventoryScreen
 extends Control
 ## [Tab]: equipment, slots, an optional chest and instant crafting. The worn equipment is a row of slots for the two
-## hands and a row for the five armour pieces; items are dragged onto them or put on with a right click.
+## hands and a row for the four armour pieces; items are dragged onto them or put on with a right click.
 
 var chest := -1
 var _slots: GridContainer
@@ -129,7 +129,7 @@ func refresh() -> void:
 		s.queue_redraw()
 	var inv := Game.inst.me().inv
 	# Rebuild the lists only when something they show has changed.
-	var key := str([inv.gear, inv.sources().map(func(b: ItemBox) -> Array: return b.slots),
+	var key := str([inv.player.cls, inv.gear, inv.sources().map(func(b: ItemBox) -> Array: return b.slots),
 		Parts.STATION_NAMES.keys().map(inv.station_near)])
 	if key == _crafted_key:
 		return
@@ -161,27 +161,25 @@ func _fill_recipes(inv: PlayerInventory) -> void:
 		c.queue_free()
 	var src := inv.sources()
 	var all := Recipes.for_player(inv.player)
+	if all.is_empty():
+		_recipes.add_child(UI.label("Brak dostępnych receptur", 18, UI.DIM))
 	for station: String in Parts.STATION_NAMES:
 		var here := all.filter(func(r: Dictionary) -> bool: return r.station == station)
 		if here.is_empty():
 			continue
-		var near := inv.station_near(station)
-		var head := UI.hbox(_recipes, 10)
-		head.add_child(UI.label(Parts.STATION_NAMES[station], 20, UI.EMBER if near else UI.DIM, true))
-		if not near:
-			head.add_child(UI.label("podejdź bliżej albo zbuduj", 15, UI.DIM))
+		_recipes.add_child(UI.label(Parts.STATION_NAMES[station], 20, UI.EMBER, true))
 		for r: Dictionary in here:
-			_recipe_row(inv, r, src, near)
+			_recipe_row(inv, r, src)
 
 
-func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array, near: bool) -> void:
+func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array) -> void:
 	var it: Dictionary = Items.DB[r.id]
 	var h := UI.hbox(_recipes, 12)
-	h.add_child(IconRect.make(it.icon, 40, it.color if near else Color(it.color, 0.4)))
+	h.add_child(IconRect.make(it.icon, 40, it.color))
 	var v := UI.vbox(h, 2)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
 	var name_row := UI.hbox(v, 8)
-	name_row.add_child(UI.label(it.name + (" ×%d" % r.n if r.n > 1 else ""), 18, UI.BONE if near else UI.DIM))
+	name_row.add_child(UI.label(it.name + (" ×%d" % r.n if r.n > 1 else ""), 18, UI.BONE))
 	name_row.add_child(UI.label(it.get("desc", ""), 14, UI.DIM))
 	var costs := UI.hbox(v, 6)
 	for id: String in r.cost:
@@ -189,7 +187,6 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array, near: bool) ->
 		costs.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
 		costs.add_child(UI.label("%d/%d %s" % [have, r.cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= r.cost[id] else UI.BLOOD.lightened(0.2)))
 	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id))
-	b.disabled = not near or not ItemBox.can_pay(src, r.cost)
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = FOCUS_NONE
 	h.add_child(b)
