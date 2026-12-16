@@ -97,6 +97,10 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 	_fill.material_override = material
 	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fill)
+	var cover := preload("res://scripts/world/understory.gd").new()
+	cover.name = "Understory"
+	cover.build(self, match_seed, resources, _texture)
+	add_child(cover)
 
 
 func watch_foundations(structures: Structures) -> void:
@@ -108,7 +112,7 @@ func watch_foundations(structures: Structures) -> void:
 ## Only the local rectangle is repainted. Batch simultaneous changes into one upload.
 func _stamp(node: Node, direction: int) -> void:
 	var s := node as Structure
-	if not s or s.position.y >= 0.25 or s.def().cat != 0:
+	if not s or s.position.y >= 0.25:
 		return
 	var center := Vector2(s.position.x, s.position.z)
 	var size: Vector3 = s.def().size

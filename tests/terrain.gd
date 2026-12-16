@@ -36,6 +36,24 @@ func _run() -> void:
 	expected.merge(World.LITTER)
 	ok(counts == expected, "resource counts " + str(counts))
 	ok(misses == 0 and high > 0, "resource height mismatches %d, raised %d" % [misses, high])
+	var cover := ground.get_node("Understory")
+	var pickups := world.nodes.filter(func(n: ResNode) -> bool: return not n.is_big())
+	var crowded := 0
+	# The headless renderer returns identity for MultiMesh transforms.
+	var sample := preload("res://scripts/world/understory.gd").new()
+	sample._scatter(ground, 452, world.nodes)
+	var root: Vector3 = sample._groups[sample.FERN][0].origin
+	for group: Array in sample._groups.values():
+		for xf: Transform3D in group:
+			var p := xf.origin
+			p.y = 0
+			if p.length() < World.START_CLEAR:
+				crowded += 1
+			for pickup: ResNode in pickups:
+				if p.distance_squared_to(pickup.position * Vector3(1, 0, 1)) < 0.88 ** 2:
+					crowded += 1
+	ok(cover.get_child_count() == 8 and sample._groups.size() == 8 and crowded == 0, "eight batches clear of spawn and hand pickups " + str(crowded))
+	sample.free()
 	var contacts := 0
 	var branch: ResNode
 	var textures := {}
@@ -107,6 +125,14 @@ func _run() -> void:
 	var roof_id := game.structures.place("flat_roof", site + Vector3.UP * Parts.STOREY, 0.0)
 	ok(_wear(ground, site) == 0, "upper storey does not wear the soil")
 	game.structures.remove(roof_id)
+	var fern := cover.get_node("Fern") as MultiMeshInstance3D
+	var bench := game.structures.place("workbench", root, PI / 4)
+	await frames(3)
+	var mask: ImageTexture = fern.material_override.get_shader_parameter("wear")
+	ok(mask == ground._texture and _wear(ground, root) == 64, "rotated workbench masks the fern")
+	game.structures.remove(bench)
+	await frames(24)
+	ok(_wear(ground, root) == 0, "demolishing the workbench uncovers the fern")
 	print("RESULT ", _checks, " checks, ", _fails, " failed")
 	get_tree().quit(_fails)
 

@@ -123,6 +123,11 @@ przeciwnika walczącego wręcz na 0,6 s.
   ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
   `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Przy celowaniu z narzędziem w torbie nie ma żadnego
   napisu (tylko bez siekiery/kilofa podpowiedź „wytwórz [Tab]”); trafienie w znak sypie złotymi iskrami i brzmi wyżej.
+- **Poszycie starego lasu (16.12.2026).** Wokół drzew i skał rosną nieregularne kępy traw, paprocie,
+  niskie krzewy, grzyby i mech. Pod koronami leżą liście i drobne, ciemne gałązki. Wiatr lekko porusza
+  źdźbłami i liśćmi. Polana startowa i miejsca przy przedmiotach do zebrania pozostają wolne.
+  Dekoracje nie mają kolizji. Znikają pod konstrukcjami przy ziemi i wracają po rozbiórce.
+  Osiem grup MultiMesh zachowuje te same modele podczas oddalania kamery.
 - **Leśne podłoże F+C (14.12.2026).** Przygaszoną trawę, mech i ziemię łączą nieregularne przejścia.
   Pod drzewami przeważa mech. Skały, fundamenty i wejścia odsłaniają ziemię. Po rozbiórce znikają tylko ślady
   usuniętych elementów. Pod uniesionymi krawędziami podłóg widać wąski nasyp. Kolizje zapewniają grunt i podłoga.
