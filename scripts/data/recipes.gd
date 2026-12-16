@@ -82,8 +82,9 @@ static func visible_to(r: Dictionary, p: Player) -> bool:
 		and (not r.has("node") or p.knows(r.node)) and p.inv.station_near(r.station)
 
 
-static func for_player(p: Player) -> Array:
-	return LIST.filter(func(r: Dictionary) -> bool: return visible_to(r, p))
+static func for_player(p: Player, station_sid := -1) -> Array:
+	var station := p.inv.station_at(station_sid)
+	return LIST.filter(func(r: Dictionary) -> bool: return r.station == station and visible_to(r, p))
 
 
 static func find(id: String) -> Dictionary:

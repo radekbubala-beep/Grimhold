@@ -4,6 +4,7 @@ extends Control
 ## hands and a row for the four armour pieces; items are dragged onto them or put on with a right click.
 
 var chest := -1
+var _station_sid := -1
 var _slots: GridContainer
 var _chest_col: VBoxContainer
 var _chest_grid: GridContainer
@@ -93,7 +94,8 @@ func box(which: int) -> ItemBox:
 	return Game.inst.structures.boxes.get(which)
 
 
-func open(chest_sid := -1) -> void:
+func open(chest_sid := -1, station_sid := -1) -> void:
+	_station_sid = station_sid
 	chest = chest_sid
 	_chest_col.get_parent().visible = chest >= 0
 	for c in _chest_grid.get_children():
@@ -128,9 +130,12 @@ func refresh() -> void:
 	for s in _gear_slots:
 		s.queue_redraw()
 	var inv := Game.inst.me().inv
+	if inv.station_at(_station_sid) == "invalid":
+		open(-1)
+		return
 	# Rebuild the lists only when something they show has changed.
 	var key := str([inv.player.cls, inv.gear, inv.sources().map(func(b: ItemBox) -> Array: return b.slots),
-		Parts.STATION_NAMES.keys().map(inv.station_near)])
+		_station_sid])
 	if key == _crafted_key:
 		return
 	_crafted_key = key
@@ -156,7 +161,7 @@ func _fill_recipes(inv: PlayerInventory) -> void:
 	for c in _recipes.get_children():
 		c.queue_free()
 	var src := inv.sources()
-	var all := Recipes.for_player(inv.player)
+	var all := Recipes.for_player(inv.player, _station_sid)
 	if all.is_empty():
 		_recipes.add_child(UI.label("Brak dostępnych receptur", 18, UI.DIM))
 	for station: String in Parts.STATION_NAMES:
@@ -188,7 +193,7 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array) -> void:
 		var have := ItemBox.total(src, id)
 		costs.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
 		costs.add_child(UI.label("%d/%d %s" % [have, cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= cost[id] else UI.BLOOD.lightened(0.2)))
-	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id))
+	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id, _station_sid))
 	b.disabled = not ItemBox.can_pay(src, cost)
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = FOCUS_NONE

@@ -18,6 +18,15 @@ func _ready() -> void:
 	_run()
 
 
+func _station_for(id: String) -> int:
+	var kind: String = Recipes.find(id).station
+	if kind != "":
+		for s: Structure in Game.inst.structures.all.values():
+			if s.def().get("station") == kind:
+				return s.sid
+	return -1
+
+
 func ok(cond: bool, what: String) -> void:
 	_checks += 1
 	if not cond:
@@ -215,7 +224,7 @@ func _tree_run() -> void:
 	g.structures.place("workbench", Vector3(2, 0, -1), 0.0)
 	await frames(3)
 	for id: String in ["bomb", "recall", "phoenix", "hook"]:
-		p.inv.req_craft.rpc_id(1, id)
+		p.inv.req_craft.rpc_id(1, id, _station_for(id))
 		ok(p.inv.box.count(id) > 0, "wytworzone: " + id)
 	built.portal.interact(p)
 	ok(p.global_position.distance_to(far.position) < 3.0, "portal przenosi")
@@ -285,7 +294,7 @@ func _tree_run() -> void:
 		top = maxf(top, p.global_position.y)
 	ok(top > 4.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
 	g.structures.place("alchemy", p.global_position + Vector3.RIGHT * 3, 0.0)
-	p.inv.req_craft.rpc_id(1, "potion_mana")
+	p.inv.req_craft.rpc_id(1, "potion_mana", _station_for("potion_mana"))
 	p.mana = 10.0
 	var flasks := p.inv.box.count("potion_mana")
 	await tap(KEY_C)
@@ -598,7 +607,7 @@ func _bare_run(cls: String) -> void:
 		await tap(KEY_E)
 		await frames(3)
 		ok(not n.alive and p.inv.box.count(ResNode.KINDS[kind].item) == 1, "E podnosi: " + ResNode.KINDS[kind].name)
-	p.inv.req_craft.rpc_id(1, "axe")
+	p.inv.req_craft.rpc_id(1, "axe", _station_for("axe"))
 	ok(p.inv.box.count("axe") == 0, "za malo materialow na siekiere")
 	g.hud._inventory._fill_recipes(p.inv)
 	var axe_button := recipe_button(g.hud._inventory._recipes, "axe")
@@ -633,7 +642,7 @@ func _bare_run(cls: String) -> void:
 	ok(manual == ["axe", "pick", "hammer"], "tylko trzy narzedzia bez stanowisk")
 	g.structures.place("forge" if cls == "warrior" else "workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
 	for id: String in ["axe", "pick", "hammer", line]:
-		p.inv.req_craft.rpc_id(1, id)
+		p.inv.req_craft.rpc_id(1, id, _station_for(id))
 	await frames(2)
 	ok(p.inv.has_tool("axe") and p.inv.has_tool("pick") and p.inv.has_tool("hammer"), "narzedzia z rzeczy z ziemi")
 	# Crafting now lowers the fists before raising the first weapon.
@@ -727,14 +736,14 @@ func _night_run() -> void:
 		if s != null and s.id in ["wood", "fiber"]:
 			p.inv.req_transfer.rpc_id(1, -1, i, chest)
 	ok(p.inv.box.count("wood") == 0 and g.structures.boxes[chest].count("wood") > 0, "przenoszenie do skrzyni")
-	p.inv.req_craft.rpc_id(1, "shield_0")
+	p.inv.req_craft.rpc_id(1, "shield_0", _station_for("shield_0"))
 	ok(p.inv.box.count("shield_0") == 1, "wytwarzanie tarczy pobiera materialy ze skrzyni")
 	g.structures.boxes[chest].add("iron_bar", 2)
 	g.structures.boxes[chest].add("resin", 1)
-	p.inv.req_craft.rpc_id(1, "sword_1")
+	p.inv.req_craft.rpc_id(1, "sword_1", _station_for("sword_1"))
 	ok(p.inv.box.count("sword_1") == 0, "bez kuzni nie ma miecza z kuzni")
 	var forge := g.structures.place("forge", p.position + Vector3.RIGHT * 3, 0.0)
-	p.inv.req_craft.rpc_id(1, "sword_1")
+	p.inv.req_craft.rpc_id(1, "sword_1", _station_for("sword_1"))
 	ok(p.inv.box.count("sword_1") == 1, "kuznia pobiera materialy ze skrzyni")
 	g.structures.remove(forge)
 	for i in p.inv.box.slots.size():
@@ -908,10 +917,10 @@ func _input_run() -> void:
 	mouse(MOUSE_BUTTON_LEFT, false)
 	for id: String in ["wood", "stone", "fiber"]:
 		p.inv.give(id, 2, false)
-	p.inv.req_craft.rpc_id(1, "arrow")
+	p.inv.req_craft.rpc_id(1, "arrow", _station_for("arrow"))
 	ok(p.inv.box.count("arrow") == 0, "host odrzuca strzaly bez warsztatu")
 	g.structures.place("workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
-	p.inv.req_craft.rpc_id(1, "arrow")
+	p.inv.req_craft.rpc_id(1, "arrow", _station_for("arrow"))
 	ok(p.inv.box.count("arrow") == 10, "strzaly powstaja w warsztacie")
 	p.hp = 20.0
 	await tap(KEY_5)

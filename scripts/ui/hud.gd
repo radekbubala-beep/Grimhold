@@ -217,9 +217,9 @@ func busy() -> bool:
 	return modal() or Engine.get_physics_frames() - _modal_frame < 4
 
 
-func open_inventory(chest_sid: int) -> void:
+func open_inventory(chest_sid: int, station_sid := -1) -> void:
 	Sfx.play("bag")
-	_inventory.open(chest_sid)
+	_inventory.open(chest_sid, station_sid)
 
 
 ## Mastery points earned during the run can be spent right away.

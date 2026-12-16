@@ -629,7 +629,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   z przenoszeniem reszty między trafieniami. Młotek naprawia 25% zamiast 20% za jednostkę surowca.
 - **Rzemiosło.** Ręcznie powstają kamienne narzędzia. Warsztat pozwala też wykonać podstawowy
   łuk, strzały, różdżkę i tarczę. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
-  Lista uwzględnia klasę, odblokowania i stanowiska w promieniu 5 m. Gdy w plecaku i skrzyniach
+  Pod [Tab] i przy skrzyni wytwarzasz ręcznie. Klawiszem [E] otwierasz wybrane stanowisko.
+  Widzisz tylko jego przepisy dostępne dla twojej klasy i odblokowań, nawet gdy obok stoją inne stacje.
+  Po oddaleniu się na 5 m wracasz do ręcznego wytwarzania. Gdy w plecaku i skrzyniach
   w promieniu 12 m brakuje materiałów, receptura pozostaje widoczna. Gra wyróżnia braki na czerwono
   i wyłącza przycisk „Wytwórz”. Host ponownie sprawdza warunki przy wytwarzaniu.
 - **Wygląd.** Każda część ubioru zmienia odpowiednie fragmenty modelu. Rękawy i rękawice

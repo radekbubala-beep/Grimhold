@@ -15,7 +15,7 @@ func _make(inv: PlayerInventory, id: String) -> void:
 			for i in missing:
 				_make(inv, mat)
 	ok(Recipes.available(r, inv.player, inv.sources()), "available " + id)
-	inv.req_craft(id)
+	inv.req_craft(id, _station_for(id))
 
 
 func _appearance(body: ClassBody, untouched_only := false) -> Dictionary:
@@ -37,6 +37,15 @@ func _run() -> void:
 		var inv := p.inv
 		for station in ["workbench", "forge", "alchemy"]:
 			game.structures.place(station, p.position + Vector3(0, 0, -3), 0.0)
+		for kind: String in Parts.STATION_NAMES:
+			var sid := -1 if kind == "" else _station_for({"workbench": "arrow", "forge": "iron_bar", "alchemy": "potion_hp"}[kind])
+			var rows := Recipes.for_player(p, sid)
+			ok(not rows.is_empty() and rows.all(func(r: Dictionary) -> bool: return r.station == kind), "isolated recipes " + kind)
+		inv.give("herb", 4)
+		inv.req_craft("potion_hp", _station_for("iron_bar"))
+		ok(inv.box.count("herb") == 4, "forge rejects alchemy with nearby table")
+		inv.req_craft("potion_hp", _station_for("potion_hp"))
+		ok(inv.box.count("potion_hp") == 1, "alchemy accepts potion")
 		var body := ClassBody.make(cls)
 		add_child(body)
 		var original := _appearance(body)
@@ -87,7 +96,7 @@ func _run() -> void:
 		if cls == "archer":
 			inv.give("leather", 1)
 			inv.give("cloth", 1)
-			inv.req_craft("archer_chest_0")
+			inv.req_craft("archer_chest_0", sid)
 			ok(inv.box.count("leather") == 0 and inv.box.count("cloth") == 0, "leather substitute")
 		await frames(4)
 	for id in Items.DB:

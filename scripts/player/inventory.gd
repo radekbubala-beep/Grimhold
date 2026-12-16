@@ -259,6 +259,15 @@ func sources() -> Array:
 	return out
 
 
+func station_at(sid: int) -> String:
+	if sid == -1:
+		return ""
+	var s: Structure = Game.inst.structures.all.get(sid)
+	if s == null or s.position.distance_to(player.global_position) >= Recipes.STATION_RANGE:
+		return "invalid"
+	return s.def().get("station", "invalid")
+
+
 func station_near(station: String) -> bool:
 	if station == "":
 		return true
@@ -449,12 +458,12 @@ func _vigor() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func req_craft(id: String) -> void:
+func req_craft(id: String, station_sid := -1) -> void:
 	if not _allowed():
 		return
 	var r := Recipes.find(id)
 	var src := sources()
-	if not Recipes.available(r, player, src):
+	if r.get("station", null) != station_at(station_sid) or not Recipes.available(r, player, src):
 		Game.inst.toast_to(player.pid, "Nie można teraz tego wytworzyć")
 		return
 	ItemBox.pay(src, Recipes.cost_for(r, src))

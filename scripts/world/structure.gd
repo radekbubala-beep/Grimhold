@@ -261,7 +261,7 @@ func interact(p: Player) -> void:
 			Game.inst.hud.open_inventory(sid)
 		_:
 			if def().has("station"):
-				Game.inst.hud.open_inventory(-1)
+				Game.inst.hud.open_inventory(-1, sid)
 
 
 ## Flames over tar, on every peer.
