@@ -154,6 +154,8 @@ przeciwnika walczącego wręcz na 0,6 s.
   Żelazo rozpoznasz po rdzawych żyłach i bryłkach rudy, a kryształ klątwy po świecących fioletowych szpicach.
   Każdy rodzaj skały, w tym klify na obrzeżach, ma sześć współdzielonych wariantów. Drobne detale znikają
   z daleka. Kolizje i znaki wydobycia korzystają z tych samych ścian skalnych. Układ zasobów pozostaje bez zmian.
+- **Sierść zwierząt.** Jelenie i dziki mają płynne cieniowanie i łagodne przejścia barw na tułowiu,
+  szyi, głowie i nogach. Poroże i szczecina zachowują wyrazistą sylwetkę przy oddalaniu kamery.
 - **Jelenie i dziki (16.12.2026).** Jelenie pasą się parami na obrzeżach lasu, a dziki ryją w ziemi
   bliżej drzew. Pierwszej pary dzików szukaj w jednym z najbliższych zagajników. Gdy dzik podniesie łeb,
   masz chwilę na dobiegnięcie do niego i cios zwykłym mieczem. Łucznik i mag mogą polować z dystansu.

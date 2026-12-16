@@ -46,7 +46,9 @@ func _solo(g: Game) -> void:
 		surfaces[mesh] = true
 		valid = valid and a.position.length() > World.START_CLEAR and not g.world.nav.is_point_solid(g.world.cell(a.position))
 		valid = valid and is_equal_approx(a.position.y, g.wildlife._ground.height_at(a.position))
-		valid = valid and mesh.get_surface_count() == 1 and mesh.surface_get_array_len(0) < 7500
+		valid = valid and mesh.get_surface_count() == 1 and mesh.surface_get_array_len(0) < 2500
+		var indices := mesh.surface_get_array_index_len(0)
+		valid = valid and indices > 0 and indices < 7500
 		valid = valid and mesh.get("_surfaces")[0].get("lods", []).is_empty()
 	ok(valid and surfaces.size() == 2, "free ground, shared single surfaces and no detail cuts")
 	var deer := herd[2]

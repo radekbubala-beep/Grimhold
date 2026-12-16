@@ -11,6 +11,7 @@ const COAT := Color("59443a")
 const MANE := Color("392f30")
 static var _cache := {}
 
+var _indices := PackedInt32Array()
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -56,6 +57,9 @@ func _build(boar: bool) -> ArrayMesh:
 		_leg(boar, i)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
+	for i in _normals.size():
+		_normals[i] = _normals[i].normalized()
+	arrays[Mesh.ARRAY_INDEX] = _indices
 	arrays[Mesh.ARRAY_VERTEX] = _points
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
@@ -72,73 +76,79 @@ func _build(boar: bool) -> ArrayMesh:
 	return mesh
 
 
-func _face(a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
-	var normal := (c - a).cross(b - a).normalized()
-	_points.append(a)
-	_points.append(b)
-	_points.append(c)
-	for i in 3:
-		_normals.append(normal)
-		_colors.append(tint)
-		_bones.append(_bone)
-		_weights.append(1.0)
-		for j in 3:
-			_bones.append(0)
-			_weights.append(0.0)
+func _vertex(point: Vector3, tint: Color) -> void:
+	_points.append(point)
+	_normals.append(Vector3.ZERO)
+	_colors.append(tint)
+	_bones.append_array(PackedInt32Array([_bone, 0, 0, 0]))
+	_weights.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
 
 
-## Sections are (x, y, vertical radius, half width). A pale underside and
-## darker ridge wrap around the volume, with small changes at each facet.
-func _profile(rows: Array, coat: Color, belly: Color, z := 0.0, sides := 10) -> void:
-	var prev := PackedVector3Array()
+## Angle weighting keeps a diagonal across a quad from biasing the light.
+func _triangle(a: int, b: int, c: int) -> void:
+	var ab := _points[b] - _points[a]
+	var ac := _points[c] - _points[a]
+	var n := ac.cross(ab).normalized()
+	var alpha := ab.angle_to(ac)
+	var beta := (-ab).angle_to(ac - ab)
+	_normals[a] += n * alpha
+	_normals[b] += n * beta
+	_normals[c] += n * (PI - alpha - beta)
+	_indices.append_array(PackedInt32Array([a, b, c]))
+
+
+## Adjacent rings share both normals and pigment. Separate parts never
+## weld across joints, even when their vertices coincide in the rest pose.
+func _join(center: Vector3, sides: int, first: bool, last: bool) -> void:
+	var start := _points.size() - sides
+	var cap := start - 1 if first else _points.size()
+	if last:
+		_vertex(center, _colors[start])
+	for j in sides:
+		var a := start + j
+		var b := start + (j + 1) % sides
+		if first:
+			_triangle(cap, a, b)
+		else:
+			_triangle(a - sides, a, b)
+			_triangle(a - sides, b, b - sides)
+		if last:
+			_triangle(cap, b, a)
+
+
+## Sections are (x, y, vertical radius, half width).
+func _profile(rows: Array, coat: Color, belly: Color, z := 0.0, sides := 14) -> void:
 	for i in rows.size():
 		var r: Vector4 = rows[i]
 		var p := Vector3(r.x, r.y, z)
-		var ring := PackedVector3Array()
+		if i == 0:
+			_vertex(p, coat)
 		for j in sides:
 			var a := j * TAU / sides
-			ring.append(p + Vector3(0, cos(a) * r.z, sin(a) * r.w))
-		for j in sides:
-			var k := (j + 1) % sides
-			var h := cos((j + 0.5) * TAU / sides)
+			var h := cos(a)
 			var color := coat.lerp(belly, smoothstep(0.42, 0.96, -h))
-			color = color.darkened(maxf(0.0, h - 0.52) * 0.39 + 0.05 * sin(i * 19 + j * 7))
-			if i == 0:
-				_face(p, ring[j], ring[k], color)
-				continue
-			_face(prev[j], ring[j], ring[k], color)
-			_face(prev[j], ring[k], prev[k], color.darkened(0.04))
-			if i == rows.size() - 1:
-				_face(p, ring[k], ring[j], color)
-		prev = ring
+			color = color.darkened(maxf(0.0, h - 0.52) * 0.39)
+			_vertex(p + Vector3(0, h * r.z, sin(a) * r.w), color)
+		_join(p, sides, i == 0, i == rows.size() - 1)
 
 
 ## Tapered cross sections around a 3D centreline, with a continuous frame.
 func _tube(path: Array, radii: Array, coat: Color, tip: Color, sides := 6, width := 1.0) -> void:
-	var prev := PackedVector3Array()
 	var lateral := Vector3.BACK
 	for i in path.size():
 		var p: Vector3 = path[i]
+		if i == 0:
+			_vertex(p, coat)
 		var axis: Vector3 = (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
 		if absf(lateral.dot(axis)) > 0.97:
 			lateral = Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP
 		lateral = lateral.slide(axis).normalized()
 		var up := lateral.cross(axis)
-		var ring := PackedVector3Array()
+		var color := coat.lerp(tip, float(i) / (path.size() - 1))
 		for j in sides:
 			var a := j * TAU / sides
-			ring.append(p + (up * cos(a) + lateral * sin(a) * width) * float(radii[i]))
-		for j in sides:
-			var k := (j + 1) % sides
-			var color := coat.lerp(tip, float(i) / (path.size() - 1)).darkened(0.075 * (j % 3))
-			if i == 0:
-				_face(p, ring[j], ring[k], color)
-				continue
-			_face(prev[j], ring[j], ring[k], color)
-			_face(prev[j], ring[k], prev[k], color.darkened(0.035))
-			if i == path.size() - 1:
-				_face(p, ring[k], ring[j], tip)
-		prev = ring
+			_vertex(p + (up * cos(a) + lateral * sin(a) * width) * float(radii[i]), color)
+		_join(p, sides, i == 0, i == path.size() - 1)
 
 
 func _eye(p: Vector3, side: int, r: float) -> void:
@@ -204,7 +214,7 @@ func _boar() -> void:
 	_profile([Vector4(-0.623, 0.628, 0.122, 0.16), Vector4(-0.49, 0.636, 0.261, 0.243),
 		Vector4(-0.277, 0.623, 0.301, 0.28), Vector4(0.01, 0.649, 0.339, 0.323),
 		Vector4(0.246, 0.687, 0.366, 0.339), Vector4(0.429, 0.669, 0.335, 0.3),
-		Vector4(0.579, 0.636, 0.225, 0.204)], COAT, Color("89715b"), 0.0, 12)
+		Vector4(0.579, 0.636, 0.225, 0.204)], COAT, Color("89715b"), 0.0, 16)
 	for i in 12:
 		var x := -0.34 + 0.074 * i
 		var y := 0.98 - 0.36 * (x - 0.27) * (x - 0.27)
