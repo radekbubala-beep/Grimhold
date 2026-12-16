@@ -2,7 +2,7 @@ extends SceneTree
 ## Convert the interleaved triangles from kit.py to shared, indexed ArrayMeshes.
 func _init() -> void:
 	for file in DirAccess.get_files_at("res://build/kit"):
-		if not file.ends_with(".bin"):
+		if not file.ends_with(".bin") or file == "hammer_iron.bin":
 			continue
 		var data := FileAccess.get_file_as_bytes("res://build/kit/" + file).to_float32_array()
 		var mesh := ArrayMesh.new()

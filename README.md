@@ -4,9 +4,9 @@ Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwi
 
 ## Szary i zielony ekwipunek
 
-[Siedem par modeli w grze](art/kit/Grimhold.jpg) · [Siekiera](art/kit/axe.jpg) · [Kilof](art/kit/pick.jpg) · [Młotek](art/kit/hammer.jpg) · [Miecz](art/kit/sword.jpg) · [Tarcza](art/kit/shield.jpg) · [Łuk](art/kit/bow.jpg) · [Kostur](art/kit/staff.jpg)
+[Sześć par i uniwersalny młotek](art/kit/Grimhold.jpg) · [Siekiera](art/kit/axe.jpg) · [Kilof](art/kit/pick.jpg) · [Młotek](art/kit/hammer.jpg) · [Miecz](art/kit/sword.jpg) · [Tarcza](art/kit/shield.jpg) · [Łuk](art/kit/bow.jpg) · [Kostur](art/kit/staff.jpg)
 
-Szary sprzęt ma łupany kamień, nieregularne drewno i jasne wiązania z włókien. Zielony wyróżniają żelazne okucia, nity, równe drewno i skórzane uchwyty. Oba widoki korzystają z tych samych siatek w `models/kit`. Zmiana odległości nie przełącza ich na uproszczone wersje. Łuk ugina się podczas naciągania, a kryształ kostura reaguje na zaklęcia.
+Młotek nie ma poziomów rzadkości. Szary sprzęt ma łupany kamień, nieregularne drewno i jasne wiązania z włókien. Zielony wyróżniają żelazne okucia, nity, równe drewno i skórzane uchwyty. Oba widoki korzystają z tych samych siatek w `models/kit`. Zmiana odległości nie przełącza ich na uproszczone wersje. Łuk ugina się podczas naciągania, a kryształ kostura reaguje na zaklęcia.
 
 Siatki można odtworzyć z katalogu projektu poleceniami `python tools/art/kit.py` (NumPy) i `godot --headless --script tools/art/bake_kit.gd`. Scena `tools/art/kit_preview.tscn` zapisuje ujęcia z płynnego oddalania w `build/kit`.
 
@@ -632,9 +632,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   - Wojownik potrzebuje jeszcze 8 rudy, 8 włókien i 2 żywic na żelazny zestaw z kuźni.
   - Łucznik potrzebuje 2 surowych skór, 2 żywic i 15 włókien na zestaw tropiciela z warsztatu.
   - Mag potrzebuje 8 kryształów i 10 włókien na szaty zaklinacza z warsztatu oraz różdżkę z alchemii.
-- **Narzędzia.** Żelazna siekiera, kilof i młotek kosztują po 2 sztabki i 4 drewna w kuźni.
+- **Narzędzia.** Żelazna siekiera i żelazny kilof kosztują po 2 sztabki i 4 drewna w kuźni.
   W plecaku automatycznie zastępują kamienne odpowiedniki. Siekiera i kilof dodają 25% pracy
-  z przenoszeniem reszty między trafieniami. Młotek naprawia 25% zamiast 20% za jednostkę surowca.
+  z przenoszeniem reszty między trafieniami. Jedyny młotek jest kamienny. Służy do budowy i naprawia 20% wytrzymałości za jednostkę surowca.
 - **Rzemiosło.** Ręcznie powstają kamienne narzędzia. Warsztat pozwala też wykonać podstawowy
   łuk, strzały, różdżkę i tarczę. Miecz powstaje w kuźni, a mikstury przy stole alchemicznym.
   Pod [Tab] i przy skrzyni wytwarzasz ręcznie. Klawiszem [E] otwierasz wybrane stanowisko.

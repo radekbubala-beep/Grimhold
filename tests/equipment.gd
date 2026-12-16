@@ -81,7 +81,12 @@ func _run() -> void:
 					ok(inv.box.count(mat) == 0, "exact budget " + mat)
 		body.queue_free()
 		inv.give("wood", 12)
-		inv.give("iron", 6)
+		inv.give("iron", 4)
+		inv.give("stone", 3)
+		_make(inv, "hammer")
+		ok(inv.has_tool("hammer") and not inv.improved("hammer"), "basic hammer")
+		ok(not Items.DB.has("iron_hammer") and Recipes.find("iron_hammer").is_empty(), "single hammer")
+		ok(not ToolProps.upgraded("hammer", {"main":"sword_1","hammer":true}), "hammer ignores gear tier")
 		for tool in Items.IRON_TOOLS:
 			_make(inv, "iron_" + tool)
 			ok(inv.has_tool(tool) and inv.improved(tool), "auto " + tool)
@@ -92,7 +97,7 @@ func _run() -> void:
 		bench.hp = 5.0
 		inv.give("wood", 1)
 		game.structures.req_repair(sid)
-		ok(is_equal_approx(bench.hp, 5.0 + bench.def().hp * 0.25), "25% repair")
+		ok(is_equal_approx(bench.hp, 5.0 + bench.def().hp * 0.2), "20% repair")
 		if cls == "archer":
 			inv.give("leather", 1)
 			inv.give("cloth", 1)

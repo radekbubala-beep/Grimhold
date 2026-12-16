@@ -92,7 +92,7 @@ def band(y, r, h, color, x=0, tilt=0, depth=None, z=0):
 
 def wrap(y, r, h, x=0, depth=None):
     for i, t in enumerate([1, -1]):
-        band(y, r-7+i*3, h*.27, CORD if i else STRAW, x, t*h*.45, (depth or r)+5+i*5)
+        band(y, r-7+i*3, h*.27, CORD if i else STRAW, x, t*h*(.41 if i else .51), (depth or r)+5+i*5)
 
 
 def rivet(x, y, z, r=7, color=COPPER):
@@ -115,13 +115,14 @@ def haft(hammer):
         rod([(top-99, 28), (top-63, 34), (top-44, 44), (top+46, 43), (top+62, 33)], BLACK, 10)
         for y in [top-49, top+48]:
             band(y, 46, 12, EDGE)
+        band(top-70,36,8,COPPER)
         rivet(0, top, 44, 16)
         rivet(0, top, -44, 16)
         rivet(0, top, 49, 8, BLACK)
     else:
         rod([(bottom, 19, -10), (bottom+20, 32, -8), (bottom+52, r),
-             (-65, r), (67, r), (top*.42, 27, -16), (top*.57, 25, -9),
-             (top*.69, 32, 12), (top*.83, 29, -4), (top, 37),
+             (-65, r), (67, r), (top*.42, 28, -29), (top*.57, 25, -9),
+             (top*.69, 32, 19), (top*.83, 29, -4), (top, 37),
              (top+82, 35, 4), (top+96, 17, 7)], WOOD, 10, .088,
             {1: "804122", 4: BARK, 6: "ac683b", 9: "824322"})
         for y, x, radius, slope in [(bottom+51, 0, 29, 5), (bottom+70, 0, 27, -4),
@@ -147,9 +148,9 @@ def axe():
     else:
         # Wind clockwise around the silhouette. The broken border is a
         # separate ring, so the flake scars stop short of the broad cheek.
-        outline = [(-83,490),(-63,532),(11,540),(66,553),(113,581),(165,607),
-                   (204,568),(215,531),(212,518),(226,490),(211,455),(203,438),
-                   (194,435),(196,424),(176,389),(165,384),(156,350),
+        outline = [(-83,490),(-63,532),(11,540),(66,553),(113,581),(152,614),
+                   (204,568),(221,541),(205,517),(226,490),(211,455),(203,438),
+                   (181,443),(196,424),(176,389),(165,384),(156,350),
                    (126,394),(92,419),(42,430),(-20,441),(-64,453)]
         rings = [[],[],[],[],[]]
         for i,(x,y) in enumerate(outline):
@@ -165,7 +166,8 @@ def axe():
              {i: STONE for i in [0,1,2,3,4,10,12,15,17,18,19,20,21]})
         # Keep the two flat cheeks continuous across their triangulation.
         parts[-1][-2*(len(outline)-2):,:,6:9] = V([111,104,108])/255
-        wrap(490, 48, 127)
+        wrap(488, 50, 132)
+        band(417,38,10,BARK,-4,-9)
         band(135,30,15,CORD,-10,5)
 
 
@@ -174,27 +176,27 @@ def pick():
     path = [(-258, 3,-417),(-207,18,-461),(-143,28,-493),(-74,35,-507),
             (0,42,-511),(87,35,-511),(161,29,-501),(229,18,-482),(288,1,-455)]
     if not green:
-        path[:3] = [(-196,14,-464),(-173,31,-475),(-133,38,-492)]
-        path.insert(-2,(257,14,-467))
-        wrap(490, 49, 126)
+        path = [(-218,24,-446),(-183,46,-472),(-121,55,-493),(-61,56,-506),
+                (6,62,-496),(84,54,-509),(159,47,-489),(213,34,-482),(288,2,-455)]
+        path.insert(-2,(251,23,-467))
+        wrap(490, 58, 145, depth=65)
     rod(path, ([EDGE]+[IRON]*(len(path)-3)+[EDGE]) if green else [STONE]*(len(path)-2)+[CHIP],
         8, 0 if green else .15, {1: EDGE, 5: BLACK} if green else None, 48 if green else 0, "x")
 
 
 def hammer():
-    haft(True)
-    if green:
-        rod([(x,r,-360) for x,r in [(-126,52),(-118,59),(-93,59),(-85,48),(-53,42),
-             (54,42),(89,51),(96,66),(138,66),(148,57)]],
-            [EDGE,IRON,BLACK,IRON,IRON,IRON,BLACK,IRON,EDGE],8,axis="x")
-        for x in [-100, 107]:
-            rod([(x-4,69 if x>0 else 61,-360),(x+4,69 if x>0 else 61,-360)],BLACK,8,axis="x")
-    else:
-        rod([(x,r,-y) for x,r,y in [(-128,39,357),(-110,62,362),(-63,69,358),(6,64,364),
-             (78,72,355),(125,65,363),(142,48,360)]], [CHIP]+[STONE]*4+[CHIP], 9,.09,smooth=0,axis="x")
-        for x in [-53, 53]:
-            rod([(x-8,76,-360),(x+8,76,-360)],CORD,12,axis="x")
-        wrap(360, 61, 149, depth=76)
+    rod([(-248,19,-6),(-224,27),(-160,20),(70,20),(192,24,7),(272,30,-5),
+         (367,33),(463,27,6),(474,14,9)],WOOD,10,.1,{2:BARK,6:BARK})
+    rows = []
+    for x,y,h,d in [(-141,353,49,41),(-121,361,73,58),(-68,355,78,67),
+                    (31,365,79,63),(111,354,85,72),(151,349,64,55)]:
+        rows.append([(x,y+a*h,b*d) for a,b in
+                     [(-1,-.63),(-1,.72),(-.78,1),(.67,1),(1,.65),(.93,-.7),(.64,-1),(-.72,-1)]])
+    loft(rows,[CHIP,STONE,STONE,STONE,CHIP],0,.11)
+    wrap(360,69,177,depth=85)
+    for y in [244,263,-196]:
+        band(y,34 if y>0 else 28,16,CORD,tilt=y%13-6)
+
 
 def sword():
     rod([(-110, 21),(-80,18),(75,17),(151,25)], OAK if green else WOOD)
@@ -203,10 +205,11 @@ def sword():
     rod([(-124, 9),(-103,32),(-86,30),(-76,17)], BLACK if green else STONE,8,.03)
     if green:
         band(-88,31,9,COPPER)
+        band(73,24,10,COPPER)
         rod([(-139,7,-147),(-124,18,-143),(-81,12,-114),(0,24,-104),
              (81,12,-114),(124,18,-143),(139,7,-147)],IRON,8,axis="x")
         start = len(parts)
-        rod([(80,24),(110,43),(154,34),(655,26),(710,20),(798,.4)],
+        rod([(80,24),(110,43),(154,42),(655,30),(710,20),(798,.4)],
             BLACK,8,stripes={0:EDGE,1:IRON,2:IRON,3:EDGE,4:EDGE,5:IRON,6:IRON,7:EDGE})
         parts[start][:,:,2] *= .32
         parts[start][:,:,5] /= .32
@@ -216,18 +219,22 @@ def sword():
         for side in [-1,1]:
             rivet(side*117,137,14,7)
     else:
-        rod([(-115,10,-109),(-88,22,-118),(-41,19,-102),(26,26,-100),
-             (71,18,-119),(109,12,-128)],WOOD,8,.1,axis="x")
+        rod([(-108,14,-99),(-91,20,-103),(-15,24,-108),(65,19,-101),
+             (97,12,-95)],BARK,8,.12,axis="x")
+        # A broad, off-centre flake with a broken shoulder and a blunt tip.
         rows = []
-        for y, x, r in [(106,0,31),(154,1,55),(212,-4,52),(280,0,46),(317,3,44),
-                        (336,-2,49),(412,-3,44),(478,3,46),(495,2,39),(568,-1,42),
-                        (652,0,37),(716,-4,29),(791,7,1)]:
-            d = r*.42
-            rows.append([(x+a*r, y, b*d) for a,b in
-                         [(1,0),(.61,.69),(.04,1),(-.58,.74),(-1,0),(-.61,-.77),(.09,-1),(.62,-.69)]])
-        loft(rows, FLINT, 0, .17, {0:CHIP,3:STONE,4:CHIP,7:STONE})
-        wrap(114,39,73)
+        for y,left,right in [(98,-28,31),(143,-58,51),(188,-74,65),(259,-66,72),
+                 (283,-53,69),(307,-64,74),(411,-59,82),(452,-69,76),(469,-67,64),
+                 (489,-72,73),(580,-65,81),(635,-51,72),(689,-23,54),(731,18,42),(742,30,35)]:
+            d = min(32,(right-left)*.42)
+            ridge = (left+right)*.5+rng.uniform(-.19,.19)*d
+            rows.append([(right,y,0),(right-d*.7,y,d*.77),(ridge,y,d),
+                         (left+d*.82,y,d*.68),(left,y,0),(left+d*.61,y,-d*.76),
+                         (ridge,y,-d),(right-d*.73,y,-d*.74)])
+        loft(rows,FLINT,0,.115,{0:CHIP,3:STONE,4:CHIP,7:STONE})
+        wrap(129,52,86)
         band(78,29,14,CORD)
+        band(171,74,14,CORD,-4,-12,34)
 
 
 def staff():
@@ -242,7 +249,8 @@ def staff():
             rod([(575,12,23*s),(635,21,53*s),(692,16,87*s),(757,12,91*s),
                  (812,8,70*s),(844,1,45*s)],IRON,8,stripes={1:EDGE,5:EDGE})
             rivet(53*s,635,18,8)
-        rivet(0,610,46,12)
+        rivet(0,610,46,14)
+        band(551,37,8,EDGE)
         for angle in range(0,360,90):
             a = np.radians(angle)
             rod([(601,12,32*np.cos(a),32*np.sin(a)),(665,9,49*np.cos(a),49*np.sin(a)),
@@ -251,15 +259,10 @@ def staff():
         rod([(-1150,11,-24),(-1100,24,-11),(-876,18,11),(-706,22,-14),(-410,17,9),
              (-105,18),(87,18),(238,23,-12),(375,21,14),(481,31,-12),(612,37)],WOOD,10,
             .08,{2:BARK,7:BARK})
-        for s in [-1,1]:
-            rod([(536,22,4*s),(601,31,32*s),(670,24,76*s),(742,16,78*s),
-                 (784+s*32,8,61*s)],WOOD,9,.12,{2:BARK,6:BARK})
-            band(681,26,15,CORD,76*s,s*6)
-            band(701,24,13,STRAW,77*s,-s*4)
-        rod([(567,26),(631,51),(659,38),(683,11)], STONE,8,.09,smooth=0)
-        wrap(578,52,77)
-        for y,x,r in [(-1083,-10,28),(463,-7,34),(487,-11,36),(529,-7,38)]:
-            band(y,r,16,CORD,x,5)
+        rod([(565,31),(624,34,-8),(682,26,-4),(704,18)],BARK,9,.13)
+        rod([(580,17,-16),(646,14,-42),(719,8,-48)],WOOD,8,.12)
+        for y,x,r in [(482,-11,35),(606,-13,40),(624,-14,41),(676,-6,32)]:
+            band(y,r,15,CORD,x,y%17-8)
     for y in range(-97,103,21):
         band(y,21,20,HIDE if green else BARK,tilt=6)
     for y in [-111,112]:
@@ -277,7 +280,9 @@ def shield():
         for dx in [-31,-27,0,27,31]:
             u = x+dx
             h = np.sqrt(298**2-u*u)
-            d = 64 if abs(dx)<30 else 60
+            if not green:
+                h += [5,-17,13,-8,9,-14,11,-7,4][i+4]+dx*.12
+            d = (64 if abs(dx)<30 else 60) + (0 if green else (i*7)%9)
             rows.append([(u,-h,35),(u,-h,d),(u,h,d),(u,h,35)])
         loft(rows, [OAK,BARK,"80472b"][i%3] if green else [WOOD,"774126","a36539"][i%3],30, stripes={0:BARK,2:BARK})
     for y in [-135,135]:
@@ -285,7 +290,7 @@ def shield():
             IRON if green else BARK,8,axis="x")
     n = 48
     for radius,z,rx,rz,c in ([(290,51,21,24,IRON),(269,69,6,6,EDGE),(303,53,9,22,BLACK)]
-            if green else [(293,49,15,20,BARK),(281,60,8,11,CORD)]):
+            if green else []):
         rows = []
         for a in np.linspace(0,2*np.pi,n+1):
             rows.append([((radius+rx*np.cos(t))*np.cos(a),(radius+rx*np.cos(t))*np.sin(a),z+rz*np.sin(t))
@@ -294,14 +299,14 @@ def shield():
     for a in np.arange(16)*np.pi/8:
         x,y = np.cos(a),np.sin(a)
         if green:
-            rivet(288*x,288*y,75,9)
+            rivet(288*x,288*y,75,11)
             rivet(287*x,287*y,27,9)
         else:
-            for offset in [-9,9]:
-                rod([(v,7,290*x-offset*y,-290*y-offset*x) for v in [28,76]],CORD,7,axis="z")
+            for offset in [-9,9] if x*y != 0 else [0]:
+                rod([(v,7,269*x-offset*y,-269*y-offset*x) for v in [28,76]],CORD,7,axis="z")
                 for z in [29,73]:
                     start = len(parts)
-                    rod([(264,7,-offset,z),(311,7,-offset,z)],CORD,7,axis="x")
+                    rod([(247,7,-offset,z),(292,7,-offset,z)],CORD,7,axis="x")
                     rotate(start,a)
     if green:
         for i in range(4):
@@ -330,8 +335,8 @@ def rotate(start,a):
 
 def bow():
     rod([(-86,18),(86,18)],OAK if green else WOOD)
-    for y in range(-63,70,18):
-        band(y,18,18,HIDE if green else CORD,tilt=4)
+    for y in range(-63,70,18 if green else 31):
+        band(y,18,18,HIDE if green else BARK,tilt=4)
     for s in [-1,1]:
         band(s*78,24,17,IRON if green else BARK)
     rod([(-22,6,-93,-31,17),(22,6,-93,-31,17)],IRON if green else STONE,8,axis="x")
@@ -339,7 +344,7 @@ def bow():
 
 def limb(j):
     r = (26 if green else 21)-j*2
-    path = [(-50,r),(0,r-1,0 if green else (-1)**j*3),(50,r-2)]
+    path = [(-50,r),(0,r-1,0 if green else (-1)**j*5),(50,r-2)]
     if j == 5:
         path = [(-50,r),(13,r-2),(39,r+1,4),(50,4,9)]
     rod(path, OAK if green else WOOD,12,.015 if green else .065,
@@ -348,9 +353,10 @@ def limb(j):
         rod([(-41,r+3),(-23,r+5),(18,r+3),(36,r)], BLACK,10)
         band(-34,r+6,10,EDGE)
         band(19,r+4,8,COPPER)
+        band(7,r+5,5,EDGE)
         rivet(0,-6,r+4,7)
-    if not green and j in [0,1,3,5]:
-        for y in [-24,-8,8]:
+    if not green and j in [0,3,5]:
+        for y in [-17,1]:
             band(y,r+4,15,CORD if y else STRAW,tilt=5)
         if j==0:
             rod([(-45,9,0,21),(-12,13,0,22),(28,2,0,18)],STONE,6,.1,smooth=0)
@@ -375,6 +381,8 @@ def save(name):
 
 for green in [False, True]:
     for make in [axe, pick, hammer, sword, staff, shield, bow]:
+        if green and make is hammer:
+            continue
         rng = np.random.default_rng(42)
         make()
         save(make.__name__)

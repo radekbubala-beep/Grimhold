@@ -25,6 +25,8 @@ static func grip(t: String) -> float:
 
 
 static func upgraded(t: String, look: Dictionary) -> bool:
+	if t == "hammer":
+		return false
 	if t in Items.IRON_TOOLS:
 		return look.get(t, false)
 	return Items.rarity_of(look.get("off" if t == "shield" else "main", "")) == 1
@@ -45,7 +47,7 @@ static func build(parent: Node3D, t: String, green := false) -> void:
 			var focus := preload("res://scripts/player/staff_focus.gd").new()
 			focus.name = "Focus"
 			parent.add_child(focus)
-			focus.build()
+			focus.build(green)
 		return
 	var wood := Grey.flat(Color("6e5a42"))
 	var metal := Grey.flat(Color("8c8881"))

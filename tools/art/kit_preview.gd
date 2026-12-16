@@ -38,7 +38,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/kit"))
 	for key: String in FRAMES:
 		var f: Array = FRAMES[key]
-		for tier in 2:
+		for tier in (1 if key == "hammer" else 2):
 			var prop := Node3D.new()
 			vp.add_child(prop)
 			ToolProps.build(prop, key, tier == 1)
@@ -57,5 +57,30 @@ func _ready() -> void:
 				if i in [0, 8, 16]:
 					var path := "res://build/kit/%s_%d_%d.png" % [key, tier, i]
 					vp.get_texture().get_image().save_png(path)
+			# Shorten long shafts in the inventory thumbnails for small HUD slots.
+			var tilt := 0.0 if key == "shield" else 0.69
+			var extent := float(f[1])
+			var centre := float(f[0])
+			if key == "staff":
+				extent = 1.15
+				centre = 0.29
+			if key == "bow":
+				tilt = -0.65
+			cam.position = Vector3(0, centre, 3)
+			cam.rotation = Vector3(0, 0, tilt)
+			cam.size = extent * (1.09 if key == "shield" else 0.96)
+			await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			img = img.get_region(img.get_used_rect())
+			var factor := 192.0 / maxi(img.get_width(), img.get_height())
+			img.resize(roundi(img.get_width()*factor), roundi(img.get_height()*factor), Image.INTERPOLATE_LANCZOS)
+			img.fix_alpha_edges()
+			img.generate_mipmaps()
+			var prefix := "iron_" if key in ["axe", "pick"] else "green_"
+			var icon := (prefix if tier == 1 else "") + key
+			var tex := ImageTexture.create_from_image(img)
+			var err := ResourceSaver.save(tex, "res://models/kit/icon_" + icon + ".res", ResourceSaver.FLAG_COMPRESS)
+			assert(err == OK)
+			img.save_png("res://build/kit/icon_" + icon + ".png")
 			prop.free()
 	get_tree().quit()

@@ -1,10 +1,37 @@
 class_name Icons
-## Vector icons drawn in code (no assets yet). Coordinates are 0..1 inside the target rect.
+## Early equipment uses thumbnails from the same meshes as the hand rigs.
+const KIT := {
+	"axe": preload("res://models/kit/icon_axe.res"),
+	"bow": preload("res://models/kit/icon_bow.res"),
+	"green_bow": preload("res://models/kit/icon_green_bow.res"),
+	"green_shield": preload("res://models/kit/icon_green_shield.res"),
+	"green_staff": preload("res://models/kit/icon_green_staff.res"),
+	"green_sword": preload("res://models/kit/icon_green_sword.res"),
+	"hammer": preload("res://models/kit/icon_hammer.res"),
+	"iron_axe": preload("res://models/kit/icon_iron_axe.res"),
+	"iron_pick": preload("res://models/kit/icon_iron_pick.res"),
+	"pick": preload("res://models/kit/icon_pick.res"),
+	"shield": preload("res://models/kit/icon_shield.res"),
+	"staff": preload("res://models/kit/icon_staff.res"),
+	"sword": preload("res://models/kit/icon_sword.res"),
+}
+
 
 
 static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 	var s := minf(r.size.x, r.size.y)
 	var o := r.position + (r.size - Vector2(s, s)) * 0.5
+	if KIT.has(icon):
+		var texture: Texture2D = KIT[icon]
+		var size := texture.get_size() * (s / maxf(texture.get_width(), texture.get_height()))
+		var tint := Color.WHITE if c.v > 0 else Color.BLACK
+		tint.a = c.a
+		ci.draw_texture_rect(texture, Rect2(r.get_center() - size * 0.5, size), false, tint)
+		if icon.begins_with("iron_") or icon.begins_with("green_"):
+			var p := o + Vector2(0.86, 0.86) * s
+			ci.draw_circle(p, s * 0.115, Color(0.05, 0.10, 0.07, c.a))
+			ci.draw_circle(p, s * 0.077, Color("91e498") * tint)
+		return
 	var dark := c.darkened(0.45)
 	var w := maxf(1.5, s * 0.07)
 	var at := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * s
@@ -71,30 +98,8 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 			poly.call([0.5,y-0.12,0.6,y,0.5,y+0.12,0.4,y],seam)
 			dot.call(0.5,y,0.052,c)
 		return
-	if icon.begins_with("iron_") and icon != "iron_bar" or icon.begins_with("green_"):
-		var kind := icon.get_slice("_",1)
-		var steel := Color("b8d2de")
-		var gold := Color("dfb477")
-		if kind == "shield":
-			dot.call(0.5,0.5,0.43,steel)
-			dot.call(0.5,0.5,0.36,dark)
-			for i in 8:
-				var a := i * TAU / 8.0
-				line.call([0.5,0.5,0.5+0.34*cos(a),0.5+0.34*sin(a)],steel,0.55)
-			dot.call(0.5,0.5,0.13,gold)
-		else:
-			draw(ci,kind,r,steel if kind != "bow" else gold)
-			if kind == "staff":
-				poly.call([0.68,0.04,0.82,0.26,0.68,0.48,0.54,0.26],Color("a58bfa"))
-				line.call([0.42,0.21,0.49,0.49,0.78,0.51],gold,0.7)
-			elif kind == "bow":
-				arc.call(0.3,0.5,0.36,-53,53,c,0.8)
-			elif kind == "sword":
-				line.call([0.28,0.43,0.22,0.52,0.48,0.78,0.57,0.72],gold)
-				dot.call(0.16,0.84,0.076,c)
-			else:
-				line.call([0.28,0.84,0.48,0.47],c,0.92)
-				dot.call(0.57,0.29,0.066,gold)
+	if icon.begins_with("green_"):
+		draw(ci, icon.trim_prefix("green_"), r, c)
 		return
 	match icon:
 		"cloth", "reinforced_cloth", "infused_cloth":

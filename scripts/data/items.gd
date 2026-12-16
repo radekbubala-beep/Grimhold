@@ -74,7 +74,6 @@ const MATERIALS := {
 const IRON_TOOLS := {
 	"axe": ["Żelazna siekiera", "Ścinanie drzew +25%."],
 	"pick": ["Żelazny kilof", "Wydobycie +25%."],
-	"hammer": ["Żelazny młotek", "Naprawa +25% na uderzenie."],
 }
 
 
@@ -104,7 +103,7 @@ static func _build() -> Dictionary:
 		"pick": {"name": "Kamienny kilof", "kind": "tool", "stack": 1, "icon": "pick", "color": Color("d9d0bd"),
 			"desc": "Kruszy skały i rudę. Klawisz [3]."},
 		"hammer": {"name": "Kamienny młotek", "kind": "tool", "stack": 1, "icon": "hammer", "color": Color("d9d0bd"),
-			"desc": "Stawia i naprawia budowle. Klawisz [4]."},
+			"desc": "Budowanie i naprawa (20% wytrzymałości). Klawisz [4]."},
 		"potion_hp": {"name": "Mikstura życia", "kind": "use", "stack": 5, "icon": "flask",
 			"color": Color("c8463c"), "heal": 60, "desc": "Przywraca 60 życia."},
 		"potion_sta": {"name": "Eliksir wigoru", "kind": "use", "stack": 5, "icon": "flask",

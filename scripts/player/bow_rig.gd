@@ -49,7 +49,7 @@ func _link(part: Node3D, a: Vector3, b: Vector3, overlap := 0.0) -> void:
 
 func _point(side: float, u: float, draw: float) -> Vector3:
 	var curve := u * u
-	var bend := 0.045 * sin(PI * pow(u, 3)) if _recurve else 0.0
+	var bend := 0.045 * sin(PI * pow(u, 3)) if _recurve else side * 0.019 * sin(u * TAU)
 	return Vector3(0, side * (0.079 + 0.54 * u - 0.063 * draw * curve), curve * (BRACE + 0.117 * draw) + bend)
 
 

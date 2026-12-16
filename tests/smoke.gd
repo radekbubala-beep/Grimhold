@@ -1329,7 +1329,7 @@ func _ui_run() -> void:
 	await frames(5)
 	await press(find_button("Podłoga"))
 	ok(p.builder.part == "floor" and not g.hud._build.visible, "menu budowania wybiera element")
-	g.hud.open_inventory(-1)
+	g.hud.open_inventory(-1, _station_for("mage_chest_0"))
 	await frames(8)
 	var make := recipe_button(g.hud._inventory._recipes, "mage_chest_0")
 	(g.hud._inventory._recipes.get_parent() as ScrollContainer).ensure_control_visible(make)

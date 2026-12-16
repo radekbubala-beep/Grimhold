@@ -8,11 +8,13 @@ var clock := 0.0
 var energy := 0.0
 
 
-func build() -> void:
+func build(green := false) -> void:
 	position.y = 0.728
+	if not green:
+		scale = Vector3(0.61, 0.68, 0.56)
 	Grey.cyl(self, 0.0, 0.053, 0.09, Vector3.UP * 0.045, gem, 5)
 	Grey.cyl(self, 0.053, 0.0, 0.067, Vector3.DOWN * 0.0335, gem, 5)
-	for i in 6:
+	for i in (6 if green else 2):
 		var mote := Grey.cyl(self, 0.0, 0.012, 0.041, Vector3.ZERO, gem, 4)
 		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		motes.append(mote)

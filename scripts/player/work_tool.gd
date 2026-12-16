@@ -9,7 +9,7 @@ static func has_mesh(tool: String) -> bool:
 
 
 static func build(root: Node3D, tool: String, green := false) -> MeshInstance3D:
-	var path := PATH % [tool, "iron" if green else "raw"]
+	var path := PATH % [tool, "iron" if green and tool != "hammer" else "raw"]
 	if not _meshes.has(path):
 		_meshes[path] = load(path)
 	var part := MeshInstance3D.new()
