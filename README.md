@@ -2,6 +2,14 @@
 
 Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
 
+## Szary i zielony ekwipunek
+
+[Siedem par modeli w grze](art/kit/Grimhold.jpg) · [Siekiera](art/kit/axe.jpg) · [Kilof](art/kit/pick.jpg) · [Młotek](art/kit/hammer.jpg) · [Miecz](art/kit/sword.jpg) · [Tarcza](art/kit/shield.jpg) · [Łuk](art/kit/bow.jpg) · [Kostur](art/kit/staff.jpg)
+
+Szary sprzęt ma łupany kamień, nieregularne drewno i jasne wiązania z włókien. Zielony wyróżniają żelazne okucia, nity, równe drewno i skórzane uchwyty. Oba widoki korzystają z tych samych siatek w `models/kit`. Zmiana odległości nie przełącza ich na uproszczone wersje. Łuk ugina się podczas naciągania, a kryształ kostura reaguje na zaklęcia.
+
+Siatki można odtworzyć z katalogu projektu poleceniami `python tools/art/kit.py` (NumPy) i `godot --headless --script tools/art/bake_kit.gd`. Scena `tools/art/kit_preview.tscn` zapisuje ujęcia z płynnego oddalania w `build/kit`.
+
 ## Menu główne
 
 Nocną warownię otaczają drzewa i poruszające się na wietrze runo. Pochodnie oświetlają bramę, a światło przeklętego serca pulsuje we mgle. Poziomy ruch myszy płynnie przesuwa kamerę i zmienia kierunek spojrzenia. Po opuszczeniu okna kadr wraca do środka. Logo oraz przyciski pozostają na miejscu.

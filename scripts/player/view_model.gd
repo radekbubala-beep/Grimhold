@@ -232,31 +232,21 @@ func show_tool(t: String) -> void:
 	if not hands.is_empty():
 		_show_model_hands(t)
 		return
-	var wood := Grey.flat(Color("6e5a42"))
-	var metal := Grey.flat(Color("aab0b6"))
 	match t:
 		"axe", "pick", "hammer":
-			ToolProps.build(_rp, t)
+			_rp.rotation.y = 0.0
+			ToolProps.build(_rp, t, iron)
 		"fists":
 			for side: Node3D in [_rp, _lp]:
 				Grey.box(side, Vector3(0.1, 0.1, 0.3), Vector3(0, 0, 0.12), Grey.flat(player.info().color.darkened(0.35)))
 				Grey.box(side, Vector3(0.12, 0.12, 0.13), Vector3(0, 0, -0.08), Grey.flat(Color("c9a98a")))
 		"weapon":
-			match player.cls:
-				"warrior":
-					_hand_weapon(_rp, Items.line_of(player.inv.main()), wood, metal)
-					var off := Items.line_of(player.inv.off())
-					if off == "shield":
-						Grey.box(_lp, Vector3(0.38, 0.5, 0.05), Vector3.ZERO, Grey.flat(player.info().color.darkened(0.45)))
-						Grey.ball(_lp, 0.07, Vector3.ZERO, metal)
-					else:
-						_hand_weapon(_lp, off, wood, metal)
-				"archer":
-					ToolProps.build(_rp, "bow")
-					_bind_props()
-				"mage":
-					Grey.cyl(_rp, 0.02, 0.025, 1.1, Vector3(0, 0.1, 0), wood)
-					Grey.ball(_rp, 0.075, Vector3(0, 0.7, 0), Grey.flat(player.info().color, 2.5))
+			for i in 2:
+				var holder := _rp if i == 0 else _lp
+				var prop := Items.line_of(built_for[i])
+				holder.rotation.y = PI / 2.0 if prop in ["sword", "waraxe", "greatsword"] else 0.0
+				ToolProps.build(holder, prop, Items.rarity_of(built_for[i]) == 1)
+			_bind_props()
 
 
 ## Model hands: each holds its prop (or makes a fist), a hand with nothing to do is put away.
@@ -272,10 +262,7 @@ func _show_model_hands(t: String) -> void:
 	for i in 2:
 		var holder: Node3D = _rp if i == 0 else _lp
 		var h: FPHand = hands["R" if i == 0 else "L"]
-		if want[i] in ["axe", "pick"]:
-			preload("res://scripts/player/work_tool.gd").build(holder, t, iron)
-		else:
-			ToolProps.build(holder, want[i], iron or Items.rarity_of(built_for[i]) == 1 and t == "weapon")
+		ToolProps.build(holder, want[i], iron or (t == "weapon" and Items.rarity_of(built_for[i]) == 1))
 		# A blade turns on its own handle so its flat faces the camera, as the primitive weapons did (the grip stays).
 		holder.rotation.y = PI / 2.0 if want[i] in ["sword", "waraxe", "greatsword"] else 0.0
 		# The forearm is square to the handle: a handle leaning back over the wrist and in towards the middle brings the
@@ -316,20 +303,6 @@ func _own_layer() -> void:
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).layers = LAYER
 		(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-## A warrior weapon in one first-person hand: the sword of primitives, the others as in ToolProps.
-func _hand_weapon(side: Node3D, line: String, wood: StandardMaterial3D, metal: StandardMaterial3D) -> void:
-	match line:
-		"sword":
-			Grey.box(side, Vector3(0.05, 0.75, 0.02), Vector3(0, 0.5, 0), metal)
-			Grey.box(side, Vector3(0.22, 0.04, 0.05), Vector3(0, 0.12, 0), wood)
-			Grey.cyl(side, 0.025, 0.025, 0.2, Vector3.ZERO, wood)
-		"waraxe", "greatsword":
-			var holder := Node3D.new()
-			holder.rotation.y = PI * 0.5  # The edge to the side, as the sword's.
-			side.add_child(holder)
-			ToolProps.build(holder, line)
 
 
 func _process(delta: float) -> void:
