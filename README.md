@@ -6,7 +6,7 @@ Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwi
 
 [Sześć par i uniwersalny młotek](art/kit/Grimhold.jpg) · [Siekiera](art/kit/axe.jpg) · [Kilof](art/kit/pick.jpg) · [Młotek](art/kit/hammer.jpg) · [Miecz](art/kit/sword.jpg) · [Tarcza](art/kit/shield.jpg) · [Łuk](art/kit/bow.jpg) · [Kostur](art/kit/staff.jpg)
 
-Młotek nie ma poziomów rzadkości. Szary sprzęt ma łupany kamień, nieregularne drewno i jasne wiązania z włókien. Zielony wyróżniają żelazne okucia, nity, równe drewno i skórzane uchwyty. Oba widoki korzystają z tych samych siatek w `models/kit`. Zmiana odległości nie przełącza ich na uproszczone wersje. Łuk ugina się podczas naciągania, a kryształ kostura reaguje na zaklęcia.
+Młotek nie ma poziomów rzadkości. Szary miecz ma smukłe, wyszczerbione ostrze z krzemienia i drewnianą gardę. Szary sprzęt ma łupany kamień, nieregularne drewno i jasne wiązania z włókien. Zielony wyróżniają żelazne okucia, nity, równe drewno i skórzane uchwyty. Oba widoki korzystają z tych samych siatek w `models/kit`. Zmiana odległości nie przełącza ich na uproszczone wersje. Łuk ugina się podczas naciągania, a kryształ kostura reaguje na zaklęcia.
 
 Siatki można odtworzyć z katalogu projektu poleceniami `python tools/art/kit.py` (NumPy) i `godot --headless --script tools/art/bake_kit.gd`. Scena `tools/art/kit_preview.tscn` zapisuje ujęcia z płynnego oddalania w `build/kit`.
 

@@ -90,9 +90,9 @@ def band(y, r, h, color, x=0, tilt=0, depth=None, z=0):
     loft(rows, color, 48, .035 if color in [CORD, STRAW] else 0)
 
 
-def wrap(y, r, h, x=0, depth=None):
+def wrap(y, r, h, x=0, depth=None, slopes=(.51,.41)):
     for i, t in enumerate([1, -1]):
-        band(y, r-7+i*3, h*.27, CORD if i else STRAW, x, t*h*(.41 if i else .51), (depth or r)+5+i*5)
+        band(y, r-7+i*3, h*.27, CORD if i else STRAW, x, t*h*slopes[i], (depth or r)+5+i*5)
 
 
 def rivet(x, y, z, r=7, color=COPPER):
@@ -219,22 +219,18 @@ def sword():
         for side in [-1,1]:
             rivet(side*117,137,14,7)
     else:
-        rod([(-108,14,-99),(-91,20,-103),(-15,24,-108),(65,19,-101),
-             (97,12,-95)],BARK,8,.12,axis="x")
-        # A broad, off-centre flake with a broken shoulder and a blunt tip.
+        rod([(-115,10,-109),(-88,22,-118),(-41,19,-102),(26,26,-100),
+             (71,18,-119),(109,12,-128)],WOOD,8,.1,axis="x")
         rows = []
-        for y,left,right in [(98,-28,31),(143,-58,51),(188,-74,65),(259,-66,72),
-                 (283,-53,69),(307,-64,74),(411,-59,82),(452,-69,76),(469,-67,64),
-                 (489,-72,73),(580,-65,81),(635,-51,72),(689,-23,54),(731,18,42),(742,30,35)]:
-            d = min(32,(right-left)*.42)
-            ridge = (left+right)*.5+rng.uniform(-.19,.19)*d
-            rows.append([(right,y,0),(right-d*.7,y,d*.77),(ridge,y,d),
-                         (left+d*.82,y,d*.68),(left,y,0),(left+d*.61,y,-d*.76),
-                         (ridge,y,-d),(right-d*.73,y,-d*.74)])
-        loft(rows,FLINT,0,.115,{0:CHIP,3:STONE,4:CHIP,7:STONE})
-        wrap(129,52,86)
+        for y, x, r in [(106,0,31),(154,1,55),(212,-4,52),(280,0,46),(317,3,44),
+                        (336,-2,49),(412,-3,44),(478,3,46),(495,2,39),(568,-1,42),
+                        (652,0,37),(716,-4,29),(791,7,1)]:
+            d = r*.42
+            rows.append([(x+a*r, y, b*d) for a,b in
+                         [(1,0),(.61,.69),(.04,1),(-.58,.74),(-1,0),(-.61,-.77),(.09,-1),(.62,-.69)]])
+        loft(rows, FLINT, 0, .17, {0:CHIP,3:STONE,4:CHIP,7:STONE})
+        wrap(114,39,73,slopes=(.45,.45))
         band(78,29,14,CORD)
-        band(171,74,14,CORD,-4,-12,34)
 
 
 def staff():
