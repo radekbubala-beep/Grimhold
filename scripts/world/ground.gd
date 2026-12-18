@@ -21,6 +21,16 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 	noise.seed = match_seed
 	noise.frequency = 0.057
 	noise.fractal_octaves = 3
+	# Index nearby flat areas once, avoiding a full site scan per vertex.
+	var nearby := {}
+	for site in sites:
+		var key := Vector2i((site / 16.0).floor())
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var cell := key + Vector2i(dx, dz)
+				if not nearby.has(cell):
+					nearby[cell] = []
+				nearby[cell].append(site)
 	_vertices.resize(SIDE * SIDE)
 	var colors := PackedColorArray()
 	colors.resize(SIDE * SIDE)
@@ -35,9 +45,12 @@ func build(match_seed: int, sites: Array[Vector2], resources: Array[ResNode]) ->
 			var p := Vector2(x, z)
 			var edge := maxi(absi(x), absi(z))
 			var weight := smoothstep(CLEAR, CLEAR + 7.0, edge)
-			for site in sites:
+			for site: Vector2 in nearby.get(Vector2i((p / 16.0).floor()), []):
 				weight = minf(weight, smoothstep(10.0, 14.0, p.distance_to(site)))
-			weight *= smoothstep(0.0, 5.0, Tuning.MAP_HALF - edge)
+			# Preserve the old rim when another region is appended.
+			weight *= smoothstep(0.0, 5.0, absf(edge - Tuning.REGION_STEP))
+			if edge > Tuning.REGION_STEP:
+				weight *= 0.6 + 0.4 * smoothstep(-0.5, 0.4, noise.get_noise_2d(x * 0.23, z * 0.23))
 			var rise := 0.19 * smoothstep(-0.28, 0.65, noise.get_noise_2d(x, z))
 			var ripple := 0.03 * smoothstep(-0.55, 0.55, noise.get_noise_2d(z * 2.7, -x * 2.7))
 			var y := weight * (rise + ripple)

@@ -37,7 +37,7 @@ func _solo(g: Game) -> void:
 	ok(g.phase == Game.Phase.DAY, "first day")
 	var herd := g.wildlife.herd
 	var p := g.me()
-	ok(herd.size() == 12 and herd.filter(func(a): return a.boar).size() == 6, "six pairs of deer and boars")
+	ok(herd.size() == 24 and herd.filter(func(a): return a.boar).size() == 12, "twelve pairs of deer and boars")
 	ok(herd[0].boar and herd[0].position.length() < 36.0, "boars near the starting clearing")
 	var surfaces := {}
 	var valid := true
@@ -78,12 +78,8 @@ func _solo(g: Game) -> void:
 	g.wildlife.hit(a, p, 100)
 	ok(p.inv.box.count("rawhide") == 2 and g.drops.all.is_empty(), "exactly one automatic pickup")
 	ok(g.stats.kills == 0 and g.raid.all.is_empty(), "no raid credit")
-	g.wildlife.dawn(1)
-	ok(a.hp == 0.0, "no early respawn")
-	g.wildlife.dawn(2)
-	ok(a.life == 1 and a.hp > 0 and a.visible and a.position.distance_to(p.position) > 10, "safe dawn return")
 	await frames(100)
-	ok(a.visible and a.rig.position == Vector3.ZERO, "old fall cannot hide the new animal")
+	ok(not a.visible and a.hp == 0, "animal remains dead after fall")
 	var wall := StaticBody3D.new()
 	wall.collision_layer = Tuning.L_BUILD
 	wall.position = PATCH + Vector3(0, 1, 0.8)
@@ -107,8 +103,7 @@ func _timber(g: Game) -> void:
 		ok(not n.alive and p.inv.box.count("wood") == (i + 1) * 16, "ordinary wood once per tree")
 		ok(p.inv.box.count("resin") == mini(2, i + 1) * 2 and p.inv.box.count("hardwood") == (4 if i >= 2 else 0),
 			"species yield " + ResNode.ForestTree.NAMES[n.species])
-	g.world.regrow_due(2)
-	ok(g.world.nodes[2].alive and g.world.nodes[2].species == ResNode.ForestTree.OAK, "oak returns as oak")
+	ok(not g.world.nodes[2].alive and g.world.nodes[2].species == ResNode.ForestTree.OAK, "oak remains depleted")
 
 
 func _ranged(g: Game, cls: String) -> void:
@@ -148,9 +143,8 @@ func _host_run() -> void:
 	ok(a.hp == 0.0 and remote.inv.box.count("rawhide") == 2, "host awards only one hide stack to client")
 	await until(func(): return remote.inv.box.count("resin") == 2, 8)
 	ok(not g.world.nodes[0].alive and remote.inv.box.count("resin") == 2, "host fells conifer")
-	g.wildlife.dawn(2)
 	await secs(1.0)
-	ok(a.life == 1 and a.hp > 0, "host respawn")
+	ok(a.hp == 0, "host death persists")
 
 
 func _client_run() -> void:
@@ -174,12 +168,12 @@ func _client_run() -> void:
 	await secs(0.6)
 	for i in tree.hits():
 		g.world.req_hit.rpc_id(1, tree.rid, "axe")
-	await until(func(): return a.life == 1, 5)
+	await until(func(): return not tree.alive, 5)
 	ok(not tree.alive and p.inv.box.count("resin") == 2, "client receives resin")
-	ok(a.life == 1 and a.hp > 0 and a.visible, "client sees return")
+	ok(a.hp == 0, "client death persists")
 	var stale := PackedFloat32Array()
 	stale.resize(g.wildlife.herd.size() * 7)
 	stale[6] = 1.0
 	g.wildlife._snapshot(stale)
-	ok(a.hp == 32.0 and a.net_pos.length() > World.START_CLEAR, "late packet from previous life ignored")
+	ok(a.hp == 0, "late packet from previous life ignored")
 	await secs(0.3)

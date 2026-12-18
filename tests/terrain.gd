@@ -14,6 +14,7 @@ func _run() -> void:
 		await _shots(OS.get_cmdline_user_args()[0])
 		get_tree().quit()
 		return
+	_check_regions()
 	Net.start_sandbox(452)
 	await frames(14)
 	var game := Game.inst
@@ -37,7 +38,21 @@ func _run() -> void:
 	ok(counts == expected, "resource counts " + str(counts))
 	ok(misses == 0 and high > 0, "resource height mismatches %d, raised %d" % [misses, high])
 	var cover := ground.get_node("Understory")
-	var pickups := world.nodes.filter(func(n: ResNode) -> bool: return not n.is_big())
+	var pickups := {}
+	for n in world.nodes:
+		if not n.is_big():
+			var cell := Vector2i(floori(n.position.x), floori(n.position.z))
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					var key := cell + Vector2i(dx, dz)
+					if not pickups.has(key):
+						pickups[key] = []
+					pickups[key].append(n)
+	for c in world.clearings:
+		ok(world.nodes.all(func(n: ResNode) -> bool: return Vector2(n.position.x, n.position.z).distance_to(c) >= 11.0)
+			and ground.height_at(Vector3(c.x, 0, c.y)) == 0.0, "open level clearing " + str(c))
+	ok(world.nodes.all(func(n: ResNode) -> bool:
+		return n.position.length() >= {"iron": World.IRON_MIN, "crystal": World.CRYSTAL_MIN}.get(n.kind, 0.0)), "ore distances")
 	var crowded := 0
 	# The headless renderer returns identity for MultiMesh transforms.
 	var sample := preload("res://scripts/world/understory.gd").new()
@@ -49,10 +64,10 @@ func _run() -> void:
 			p.y = 0
 			if p.length() < World.START_CLEAR:
 				crowded += 1
-			for pickup: ResNode in pickups:
+			for pickup: ResNode in pickups.get(Vector2i(floori(p.x), floori(p.z)), []):
 				if p.distance_squared_to(pickup.position * Vector3(1, 0, 1)) < 0.88 ** 2:
 					crowded += 1
-	ok(cover.get_child_count() == 8 and sample._groups.size() == 8 and crowded == 0, "eight batches clear of spawn and hand pickups " + str(crowded))
+	ok(cover.get_child_count() > 8 and sample._groups.size() == 8 and crowded == 0, "sector batches clear of spawn and hand pickups " + str(crowded))
 	sample.free()
 	var contacts := 0
 	var branch: ResNode
@@ -74,8 +89,8 @@ func _run() -> void:
 	await frames(55)
 	ok(contact.is_visible_in_tree(), "regrown branch restores contact imprint")
 	var errors := 0
-	for z in range(-79, 80, 2):
-		for x in range(-79, 80, 2):
+	for z in range(1 - Tuning.MAP_HALF, Tuning.MAP_HALF, 4):
+		for x in range(1 - Tuning.MAP_HALF, Tuning.MAP_HALF, 4):
 			var p := Vector3(x + 0.25, 0, z + 0.39)
 			var hit := _ray(space, p)
 			if not hit:
@@ -86,7 +101,7 @@ func _run() -> void:
 					errors += 1
 				if maxf(absf(p.x), absf(p.z)) < 18 and y != 0:
 					errors += 1
-	ok(errors == 0, "terrain sampling errors across 6400 rays: " + str(errors))
+	ok(errors == 0, "terrain sampling errors across full map: " + str(errors))
 	game.structures.place("heart", Vector3(0,0,-6), 0)
 	await frames(3)
 	var player := game.me()
@@ -125,7 +140,7 @@ func _run() -> void:
 	var roof_id := game.structures.place("flat_roof", site + Vector3.UP * Parts.STOREY, 0.0)
 	ok(_wear(ground, site) == 0, "upper storey does not wear the soil")
 	game.structures.remove(roof_id)
-	var fern := cover.get_node("Fern") as MultiMeshInstance3D
+	var fern := cover.find_child("Fern*", false, false) as MultiMeshInstance3D
 	var bench := game.structures.place("workbench", root, PI / 4)
 	await frames(3)
 	var mask: ImageTexture = fern.material_override.get_shader_parameter("wear")
@@ -156,6 +171,10 @@ func _shots(folder: String) -> void:
 	var start := Time.get_ticks_msec()
 	world.generate(452)
 	print("generation ms ", Time.get_ticks_msec() - start)
+	var total := 0
+	for batch in world.get_node("Ground/Understory").get_children():
+		total += batch.multimesh.instance_count
+	print("resources ", world.nodes.size(), " understory ", total)
 	var camera := Camera3D.new()
 	add_child(camera)
 	camera.fov = 65
@@ -174,3 +193,56 @@ func _shots(folder: String) -> void:
 		times.sort()
 		print("view ", i, " median ms ", times[50] / 1000.0, " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png(folder.path_join("%d.png" % i))
+
+	# Smooth pullback through the forest into a distant part of the valley.
+	sky.add_grove_mist(world.groves)
+	var grove := world.groves[80]
+	var focus := Vector3(grove.x, 1.6, grove.y)
+	var retreat := Vector3(-grove.x, 34.0, -grove.y).normalized()
+	var travel := []
+	for i in 360:
+		var tick := Time.get_ticks_usec()
+		var t := i / 359.0
+		camera.look_at_from_position(focus + retreat * (3.0 + 170.0 * t), focus)
+		await RenderingServer.frame_post_draw
+		travel.append(Time.get_ticks_usec() - tick)
+		if i in [0, 60, 180, 359]:
+			get_viewport().get_texture().get_image().save_png(folder.path_join("zoom%d.png" % i))
+	travel.sort()
+	print("travel median ms ", travel[180] / 1000.0, " p95 ms ", travel[342] / 1000.0)
+
+
+func _check_regions() -> void:
+	for seed_value in [452, 0, 1, 773, 19823, 2147483647]:
+		var w := World.new()
+		var h := Tuning.MAP_HALF
+		w.nav.region = Rect2i(-h, -h, h * 2, h * 2)
+		w.nav.update()
+		w._append_ring(seed_value, 0)
+		var core := w.nodes.duplicate()
+		var branch := w._where("branch")
+		var pebble := w._where("pebble")
+		ok(branch.size() >= 4 * 14 and pebble.size() >= 4 * 12, "four tool sets in core %d" % seed_value)
+		core[0].alive = false
+		for ring in range(1, Tuning.REGIONS):
+			w._append_ring(seed_value, ring)
+		ok(w.nodes.slice(0, core.size()) == core and not w.nodes[0].alive, "immutable core IDs and depletion")
+		var expected := World.COUNTS.duplicate()
+		expected.merge(World.LITTER)
+		var counts := {}
+		for n in w.nodes:
+			counts[n.kind] = counts.get(n.kind, 0) + 1
+		ok(counts == expected and w.groves.size() == World.GROVES and w.outcrops.size() == World.OUTCROPS,
+			"complete populations %d %s" % [seed_value, counts])
+		w.free()
+	var legacy := World.new()
+	legacy.legacy_core = true
+	legacy.nav.region = Rect2i(-80, -80, 160, 160)
+	legacy.nav.update()
+	legacy._append_ring(452, 0)
+	var layout := ""
+	for n in legacy.nodes:
+		layout += str(n.kind, " ", n.position.x, " ", n.position.z, "\n")
+	# Captured before expansion using the resource export in _shots.
+	ok(layout.sha256_text() == "e599feda8d1c4731ccf5d4f52b98cb4edcd2efdf35fd63e0fa08e9b9297239d2", "legacy layout and IDs")
+	legacy.free()

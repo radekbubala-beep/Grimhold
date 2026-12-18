@@ -76,8 +76,11 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			collision_layer = Tuning.L_ITEM
 			Forage.new().place(_vis, k, id, s)
 			Grey.col_cyl(self, 0.5, 0.9, Vector3(0, 0.45, 0))
-	if is_big():
-		_build_mark()
+	for mesh in _vis.get_children():
+		if mesh is GeometryInstance3D:
+			mesh.visibility_range_end = 160.0 if is_big() else 92.0
+			mesh.visibility_range_end_margin = 24.0
+			mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _build_mark() -> void:
@@ -148,6 +151,8 @@ func on_weak(at: Vector3) -> bool:
 
 func set_weak(w: Vector2) -> void:
 	weak = w
+	if not _mark and w.is_finite() and alive and is_big():
+		_build_mark()
 	if not _mark:
 		return
 	if _pulse:

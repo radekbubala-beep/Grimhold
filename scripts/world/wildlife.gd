@@ -92,7 +92,7 @@ func populate(world: World, match_seed: int) -> void:
 	_ground = world.get_node("Ground")
 	_rng.seed = match_seed ^ 0x572AD
 	# Boars root just inside the wood, deer graze in pairs on its open side.
-	for i in [0, 1, 3, 4, 6, 7]:
+	for i in [0, 1, 3, 4, 6, 7, 15, 25, 45, 61, 90, 112]:
 		if i >= world.groves.size():
 			continue
 		var grove := world.groves[i]
@@ -104,7 +104,7 @@ func populate(world: World, match_seed: int) -> void:
 		if maxf(absf(anchor.x), absf(anchor.z)) > EDGE - 7.0:
 			anchor = center - offset
 		for j in 2:
-			var p := _spot(world, anchor, false)
+			var p := _spot(world, anchor)
 			if not p.is_finite():
 				continue
 			var a := Animal.new()
@@ -115,7 +115,7 @@ func populate(world: World, match_seed: int) -> void:
 			anchor = p
 
 
-func _spot(world: World, around: Vector3, returning: bool) -> Vector3:
+func _spot(world: World, around: Vector3) -> Vector3:
 	for attempt in 60:
 		var r := _rng.randf_range(1.6, 4.2 + 0.12 * attempt)
 		var p := around + Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * r
@@ -125,9 +125,6 @@ func _spot(world: World, around: Vector3, returning: bool) -> Vector3:
 			continue
 		if herd.any(func(a: Animal) -> bool: return a.hp > 0 and a.position.distance_squared_to(p) < 4.0):
 			continue
-		if returning:
-			if Game.inst.structures.any_near(p, 3.5) or _nearest(p, 10.0):
-				continue
 		p.y = _ground.height_at(p)
 		return p
 	return Vector3.INF
@@ -157,6 +154,8 @@ func _physics_process(delta: float) -> void:
 		if a.hp <= 0.0:
 			continue
 		if host:
+			if not _nearest(a.position, 100.0):
+				continue
 			a.think -= delta
 			a.timer -= delta
 			if a.think <= 0.0:
@@ -166,6 +165,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			a.position = a.position.lerp(a.net_pos, blend)
 			a.rotation.y = lerp_angle(a.rotation.y, a.net_yaw, blend)
+		if eye.distance_squared_to(a.position) > 10000.0:
+			continue
 		a.pose_time += delta
 		# Thin animation updates gradually, never change the mesh or materials.
 		var interval := smoothstep(13.0, 62.0, eye.distance_to(a.position)) * 0.1
@@ -315,7 +316,6 @@ func hit(a: Animal, player: Player, damage: float) -> void:
 	if a.hp > 0:
 		_escape(a, a.position - player.position)
 		return
-	a.due = Game.inst.night + Tuning.REGROW_DAYS
 	_fell.rpc(a.id, a.position)
 	Game.inst.drops.spawn("rawhide", 2 if a.boar else 3, a.position)
 	for other in herd:
@@ -328,19 +328,3 @@ func _fell(id: int, pos: Vector3) -> void:
 	var a := herd[id]
 	a.position = pos
 	a.collapse()
-
-
-func dawn(night: int) -> void:
-	for a in herd:
-		if a.due < 0 or a.due > night:
-			continue
-		var p := _spot(Game.inst.world, a.home, true)
-		if p.is_finite():
-			_return.rpc(a.id, p, _rng.randf() * TAU)
-
-
-@rpc("authority", "call_local", "reliable")
-func _return(id: int, p: Vector3, yaw: float) -> void:
-	var a := herd[id]
-	a.life += 1
-	a.reset_at(p, yaw)

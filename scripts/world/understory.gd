@@ -56,10 +56,14 @@ func _scatter(ground: Node3D, match_seed: int, resources: Array[ResNode]) -> voi
 				_patch(ground, center, MUSHROOM, _rng.randi_range(2, 5), 0.29)
 		_patch(ground, p + _offset(0.87 if tree else 1.5, 1.9), MOSS, 5, 0.52)
 	# Sparse, low islands between stands. Leave the starting clearing open.
-	var limit := Tuning.MAP_HALF - 3
-	for i in 440:
-		var center := Vector2(_rng.randf_range(-limit, limit), _rng.randf_range(-limit, limit))
-		_patch(ground, center, GRASS if i % 3 else SEDGE, _rng.randi_range(3, 9), 1.22)
+	for ring in Tuning.REGIONS:
+		_rng.seed = hash(Vector2i(match_seed ^ 0x53ad, ring))
+		var limit := (ring + 1) * Tuning.REGION_STEP - 3
+		for i in 440 * (ring * 2 + 1):
+			var center := Vector2(_rng.randf_range(-limit, limit), _rng.randf_range(-limit, limit))
+			while ring and maxf(absf(center.x), absf(center.y)) < ring * Tuning.REGION_STEP + 3:
+				center = Vector2(_rng.randf_range(-limit, limit), _rng.randf_range(-limit, limit))
+			_patch(ground, center, GRASS if i % 3 else SEDGE, _rng.randi_range(3, 9), 1.22)
 	_reserved.clear()
 
 
@@ -130,16 +134,30 @@ func _batch(kind: int, transforms: Array, mat: ShaderMaterial) -> void:
 			_leaf(Vector3(-0.06, 0.007, 0), Vector3(0.08, 0.018, 0), Vector3.BACK * 0.043, Color("795331"))
 			_face(Vector3(-0.09, 0.009, 0), Vector3(-0.043, 0.017, 0.006), Vector3(-0.043, 0.017, -0.006), Color("674428"))
 	_st.index()
+	var mesh := _st.commit()
+	var sectors := {}
+	for xf: Transform3D in transforms:
+		var key := Vector2i(floori(xf.origin.x / 48.0), floori(xf.origin.z / 48.0))
+		if not sectors.has(key):
+			sectors[key] = []
+		sectors[key].append(xf)
+	for sector in sectors:
+		_sector(kind, sectors[sector], mat, mesh, sector)
+
+
+func _sector(kind: int, transforms: Array, mat: ShaderMaterial, mesh: Mesh, key: Vector2i) -> void:
 	var mm := MultiMesh.new()
-	mm.mesh = _st.commit()
+	mm.mesh = mesh
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.instance_count = transforms.size()
 	for i in transforms.size():
 		mm.set_instance_transform(i, transforms[i])
-		mm.set_instance_custom_data(i, Color(_rng.randf_range(0.68, 1.15), 0, 0))
+		mm.set_instance_custom_data(i, Color(0.68 + 0.47 * (hash(transforms[i].origin) & 65535) / 65535.0, 0, 0))
 	var batch := MultiMeshInstance3D.new()
-	batch.name = NAMES[kind]
+	batch.name = NAMES[kind] + str(key)
+	batch.visibility_range_end = 122.0
+	batch.visibility_range_end_margin = 6.0
 	batch.multimesh = mm
 	batch.material_override = mat
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

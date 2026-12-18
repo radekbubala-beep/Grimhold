@@ -219,16 +219,16 @@ przeciwnika walczącego wręcz na 0,6 s.
   bliżej drzew. Pierwszej pary dzików szukaj w jednym z najbliższych zagajników. Gdy dzik podniesie łeb,
   masz chwilę na dobiegnięcie do niego i cios zwykłym mieczem. Łucznik i mag mogą polować z dystansu.
   Podejdź do łupu, by zebrać surową skórę (2 z dzika, 3 z jelenia). Przy pełnym plecaku łup zostaje na ziemi.
-  Zwierzęta wracają po dwóch nocach, jeśli w pobliżu jest wolne miejsce z dala od graczy i budowli.
+  W dolinie żyje 12 par zwierząt. Po polowaniu nie pojawiają się ponownie. Poza zasięgiem 100 m od wszystkich graczy zwierzęta pozostają w spoczynku.
   Host rozstrzyga trafienia i przyznaje łup. Polowanie nie daje maestrii i nie wpływa na licznik najazdu.
-  Nowe materiały można przechowywać w skrzyniach. Obecne receptury wyposażenia ich nie wymagają.
+  Surową skórę można przetwarzać na skórę do produkcji wyposażenia.
 - **Drewno i żywica (16.12.2026).** Każde ścięte drzewo nadal daje 16 sztuk drewna. Rozłożysty dąb ze
   złotozieloną koroną daje dodatkowo 4 sztuki twardego drewna. Sosna i świerk z bursztynowymi smugami na
-  korze dają po 2 sztuki żywicy. Wierzba daje samo drewno. Po odrośnięciu drzewo zachowuje gatunek.
+  korze dają po 2 sztuki żywicy. Wierzba daje samo drewno.
 - **Stary las (15.12.2026).** W zagajnikach rosną świerki, krzywe sosny, rozłożyste dęby i wierzby o zwisających pędach.
   Każdy gatunek ma dwa warianty. Spękania kory biegną przez rozwidlenia pnia aż na grubsze konary.
-  Drzewa współdzielą osiem siatek i jeden materiał. Z daleka silnik pomija drobne detale.
-  Test kolizji, położenia znaku X, upadku i odrastania uruchamia `godot --headless --path . --fixed-fps 60 res://tests/forest.tscn`.
+  Drzewa współdzielą osiem siatek i jeden materiał.
+  Test kolizji, położenia znaku X, upadku i ręcznego przywracania na poligonie uruchamia `godot --headless --path . --fixed-fps 60 res://tests/forest.tscn`.
 - **Ścinanie i wydobycie.** Przy pełnej kondycji i trafianiu w słabe punkty kamiennym narzędziem
   drzewo wymaga 17 ciosów (ok. 10–11 s), skała 18 (ok. 11–12 s), a żelazo 23 (ok. 16 s z regeneracją).
   Zielone narzędzia żelazne nadal wykonują o 25% więcej pracy na uderzenie. Drzewo daje
@@ -242,21 +242,24 @@ przeciwnika walczącego wręcz na 0,6 s.
   niskie krzewy, grzyby i mech. Pod koronami leżą liście i drobne, ciemne gałązki. Wiatr lekko porusza
   źdźbłami i liśćmi. Polana startowa i miejsca przy przedmiotach do zebrania pozostają wolne.
   Dekoracje nie mają kolizji. Znikają pod konstrukcjami przy ziemi i wracają po rozbiórce.
-  Osiem grup MultiMesh zachowuje te same modele podczas oddalania kamery.
+  Osiem rodzajów poszycia współdzieli siatki w sektorach MultiMesh o boku 48 m. Kępy stopniowo zanikają między 62 a 80 m.
 - **Leśne podłoże F+C (14.12.2026).** Przygaszoną trawę, mech i ziemię łączą nieregularne przejścia.
   Pod drzewami przeważa mech. Skały, fundamenty i wejścia odsłaniają ziemię. Po rozbiórce znikają tylko ślady
   usuniętych elementów. Pod uniesionymi krawędziami podłóg widać wąski nasyp. Kolizje zapewniają grunt i podłoga.
   Plac 36 × 36 m pozostaje płaski. Poza nim grunt wznosi się do 22 cm, w tym do 3 cm drobnych nierówności.
   Surowce zachowują pozycje X/Z i trafiają na wysokość trójkątów kolizji.
   Test ruchu, podparcia i rozmieszczenia surowców uruchamia `godot --headless --fixed-fps 60 res://tests/terrain.tscn`.
-  Trzy stałe ujęcia mapy 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
-- **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).
-  Drzewa rosną w 10 lasach o gęstszym środku (trzy blisko startu), tylko co ósme stoi samotnie na łące, a wokół artefaktu
-  jest pusta polana (9 m). Pod koronami drzew leży 68 gałązek, a u stóp skał 54 kamyki.
-  Zwykle tworzą grupki po 2–3 sztuki. Około jednej trzeciej znajduje się w promieniu 32 m od startu.
-  Skały tworzą 15 skałek po 3–5 głazów: u podnóża klifów, przy polanach i dwie przy starcie. Żelazo to żyły w
-  dalekich skałkach (od 24 m), przeklęty kryształ rośnie przy dalekich polanach (od 38 m), krzewy włókna stoją na skraju
-  lasów, a zioła w małych kępkach w cieniu drzew i na polanach. Szare prostopadłościany ruin zostały usunięte z mapy.
+  Trzy stałe ujęcia i próbki płynnego oddalania kamery na mapie 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
+- **Dolina startowa 640 × 640 m.** Pierwszy obszar zajmuje 40,96 ha. Wokół startu jest płaski plac,
+  a poza pierwotnym obszarem 15 polan pod twierdzę. Na mapie rośnie 1950 drzew w 130 zagajnikach
+  i na łąkach. W 165 skupiskach leży 660 głazów. Na obrzeżach lasów i w kępach rośnie 500 krzewów włókna i 270 ziół.
+  Pod drzewami i skałami można zebrać 338 gałązek i 264 kamyki. W centralnym kwadracie 160 × 160 m
+  leży 68 gałązek i 54 kamyki. Cztery komplety startowych narzędzi kosztują razem 56 drewna i 48 kamieni.
+  Na nowej mapie 90 złóż żelaza znajduje się co najmniej 80 m od startu, a 36 złóż kryształu od 160 m.
+  Dają 720 rudy na 360 sztabek po dostarczeniu węgla oraz 288 kryształów. Zasoby są wspólne dla 1–4 graczy
+  i wyczerpują się na stałe. Ręczne odnowienie pozostaje dostępne na poligonie.
+  Każdy kolejny pas szerokości 80 m ma własne ziarno i dopisuje identyfikatory po poprzednich.
+  Wznowione starsze partie zachowują pierwotne złoża w centrum. Test terenu sprawdza zgodność ich układu.
   Każda rzecz ma swój promień miejsca (`World.ROOM`), więc
   gałązka może leżeć pod drzewem, ale dwa drzewa nie wrosną w siebie. Poligon (Przedmioty → Rozkład surowców) przenosi
   do najbliższego lasu, skałki, żyły żelaza i kryształów, a sandbox sprawdza, że gałązki leżą pod drzewami, kamyki pod

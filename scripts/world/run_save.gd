@@ -19,7 +19,7 @@ static func suspend(g: Game) -> bool:
 	var roster: Dictionary = Net.players.duplicate(true)
 	roster[1].perks = p.perks
 	var data := {
-		"version": VERSION, "seed": Net.match_seed, "roster": roster, "night": g.night,
+		"legacy_core": g.world.legacy_core, "version": VERSION, "seed": Net.match_seed, "roster": roster, "night": g.night,
 		"clock": g.clock, "elapsed": g.elapsed, "stats": g.stats, "mastery": g._mastery_gained,
 		"directions": g.raid._dirs, "hinted": g._hinted, "next_enemy": g.raid._next,
 		"slots": p.inv.box.slots, "gear": p.inv.gear, "quarters": p.inv._quarters,
@@ -91,7 +91,7 @@ static func restore(g: Game) -> void:
 	for entry in data.resources:
 		var n: ResNode = g.world.nodes[entry[0]]
 		n.hp = entry[2]
-		n.regrow_night = entry[4]
+		n.regrow_night = -1
 		if entry[1]:
 			n.set_weak(entry[3])
 		else:
@@ -106,7 +106,7 @@ static func restore(g: Game) -> void:
 		var animal = g.wildlife.herd[row[0]]
 		animal.reset_at(row[1],row[2])
 		animal.hp = row[3]
-		animal.due = row[4]
+		animal.due = -1
 		if animal.hp <= 0:
 			animal.collision_layer = 0
 			animal.hide()

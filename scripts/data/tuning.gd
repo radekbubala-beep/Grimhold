@@ -5,10 +5,11 @@ class_name Tuning
 const TEMPOS := [
 	{"name": "Dzień 15 min · Noc 5 min", "day": 900.0, "night": 300.0, "gather": 1.0},
 ]
-const MAP_HALF := 80
+const REGION_STEP := 80
+const REGIONS := 4
+const MAP_HALF := REGION_STEP * REGIONS
 const INVENTORY_SLOTS := 20
 const CHEST_SLOTS := 16
-const REGROW_DAYS := 2
 const MAX_ALIVE_ENEMIES := 45
 const REVIVE_TIME := 3.0
 const REACH := 3.4

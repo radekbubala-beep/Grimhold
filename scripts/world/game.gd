@@ -73,6 +73,7 @@ func _ready() -> void:
 	drops = _add(Drops.new(), "Drops")
 	shots = _add(Shots.new(), "Shots")
 	fx = _add(Fx.new(), "Fx")
+	world.legacy_core = not RunSave.pending.is_empty() and RunSave.pending.get("legacy_core", true)
 	world.generate(Net.match_seed, structures)
 	wildlife = _add(Wildlife.new(), "Wildlife")
 	wildlife.populate(world, Net.match_seed)
@@ -240,8 +241,6 @@ func _save_dawn() -> void:
 func _finish_dawn() -> void:
 	_dawn_pending = false
 	structures.heal_heart()
-	world.regrow_due(night)
-	wildlife.dawn(night)
 	for p: Player in players.values():
 		p.restore(p.max_hp)
 		if not p.offline:

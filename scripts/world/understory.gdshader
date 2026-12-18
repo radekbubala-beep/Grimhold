@@ -10,6 +10,8 @@ void vertex() {
 	tint = INSTANCE_CUSTOM.r;
 	// All vertices read the same footprint, including tips outside a wall.
 	vec2 root = MODEL_MATRIX[3].xz;
+	float distance_to_eye = distance(root, CAMERA_POSITION_WORLD.xz);
+	VERTEX *= 1.0 - smoothstep(62.0, 80.0, distance_to_eye);
 	if (textureLod(wear, root / span + 0.5, 0.0).r > 7.0) {
 		VERTEX = vec3(0.0);
 	} else if (UV.x > 0.0) {
