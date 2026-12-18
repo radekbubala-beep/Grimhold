@@ -2,6 +2,10 @@
 
 Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
 
+## Drewniane fortyfikacje
+
+Deski i belki mają zróżnicowane odcienie, sęki, drobne pęknięcia i ciemniejsze podstawy. Wiązania pokazują skręt włókien, a okucia są z matowego żelaza. Scena `tests/timber_view.tscn` pokazuje twierdzę od zbliżenia bramy po widok czterech wież. Porównania pokazują poprzedni wygląd po lewej i obecny po prawej — [dzień](docs/timber/day-60.jpg), [noc](docs/timber/night-60.jpg), [brama](docs/timber/day-20.jpg) i [wiązania](docs/timber/day-0.jpg).
+
 ## Pierwszy dzień i produkcja
 
 Najpierw zbierz gałęzie i kamyki. Na siekierę, kilof i jedyny młotek potrzeba łącznie 14 drewna i 12 kamieni. Pod Tab narzędzia powstają kolejno po 2,5 s i trafiają do plecaka. Ustawienie artefaktu rozpoczyna dzień, wycinkę i wydobycie.

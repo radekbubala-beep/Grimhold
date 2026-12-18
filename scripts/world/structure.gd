@@ -24,6 +24,7 @@ const TIMBER := {
 	"door": preload("res://models/timber/door.res"),
 	"gate": preload("res://models/timber/gate.res"),
 }
+const STAKE := preload("res://models/timber/stake.tres")
 const DOOR_LEAF := preload("res://models/timber/door_leaf.res")
 const GATE_LEAF := preload("res://models/timber/gate_leaf.res")
 
@@ -116,11 +117,11 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 				_light(v, Color("a479e8"), 0.9, 6.0, 1.2)
 		"spikes":
 			for i in 5:
-				var sp := Grey.cyl(v, 0.0, 0.09, 1.1, Vector3(-0.8 + i * 0.4, 0.42, 0), mat, 5)
+				var sp := Grey.cyl(v, 0.0, 0.09, 1.1, Vector3(-0.8 + i * 0.4, 0.42, 0), STAKE, 5)
 				sp.rotation.x = 0.7 if i % 2 == 0 else -0.7
-			Grey.box(v, Vector3(2, 0.12, 0.12), Vector3(0, 0.3, 0), dark)
+			Grey.box(v, Vector3(2, 0.12, 0.12), Vector3(0, 0.3, 0), STAKE)
 		"torch":
-			Grey.cyl(v, 0.06, 0.06, 1.3, Vector3(0, 0.65, 0), dark)
+			Grey.cyl(v, 0.06, 0.06, 1.3, Vector3(0, 0.65, 0), STAKE)
 			Grey.ball(v, 0.13, Vector3(0, 1.4, 0), Grey.flat(Color("ffb35a"), 3.0))
 			if body:
 				_light(v, Color("ff9d4a"), 1.5, 11.0, 1.6)

@@ -7,6 +7,8 @@ const BEAM := Color("754126")
 const PEG := Color("513326")
 const ROPE := Color("e4b46a")
 const IRON := Color("45404a")
+const CORD := Color("927451")
+const RIVET := Color("62605a")
 const MATERIAL := preload("res://models/timber/pine.tres")
 const ACROSS := Basis(Vector3.BACK, PI / 2.0)
 const FLAT := Basis(Vector3.RIGHT, PI / 2.0)
@@ -84,8 +86,13 @@ func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, be
 		for p: Vector2 in outline:
 			row.append(Vector3(p.x * (1.0 - inset / x), height, p.y * (1.0 - inset / z)))
 		rings.append(row)
-	_surface.set_color(tint.srgb_to_linear())
-	_surface.set_uv2(Vector2(_rng.randf_range(0, 20), 1.0) if wood else Vector2(0, -glow))
+	var paint := tint.srgb_to_linear()
+	if wood:
+		paint = paint.lerp(Color(paint.get_luminance(), paint.get_luminance(), paint.get_luminance()), 0.29)
+	var seed := _rng.randf_range(0, 20) if wood else 0.0
+	var tag := 3.0 if tint == IRON or tint == RIVET else -glow
+	_surface.set_color(paint)
+	_surface.set_uv2(Vector2(seed, tag))
 	var points := PackedVector3Array()
 	for i in 8:
 		var j := (i + 1) % 8
@@ -93,22 +100,36 @@ func _plank(at: Vector3, size: Vector3, tint: Color, basis := Basis.IDENTITY, be
 			points.append_array([rings[k][i], rings[k+1][i], rings[k+1][j],
 				rings[k][i], rings[k+1][j], rings[k][j]])
 		points.append_array([Vector3.UP*y, rings[3][j], rings[3][i], Vector3.DOWN*y, rings[0][i], rings[0][j]])
-	for p in points:
+	for index in points.size():
+		var p := points[index]
 		# Saw the upper end of each upright to the pitch of the roof.
 		if top_slope != 0.0 and p.y > 0.0:
 			p.y += p.x * top_slope
-		_surface.set_uv(Vector2(p.x + 0.35*p.z, p.y))
-		_surface.add_vertex(at + basis * p)
+		var pos := at + basis * p
+		# Each side has its own transverse coordinate and distance to the arris.
+		@warning_ignore("integer_division")
+		var side := (index / 24) % 4 == 2
+		if wood:
+			_surface.set_uv2(Vector2(seed, 1.0 + (z if side else x)))
+			_surface.set_color(paint * Color.WHITE.lerp(Color(0.54,0.55,0.56), 1.0-smoothstep(0.0,1.1,pos.y)))
+		_surface.set_uv(Vector2(p.z if side else p.x, p.y))
+		_surface.add_vertex(pos)
 
 
-func _fitting(mesh: PrimitiveMesh, at: Vector3, tint: Color, basis := FLAT) -> void:
+func _fitting(mesh: PrimitiveMesh, at: Vector3, tint: Color, basis := FLAT, shingles := false) -> void:
 	var arrays := mesh.get_mesh_arrays()
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	_surface.set_color(tint.srgb_to_linear())
 	_surface.set_uv(Vector2.ZERO)
-	_surface.set_uv2(Vector2.ZERO)
+	var metal := tint == IRON or tint == RIVET
+	_surface.set_uv2(Vector2(0, 3 if metal else 0))
+	if shingles:
+		_surface.set_uv2(Vector2(at.y * 7.0, 1.14))
 	for i: int in arrays[Mesh.ARRAY_INDEX]:
-		_surface.add_vertex(at + basis * vertices[i])
+		var local := basis * vertices[i]
+		if shingles:
+			_surface.set_uv(Vector2(local.y, local.x + local.z))
+		_surface.add_vertex(at + local)
 
 
 func _peg(x: float, y: float, z: float, tint := PEG, radius := 0.033) -> void:
@@ -124,14 +145,14 @@ func _peg(x: float, y: float, z: float, tint := PEG, radius := 0.033) -> void:
 func _brace(a: Vector2, b: Vector2, z: float, width: float, depth: float) -> void:
 	var center := (a + b) * 0.5
 	var rotation := Basis(Vector3.BACK, (b - a).angle() - PI / 2.0)
-	_plank(Vector3(center.x, center.y, z), Vector3(width, a.distance_to(b), depth), BEAM, rotation)
+	_plank(Vector3(center.x, center.y, z), Vector3(width, a.distance_to(b), depth), Color("765338"), rotation)
 
 
 func _post(x: float, height: float, width: float) -> void:
 	_plank(Vector3(x, height * 0.5, 0), Vector3(width, height, 0.30), BEAM)
 	for y: float in [0.30, height - 0.24]:
 		for i in 4:
-			_wrap(Vector3(x, y + (i - 1.5) * 0.036, 0), width, ROPE.darkened(i * 0.045))
+			_wrap(Vector3(x, y + (i - 1.5) * 0.036, 0), width, CORD.darkened(i * 0.028))
 
 
 ## Sweep a round cord along the four faces and around the bevels of the post.
@@ -148,15 +169,20 @@ func _wrap(center: Vector3, width: float, tint: Color) -> void:
 				ring.append(pivot + outward * (0.036 + 0.019 * cos(angle)) + Vector3.UP * 0.02 * sin(angle))
 			rings.append(ring)
 	_surface.set_color(tint.srgb_to_linear())
-	_surface.set_uv(Vector2.ZERO)
-	_surface.set_uv2(Vector2.ZERO)
+	_surface.set_smooth_group(0)
+	_surface.set_uv2(Vector2(center.y, 2))
+	var distance := 0.0
 	for i in rings.size():
 		var a: PackedVector3Array = rings[i]
 		var b: PackedVector3Array = rings[(i + 1) % rings.size()]
+		var end := distance + a[3].distance_to(b[3])
 		for k in 6:
-			var j := (k + 1) % 6
-			for point: Vector3 in [a[k], a[j], b[j], a[k], b[j], b[k]]:
-				_surface.add_vertex(point)
+			for corner: int in [0, 1, 3, 0, 3, 2]:
+				var strand := k + corner % 2
+				_surface.set_uv(Vector2(distance if corner < 2 else end, strand / 6.0))
+				_surface.add_vertex(a[strand % 6] if corner < 2 else b[strand % 6])
+		distance = end
+	_surface.set_smooth_group(-1)
 
 
 func _floorboards() -> void:
@@ -179,7 +205,7 @@ func _panel(x: float, width: float, bottom: float, top: float) -> void:
 		if i + 1 < count:
 			next += _rng.randf_range(-0.021, 0.021)
 		var size := Vector3(next - edge, width, _rng.randf_range(0.178, 0.198))
-		_plank(Vector3(x, (edge + next) * 0.5, 0), size, PINE.darkened(_rng.randf_range(0, 0.19)), ACROSS)
+		_plank(Vector3(x, (edge + next) * 0.5, 0), size, Color("896346").darkened(_rng.randf_range(0, 0.14)), ACROSS)
 		edge = next
 
 
@@ -244,13 +270,13 @@ func _frame(part: String) -> void:
 		_post(side * (HALF - 0.10), head, 0.20)
 	for y: float in [0.60, head - 0.53]:
 		_plank(Vector3(-jamb - 0.09, y, 0.166), Vector3(0.18, 0.13, 0.04), IRON, Basis.IDENTITY, 0.01, false)
-		_peg(-jamb - 0.13, y, 0.19, ROPE, 0.021)
+		_peg(-jamb - 0.13, y, 0.19, RIVET, 0.021)
 		_pin(Vector3(-jamb, y, 0.15), 0.044, 0.23)
 	for face: float in [-1, 1]:
 		for side: float in [-1, 1]:
 			_brace(Vector2(0, TOP - 0.07), Vector2(side * (jamb - 0.04), head + 0.08), face * 0.16, 0.105, 0.067)
 		_plank(Vector3(0, head + 0.16, face * 0.166), Vector3(0.174, 0.174, 0.08),
-			ROPE, Basis(Vector3.BACK, PI / 4.0), 0.018, false)
+			RIVET, Basis(Vector3.BACK, PI / 4.0), 0.018, false)
 		_peg(0, head + 0.16, face * 0.213, PEG, 0.048)
 
 
@@ -283,28 +309,28 @@ func _leaf(part: String) -> void:
 			_plank(Vector3(0, y, face * 0.107), Vector3(0.168, width - 0.08, 0.09), BEAM, ACROSS)
 			if face > 0:
 				_plank(Vector3(outer + 0.12, y, 0.167), Vector3(0.44, 0.098, 0.038), IRON, Basis.IDENTITY, 0.01, false)
-				_peg(outer + 0.25, y, 0.19, ROPE, 0.023)
-				_peg(outer + 0.02, y, 0.19, ROPE, 0.023)
+				_peg(outer + 0.25, y, 0.19, RIVET, 0.023)
+				_peg(outer + 0.02, y, 0.19, RIVET, 0.023)
 			for x: float in [0, inner - 0.10]:
-				_peg(x, y, face * 0.16, PEG if gate else ROPE, 0.029)
+				_peg(x, y, face * 0.16, PEG if gate else RIVET, 0.029)
 		if gate:
 			var x := inner - 0.15
 			_plank(Vector3(x, 1.36, face * 0.096), Vector3(0.155, 0.155, 0.065),
 				PEG, Basis(Vector3.BACK, PI / 4.0), 0.014, false)
-			_peg(x, 1.36, face * 0.141, ROPE, 0.048)
+			_peg(x, 1.36, face * 0.141, RIVET, 0.048)
 			var pull := TorusMesh.new()
 			pull.inner_radius = 0.077
 			pull.outer_radius = 0.12
 			pull.rings = 16
 			pull.ring_segments = 6
-			_fitting(pull, Vector3(x, 1.27, face * 0.158), ROPE)
+			_fitting(pull, Vector3(x, 1.27, face * 0.158), RIVET)
 		else:
 			var knob := SphereMesh.new()
 			knob.radius = 0.074
 			knob.height = 0.148
 			knob.radial_segments = 10
 			knob.rings = 5
-			_fitting(knob, Vector3(inner - 0.13, 1.11, face * 0.117), ROPE)
+			_fitting(knob, Vector3(inner - 0.13, 1.11, face * 0.117), RIVET)
 
 
 func _stairs() -> void:
@@ -355,7 +381,7 @@ func _battlement() -> void:
 			for y: float in [0.35, height-0.27]:
 				_plank(Vector3(x,y,face*0.135), Vector3(0.115,Parts.TOOTH,0.038), IRON, ACROSS, 0.01, false)
 				for dx: float in [-0.22,0.22]:
-					_peg(x+dx,y,face*0.16,ROPE)
+					_peg(x+dx,y,face*0.16,RIVET)
 
 
 func _ladder() -> void:
@@ -458,7 +484,7 @@ func _spire() -> void:
 		tier.height = 0.28
 		tier.bottom_radius = (1.51-i*0.16)*sqrt(2.0)
 		tier.top_radius = tier.bottom_radius-0.29
-		_fitting(tier,Vector3(0,0.28+i*0.25,0),SHINGLE.lightened(0.025*(i%3)),Basis(Vector3.UP,PI/4))
+		_fitting(tier,Vector3(0,0.28+i*0.25,0),SHINGLE.lightened(0.025*(i%3)),Basis(Vector3.UP,PI/4),true)
 	for i in 4:
 		var rot := Basis(Vector3.UP,i*PI/2)
 		_plank(rot*Vector3(0,0.12,1.34),Vector3(0.19,2.85,0.18),BEAM,rot*ACROSS)
@@ -466,10 +492,10 @@ func _spire() -> void:
 		var tip := Vector3(0,2.48,0)
 		_plank(rot*((ridge+tip)*0.5),Vector3(0.13,ridge.distance_to(tip),0.13),PEG,
 			rot*Basis(Quaternion(Vector3.UP,ridge.direction_to(tip))))
-	# Octagonal metal socket, brass bands and a faceted finial.
+	# Octagonal metal socket, iron bands and a faceted finial.
 	_crown(0.32, 0.15, 2.385, 0.19, IRON)
-	_crown(0.32, 0.31, 2.31, 0.045, ROPE)
+	_crown(0.32, 0.31, 2.31, 0.045, RIVET)
 	_crown(0.16, 0.13, 2.49, 0.07, PEG)
-	_crown(0.17, 0.17, 2.53, 0.05, ROPE)
-	_crown(0.09, 0.145, 2.59, 0.08, ROPE.darkened(0.22))
-	_crown(0.145, 0.0, 2.69, 0.12, ROPE)
+	_crown(0.17, 0.17, 2.53, 0.05, RIVET)
+	_crown(0.09, 0.145, 2.59, 0.08, IRON)
+	_crown(0.145, 0.0, 2.69, 0.12, RIVET)
