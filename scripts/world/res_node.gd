@@ -8,11 +8,11 @@ const ForestTree := preload("res://scripts/world/forest_tree.gd")
 const Forage := preload("res://scripts/world/forage.gd")
 const Stone := preload("res://scripts/world/stone.gd")
 const KINDS := {
-	"tree": {"name": "Drzewo", "tool": "axe", "hits": 18, "item": "wood", "n": 16, "basic": true},
-	"rock": {"name": "Skała", "tool": "pick", "hits": 21, "item": "stone", "n": 13, "basic": true},
+	"tree": {"name": "Drzewo", "tool": "axe", "hits": 49, "item": "wood", "n": 16, "basic": true},
+	"rock": {"name": "Skała", "tool": "pick", "hits": 52, "item": "stone", "n": 13, "basic": true},
 	"bush": {"name": "Krzew włókna", "tool": "", "hits": 1, "item": "fiber", "n": 2, "basic": true},
 	"herb": {"name": "Zioła", "tool": "", "hits": 1, "item": "herb", "n": 1, "basic": true},
-	"iron": {"name": "Ruda żelaza", "tool": "pick", "hits": 28, "item": "iron", "n": 8, "basic": false},
+	"iron": {"name": "Ruda żelaza", "tool": "pick", "hits": 67, "item": "iron", "n": 8, "basic": false},
 	"crystal": {"name": "Kryształ klątwy", "tool": "pick", "hits": 28, "item": "crystal", "n": 8, "basic": false},
 	"branch": {"name": "Gałązka", "tool": "", "hits": 1, "item": "wood", "n": 1, "basic": true},
 	"pebble": {"name": "Kamień", "tool": "", "hits": 1, "item": "stone", "n": 1, "basic": true},

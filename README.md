@@ -177,12 +177,13 @@ przeciwnika walczącego wręcz na 0,6 s.
   Każdy gatunek ma dwa warianty. Spękania kory biegną przez rozwidlenia pnia aż na grubsze konary.
   Drzewa współdzielą osiem siatek i jeden materiał. Z daleka silnik pomija drobne detale.
   Test kolizji, położenia znaku X, upadku i odrastania uruchamia `godot --headless --path . --fixed-fps 60 res://tests/forest.tscn`.
-- **Drzewa i skały: wolno, ale hojnie, ze słabym punktem (14.12.2026).** Ścinanie i kopanie trwa około trzy razy dłużej
-  niż wcześniej (drzewo 18 ciosów, skała 21, żelazo i kryształ 28, razy mnożnik tempa gry), za to jedno ścięte drzewo daje
+- **Ścinanie i wydobycie.** Przy pełnej kondycji i trafianiu w słabe punkty kamiennym narzędziem
+  drzewo wymaga 17 ciosów (ok. 10–11 s), skała 18 (ok. 11–12 s), a żelazo 23 (ok. 16 s z regeneracją).
+  Zielone narzędzia żelazne nadal wykonują o 25% więcej pracy na uderzenie. Drzewo daje
   16 drewna, skała 13 kamienia, żyła 8 rudy (jak w Valheim: wysiłek, potem duży stos). Po pierwszym ciosie na korze
   pojawia się świecący znak X, a na skale świecąca żyła, zawsze po stronie gracza (±57°). Cios w znak liczy się za trzy
   (`ResNode.weak_dmg`) i przenosi znak w inne miejsce, pudło to zwykły cios, a znak zostaje. Kto trafia w znaki,
-  ścina drzewo w ~8 ciosów zamiast 18. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
+  ścina drzewo w 17 ciosów zamiast 49. Trafienie sprawdza serwer po punkcie uderzenia (łuk po obwodzie i wysokość,
   `ResNode.on_weak`), znak i wytrzymałość rozsyła wszystkim graczom. Przy celowaniu z narzędziem w torbie nie ma żadnego
   napisu (tylko bez siekiery/kilofa podpowiedź „wytwórz [Tab]”); trafienie w znak sypie złotymi iskrami i brzmi wyżej.
 - **Poszycie starego lasu (16.12.2026).** Wokół drzew i skał rosną nieregularne kępy traw, paprocie,
@@ -199,9 +200,9 @@ przeciwnika walczącego wręcz na 0,6 s.
   Trzy stałe ujęcia mapy 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
 - **Surowce tam, gdzie mają sens (14.12.2026).** Mapa nie jest już losowo posypana wszystkim wszędzie (`World.generate`).
   Drzewa rosną w 10 lasach o gęstszym środku (trzy blisko startu), tylko co ósme stoi samotnie na łące, a wokół artefaktu
-  jest pusta polana (9 m). Gałązki leżą pod koronami drzew (1,8–3,2 m od pnia), kamyki jako piarg u stóp skał i jako
-  piarg wokół polan surowcowych; połowa jednych i drugich pochodzi od drzew i skał najbliżej startu, gdzie robi się pierwsze
-  narzędzia. Skały tworzą 15 skałek po 3–5 głazów: u podnóża klifów, przy polanach i dwie przy starcie. Żelazo to żyły w
+  jest pusta polana (9 m). Pod koronami drzew leży 68 gałązek, a u stóp skał 54 kamyki.
+  Zwykle tworzą grupki po 2–3 sztuki. Około jednej trzeciej znajduje się w promieniu 32 m od startu.
+  Skały tworzą 15 skałek po 3–5 głazów: u podnóża klifów, przy polanach i dwie przy starcie. Żelazo to żyły w
   dalekich skałkach (od 24 m), przeklęty kryształ rośnie przy dalekich polanach (od 38 m), krzewy włókna stoją na skraju
   lasów, a zioła w małych kępkach w cieniu drzew i na polanach. Szare prostopadłościany ruin zostały usunięte z mapy.
   Każda rzecz ma swój promień miejsca (`World.ROOM`), więc

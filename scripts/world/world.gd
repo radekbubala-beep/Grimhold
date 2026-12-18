@@ -3,8 +3,8 @@ extends Node3D
 ## Test map built from the match seed (identical on every peer) + harvesting + enemy navigation grid.
 
 const COUNTS := {"tree": 150, "rock": 60, "bush": 50, "herb": 30, "iron": 18, "crystal": 12}
-## Lying on the ground, gathered by hand. Half of them near the start, where the first tools are made.
-const LITTER := {"branch": 150, "pebble": 120}
+## Lying on the ground, gathered by hand. About a third near the start, where the first tools are made.
+const LITTER := {"branch": 68, "pebble": 54}
 const LITTER_NEAR := 32.0
 ## Nothing grows in the clearing round the start; the artifact stands there.
 const START_CLEAR := 9.0
@@ -48,7 +48,7 @@ func generate(match_seed: int, structures: Structures = null) -> void:
 	_rocks(rng, h)
 	_ores(rng, h)
 	_undergrowth(rng, h)
-	_litter(rng, h)
+	_litter(rng)
 	var ground := preload("res://scripts/world/ground.gd").new()
 	ground.name = "Ground"
 	ground.build(match_seed, resource_sites, nodes)
@@ -158,28 +158,36 @@ func _undergrowth(rng: RandomNumberGenerator, h: int) -> void:
 	_scatter("herb", COUNTS.herb - placed, rng, func() -> Vector2: return _anywhere(rng, h, 6.0))
 
 
-## Branches under the trees, pebbles as scree round rocks and clearings.
-## Half of each comes from trees and rocks near the start, where the first tools are made.
-func _litter(rng: RandomNumberGenerator, h: int) -> void:
-	var sources := {"branch": _where("tree"), "pebble": _where("rock")}
-	var ring := {"branch": UNDER_TREE, "pebble": SCREE}
+## Small patches on one side of a trunk or boulder. Keep starter materials within reach.
+func _litter(rng: RandomNumberGenerator) -> void:
+	var centers: Array[Vector2] = []
 	for kind: String in LITTER:
-		var all: Array[Vector2] = sources[kind]
-		var near := all.filter(func(p: Vector2) -> bool: return p.length() < LITTER_NEAR - ring[kind].y)
-		var half: int = LITTER[kind] >> 1
-		var placed := 0
-		if not near.is_empty():
-			placed = _scatter(kind, half, rng, func() -> Vector2: return _around(rng, near, ring[kind]))
-		placed += _scatter(kind, LITTER[kind] - placed, rng, func() -> Vector2:
-			if kind == "pebble" and rng.randf() < 0.2 and not resource_sites.is_empty():
-				return resource_sites[rng.randi() % resource_sites.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, 6.0)
-			return _around(rng, all, ring[kind]))
-		_scatter(kind, LITTER[kind] - placed, rng, func() -> Vector2:
-			return Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, LITTER_NEAR))
-
-
-func _around(rng: RandomNumberGenerator, anchors: Array, ring: Vector2) -> Vector2:
-	return anchors[rng.randi() % anchors.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(ring.x, ring.y)
+		var sources := _where("tree" if kind == "branch" else "rock")
+		var ring := UNDER_TREE if kind == "branch" else SCREE
+		var near := sources.filter(func(p: Vector2) -> bool: return p.length() < LITTER_NEAR - ring.y)
+		var far := sources.filter(func(p: Vector2) -> bool: return p.length() > LITTER_NEAR + ring.y)
+		var left: int = LITTER[kind]
+		var starter := roundi(left / 3.0)
+		var attempts := 0
+		while left > 0 and attempts < 4000:
+			attempts += 1
+			var pool := near if starter > 0 else far
+			if pool.is_empty() or attempts > 2000:
+				pool = sources
+			var anchor: Vector2 = pool[rng.randi() % pool.size()]
+			var angle := rng.randf() * TAU
+			var center := anchor + Vector2.from_angle(angle) * rng.randf_range(ring.x, ring.y)
+			if not _fits(kind, center):
+				continue
+			if attempts < 1000 and centers.any(func(q: Vector2) -> bool: return center.distance_to(q) < 5.0):
+				continue
+			centers.append(center)
+			_node(kind, center, rng)
+			var extra := mini(left - 1, rng.randi_range(1, 2))
+			var placed := _scatter(kind, extra, rng, func() -> Vector2:
+				return anchor + Vector2.from_angle(angle + rng.randf_range(-0.55, 0.55)) * rng.randf_range(ring.x, ring.y))
+			left -= 1 + placed
+			starter -= 1 + placed
 
 
 func _where(kind: String) -> Array[Vector2]:

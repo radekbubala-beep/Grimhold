@@ -589,7 +589,7 @@ func _bare_run(cls: String) -> void:
 	for n in g.world.nodes:
 		if near.has(n.kind) and n.position.length() < World.LITTER_NEAR:
 			near[n.kind] += 1
-	ok(near.branch >= 60 and near.pebble >= 50, "galazki i kamienie blisko startu: %s" % [near])
+	ok(near.branch >= 20 and near.branch <= 30 and near.pebble >= 16 and near.pebble <= 25, "galazki i kamienie blisko startu: %s" % [near])
 	var litter := {"branch": [], "pebble": [], "bush": []}
 	for n in g.world.nodes:
 		if litter.has(n.kind):
