@@ -61,6 +61,7 @@ var _was_floor := true
 var guard_t := 0.0
 var ward_t := 0.0
 var immune_t := 0.0
+var healing_cd := 0.0
 var _saved_night := -1  ## Last night "unbroken" was used.
 
 var head := Node3D.new()
@@ -217,6 +218,7 @@ func _physics_process(delta: float) -> void:
 		_perfect_t = maxf(0.0, _perfect_t - delta)
 		_guard_cd = maxf(0.0, _guard_cd - delta)
 		immune_t = maxf(0.0, immune_t - delta)
+		healing_cd = maxf(0.0, healing_cd - delta)
 		ward_t = maxf(0.0, ward_t - delta)
 		if ward > 0.0 and ward_t <= 0.0:
 			_set_ward.rpc(0.0)

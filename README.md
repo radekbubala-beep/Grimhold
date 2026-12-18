@@ -110,7 +110,15 @@ jednego z graczy. Obecnie jest to zielona broń lub tarcza.
 
 Miecz trafia po około 0,25 s. Kolejne cięcia zmieniają kierunek. Przez pierwsze 0,46 s
 wojownik wolniej się porusza i nie może zasłonić się tarczą. Ostrze sięga 2,25 m
-od gracza do krawędzi celu i trafia do trzech najbliższych wrogów w łuku.
+od gracza do krawędzi celu i trafia jednego najbliższego wroga w łuku.
+Do walki z grupami służą umiejętności. Pierwszej nocy ghul (70 PŻ) i szkielet
+łucznik (65 PŻ) padają po dwóch cięciach zwykłym mieczem, dwóch w pełni
+naciągniętych strzałach w tułów lub czterech pociskach zwykłej różdżki.
+Zdrowie rośnie o 6% bazowej wartości za noc do +48%, obrażenia o 7% do +70%.
+Pełny zwykły pancerz daje 8 PŻ i 5% redukcji, zielony 18 PŻ i 15%.
+Mikstura życia przywraca 35 PŻ raz na 12 s. Mana i wigor są niezależne.
+Pierwszej nocy ghul zadaje 24 obrażenia przed redukcją i 19,2 budowlom.
+Bez napraw drewniana ściana pada po 12 takich ciosach, kamienna po 32.
 Zwykły przeciwnik kończy zamach krokiem w ustalonym kierunku. Można zejść mu z drogi.
 
 Podnieś tarczę (PPM) w ostatnich 160 ms przed bezpośrednim ciosem wręcz z przodu.

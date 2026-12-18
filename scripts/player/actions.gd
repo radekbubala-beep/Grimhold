@@ -463,25 +463,23 @@ func req_melee(dir: Vector3, hand := 0) -> void:
 	var origin := player.global_position
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
-	var hits := 0
+	var hit := false
 	for e: Enemy in targets:
 		var to := (e.global_position - player.global_position) * Vector3(1, 0, 1)
 		if to.length() < 0.15 or flat.dot(to.normalized()) > float(w.cone):
 			var dmg: float = float(w.melee) * (1.0 if fists else _power(id))
 			if not fists and player.perk("execute") and not e.def().get("boss", false) and e.hp < e.max_hp * 0.25:
 				dmg = maxf(dmg, e.hp + 1.0)
-			if hits == 0 and not fists:
+			if not fists:
 				var point := e.center() - flat * float(e.def().radius)
 				Game.inst.fx.play.rpc("strike", point, {"normal": -flat})
 			e.take(dmg, player.pid, flat * float(w.push))
-			hits += 1
-			if hits >= 3:
-				break
-	if hits == 0:
+			hit = true
+			break
+	if not hit:
 		var damage := float(w.melee) * (1.0 if fists else _power(id))
-		if Game.inst.wildlife.melee(player, flat, w, damage):
-			hits += 1
-	if hits > 0 and not fists:
+		hit = Game.inst.wildlife.melee(player, flat, w, damage)
+	if hit and not fists:
 		_contact.rpc_id(player.pid)
 
 
@@ -504,7 +502,7 @@ func req_shot(kind: String, from: Vector3, dir: Vector3, power: float) -> void:
 			if player.perk("steady") and _take_arrows(1):
 				Game.inst.shots.fire("piercer", from, dir, player.pid, 36.0 * _power())
 		["mage", "bolt"]:
-			Game.inst.shots.fire("bolt", from, dir, player.pid, 17.0 * _power())
+			Game.inst.shots.fire("bolt", from, dir, player.pid, 19.0 * _power())
 		["mage", "fireball"]:
 			Game.inst.shots.fire("fireball", from, dir, player.pid, 30.0 * _power())
 

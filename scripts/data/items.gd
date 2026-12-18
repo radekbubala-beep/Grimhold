@@ -47,8 +47,8 @@ const GEAR_SLOTS: Array[String] = ["main", "off", "helm", "chest", "hands", "leg
 const SLOT_NAMES := {"main": "Prawa ręka", "off": "Lewa ręka", "helm": "Głowa", "chest": "Korpus", "hands": "Dłonie",
 	"legs": "Nogi i buty"}
 const SHARE := {"helm": 0.15, "chest": 0.35, "hands": 0.12, "legs": 0.38}
-const ARMOR_POWER: Array[float] = [0.05, 0.12, 0.22, 0.32, 0.42]
-const ARMOR_HP: Array[float] = [8.0, 15.0, 25.0, 35.0, 50.0]
+const ARMOR_POWER: Array[float] = [0.05, 0.15, 0.20, 0.25, 0.30]
+const ARMOR_HP: Array[float] = [8.0, 18.0, 23.0, 28.0, 33.0]
 const SET_NAMES := ["Szary", "Zielony"]
 # Each row follows ARMOR_SLOTS. Keep the original warrior ids for existing shortcuts.
 const ARMOR_NAMES := {
@@ -105,7 +105,7 @@ static func _build() -> Dictionary:
 		"hammer": {"name": "Kamienny młotek", "kind": "tool", "stack": 1, "icon": "hammer", "color": Color("d9d0bd"),
 			"desc": "Budowanie i naprawa (20% wytrzymałości). Klawisz [4]."},
 		"potion_hp": {"name": "Mikstura życia", "kind": "use", "stack": 5, "icon": "flask",
-			"color": Color("c8463c"), "heal": 60, "desc": "Przywraca 60 życia."},
+			"color": Color("c8463c"), "heal": 35, "cooldown": 12.0, "desc": "Przywraca 35 życia. Kolejna dawka po 12 s."},
 		"potion_sta": {"name": "Eliksir wigoru", "kind": "use", "stack": 5, "icon": "flask",
 			"color": Color("d9b23f"), "vigor": true, "desc": "Odnawia całą kondycję i manę."},
 		"arrow": {"name": "Strzała", "kind": "ammo", "cls": "archer", "stack": 50, "icon": "arrow", "color": Color("d8ccb0"),

@@ -416,6 +416,10 @@ func _use(i: int) -> void:
 				if player.hp >= player.max_hp:
 					Game.inst.toast_to(player.pid, "Masz pełne życie")
 					return
+				if player.healing_cd > 0.0:
+					Game.inst.toast_to(player.pid, "Mikstura życia za %d s" % ceili(player.healing_cd))
+					return
+				player.healing_cd = d.cooldown
 				player.heal(d.heal)
 			if not d.has("recall"):
 				_drank.rpc_id(player.pid)
