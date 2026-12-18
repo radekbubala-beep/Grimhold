@@ -167,7 +167,9 @@ func _apply(night: float) -> void:
 	sun.light_energy = sunlight + moonlight
 	env.ambient_light_color = look.fill
 	env.fog_light_color = look.haze
-	env.fog_depth_end = look.depth
+	# Keep near haze and night events while separating distant layers in daylight.
+	env.fog_depth_end = look.depth * lerpf(3.2, 1.0, night)
+	env.fog_depth_curve = lerpf(0.65, 1.18, night)
 	env.volumetric_fog_density = look.air
 	_canopy.density = lerpf(0.042, 0.012, night)
 	_banks.set_shader_parameter("density", look.low)

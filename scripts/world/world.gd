@@ -355,6 +355,8 @@ func _cliffs(rng: RandomNumberGenerator, h: int, visible_border: bool) -> void:
 				rng.randf()
 				x += w * 0.85
 				continue
+			# Continuous ridgeline behind the individual fractured faces.
+			tall += 6.0 + 3.0 * sin(x * 0.058 + side)
 			var mi: MeshInstance3D = ResNode.Stone.model("cliff", index + side).place(self, Vector3(w, tall, 5))
 			mi.position = rot * Vector3(x + w * 0.5, 0, -h - 5.1)
 			index += 1

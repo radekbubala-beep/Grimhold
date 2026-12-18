@@ -15,6 +15,8 @@ const BASE_RADIUS := 0.425
 const NECK_RADIUS := 0.363
 
 static var _meshes := {}
+static var _distant := {}
+var _outline: RefCounted
 static var _material: StandardMaterial3D
 
 var _rng := RandomNumberGenerator.new()
@@ -48,6 +50,17 @@ func plant(parent: Node3D, species: int, size: float, h: float) -> void:
 	parent.add_child(tree)
 
 
+static func horizon(tree: MeshInstance3D) -> MeshInstance3D:
+	var distant := MeshInstance3D.new()
+	distant.mesh = _distant[tree.mesh]
+	distant.scale = tree.scale
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	distant.visibility_range_begin = 132.0
+	distant.visibility_range_begin_margin = 18.0
+	distant.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return distant
+
+
 func _build(variant: int) -> ArrayMesh:
 	_rng.seed = 713 + 917 * variant
 	var species := variant % 4
@@ -56,6 +69,9 @@ func _build(variant: int) -> ArrayMesh:
 	if variant >= 4:
 		_green = _green.lerp(Color("717845"), 0.2)
 		_wood = _wood.darkened(0.08)
+	# Reuse exact crown positions and colors without consuming extra seed draws.
+	_outline = new()
+	_outline._stem(Vector3.ZERO, Vector3.UP * FORK, BASE_RADIUS, NECK_RADIUS, _wood)
 	_trunk()
 	if species in [SPRUCE, PINE]:
 		_pitch()
@@ -64,6 +80,12 @@ func _build(variant: int) -> ArrayMesh:
 		PINE: _pine()
 		OAK: _oak()
 		WILLOW: _willow()
+	var tree := _surface()
+	_distant[tree] = _outline._surface()
+	return tree
+
+
+func _surface() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -71,7 +93,6 @@ func _build(variant: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_INDEX] = _main + _fine
 	var mesh := ArrayMesh.new()
-	# Bark, twigs and foliage define the model at every viewing distance.
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if not _material:
 		_material = StandardMaterial3D.new()
@@ -204,7 +225,21 @@ func _split(a: Vector3, b: Vector3, c: Vector3, width: Vector3, bark: Color) -> 
 
 
 ## A single bent, tapered branch with shared cross sections at the elbows.
+func _stem(p: Vector3, q: Vector3, r: float, top: float, tint: Color) -> void:
+	var axis := (q - p).normalized()
+	var u := axis.cross(Vector3.BACK if absf(axis.z) < 0.9 else Vector3.RIGHT).normalized()
+	var v := u.cross(axis)
+	for i in 4:
+		var a := u.rotated(axis, -i * PI / 2.0)
+		var b := v.rotated(axis, -i * PI / 2.0)
+		_face(p + a * r, p + b * r, q + b * top, tint)
+		_face(p + a * r, q + b * top, q + a * top, tint)
+
+
 func _limb(path: Array, radii: Array, sides := 6, fine := false) -> void:
+	if radii[0] >= 0.14:
+		for i in range(1, path.size()):
+			_outline._stem(path[i - 1], path[i], radii[i - 1], radii[i], _wood)
 	var leader := sides == SIDES
 	var prev := PackedVector3Array()
 	var u := Vector3.RIGHT
@@ -257,6 +292,12 @@ func _tuft(p: Vector3, size: Vector3, angle: float, tone: Color, fine := false) 
 	var shoulder := PackedVector3Array()
 	var peak := p + up + u * _rng.randf_range(-0.3, 0.3)
 	var base := p - up * 0.68
+	var corners := [p + u, p + v, p - u, p - v]
+	for i in 4:
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % 4]
+		_outline._face(base, b, a, tone.darkened(0.2))
+		_outline._face(a, b, peak, tone)
 	for i in sides:
 		var a := (i + _rng.randf_range(-0.18, 0.18)) * TAU / sides
 		var ray := u * cos(a) + v * sin(a)
@@ -283,6 +324,11 @@ func _spray(p: Vector3, a: float, span: float, tone: Color, fine := false) -> vo
 	var outline := [start, p + d * 0.27 - side * 0.32, p + d * 0.72 - side * 0.38 - y * 0.27,
 		p + d * 0.64 - side * 0.14 - y * 0.07, tip, p + d * 0.61 + side * 0.13 - y * 0.08,
 		p + d * 0.77 + side * 0.31 - y * 0.24, p + d * 0.23 + side * 0.33]
+	if not fine:
+		var corners := [start, outline[2], tip, outline[6]]
+		for i in 4:
+			_outline._face(crest, corners[i], corners[(i + 1) % 4], tone)
+			_outline._face(belly, corners[(i + 1) % 4], corners[i], tone.darkened(0.2))
 	for i in outline.size():
 		var j := (i + 1) % outline.size()
 		_face(crest, outline[i], outline[j], tone.darkened(_rng.randf_range(-0.12, 0.08)), fine)
@@ -389,6 +435,8 @@ func _trail(p: Vector3, a: float, length: float, tone: Color) -> void:
 	var mid := p + out * 0.33 + down * 0.43
 	var tip := p + out * 0.24 + down + side * _rng.randf_range(-0.16, 0.16)
 	var neck := mid.lerp(tip, 0.68)
+	_outline._face(p - side * 0.3, p + side * 0.3, tip, tone)
+	_outline._face(p + side * 0.3, p - side * 0.3, tip, tone)
 	var prev := PackedVector3Array()
 	var lower := PackedVector3Array()
 	for i in 4:

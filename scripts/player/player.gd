@@ -147,7 +147,7 @@ func _ready() -> void:
 	if local:
 		cam = Camera3D.new()
 		cam.near = 0.005  # The first-person hands are drawn ViewModel.SHRINK times nearer than they look.
-		cam.far = 300.0
+		cam.far = Tuning.VIEW_FAR
 		cam.fov = Settings.fov
 		head.add_child(cam)
 		cam.make_current()

@@ -8,6 +8,8 @@ const TEMPOS := [
 const REGION_STEP := 80
 const REGIONS := 4
 const MAP_HALF := REGION_STEP * REGIONS
+# Cover the diagonal and the cliff apron, with a bound for later expansions.
+const VIEW_FAR := minf(1050.0, MAP_HALF * 2.83 + 48.0)
 const INVENTORY_SLOTS := 20
 const CHEST_SLOTS := 16
 const MAX_ALIVE_ENEMIES := 45

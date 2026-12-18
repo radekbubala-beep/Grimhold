@@ -249,7 +249,11 @@ przeciwnika walczącego wręcz na 0,6 s.
   Plac 36 × 36 m pozostaje płaski. Poza nim grunt wznosi się do 22 cm, w tym do 3 cm drobnych nierówności.
   Surowce zachowują pozycje X/Z i trafiają na wysokość trójkątów kolizji.
   Test ruchu, podparcia i rozmieszczenia surowców uruchamia `godot --headless --fixed-fps 60 res://tests/terrain.tscn`.
-  Trzy stałe ujęcia i próbki płynnego oddalania kamery na mapie 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
+  Pięć stałych ujęć, świt i próbki płynnego oddalania kamery na mapie 452 zapisuje `godot --resolution 1600x900 --disable-vsync res://tests/terrain.tscn -- <folder>`.
+- **Widok po horyzont.** Kamera sięga na 954 m, za skalny mur po przeciwnej stronie doliny.
+  W dzień mgła stopniowo rozjaśnia odległe plany. Noc i magiczna mgła zachowują własny zasięg.
+  Między 114 a 174 m pełne drzewa płynnie przechodzą w lekkie sylwetki bez cieni, oparte na położeniu
+  konarów i koron każdego wariantu. Po ścięciu znika także sylwetka. Duże skały widać do 230 m.
 - **Dolina startowa 640 × 640 m.** Pierwszy obszar zajmuje 40,96 ha. Wokół startu jest płaski plac,
   a poza pierwotnym obszarem 15 polan pod twierdzę. Na mapie rośnie 1950 drzew w 130 zagajnikach
   i na łąkach. W 165 skupiskach leży 660 głazów. Na obrzeżach lasów i w kępach rośnie 500 krzewów włókna i 270 ziół.

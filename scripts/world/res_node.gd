@@ -78,9 +78,13 @@ func setup(id: int, k: String, rng: RandomNumberGenerator) -> void:
 			Grey.col_cyl(self, 0.5, 0.9, Vector3(0, 0.45, 0))
 	for mesh in _vis.get_children():
 		if mesh is GeometryInstance3D:
-			mesh.visibility_range_end = 160.0 if is_big() else 92.0
+			mesh.visibility_range_end = 230.0 if is_big() else 92.0
+			if kind == "tree":
+				mesh.visibility_range_end = 174.0
 			mesh.visibility_range_end_margin = 24.0
 			mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if kind == "tree":
+		_vis.add_child(ForestTree.horizon(_vis.get_child(0)))
 
 
 func _build_mark() -> void:

@@ -19,7 +19,7 @@ func _run() -> void:
 		var mi := tree._vis.get_child(0) as MeshInstance3D
 		models[mi.mesh] = tree
 	ok(rng.state == replay.state, "tree art leaves the world RNG in sync")
-	ok(models.size() == 8, "150 trees share eight meshes")
+	ok(models.size() == 8, "trees share eight meshes")
 	await frames(2)
 	var space := get_viewport().world_3d.direct_space_state
 	for mesh: ArrayMesh in models:
@@ -27,6 +27,13 @@ func _run() -> void:
 		ok(mesh.get("_surfaces")[0].get("lods", []).is_empty(), "bark and foliage stay in the mesh at distance")
 		ok(mesh.get_surface_count() == 1 and mesh.surface_get_array_index_len(0) <= 2500 * 3,
 				"single surface and triangle budget for tree %d" % tree.rid)
+		var near := tree._vis.get_child(0) as MeshInstance3D
+		var far := tree._vis.get_child(1) as MeshInstance3D
+		ok(far.visibility_range_begin + far.visibility_range_begin_margin <= near.visibility_range_end - near.visibility_range_end_margin
+			and far.visibility_range_end == 0.0 and far.scale == near.scale
+			and far.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and far.mesh.surface_get_array_index_len(0) * 3 < mesh.surface_get_array_index_len(0),
+			"lightweight overlapping horizon for tree %d" % tree.rid)
 		ok(_marks(tree, space), "mark sits on bark and accepts a physics hit for tree %d" % tree.rid)
 		tree.deplete(tree.position + Vector3.RIGHT)
 	await frames(64)

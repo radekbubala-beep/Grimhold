@@ -3,6 +3,8 @@ extends "res://tests/smoke.gd"
 ## Screenshots and timing: --disable-vsync --resolution 1600x900 res://tests/terrain.tscn -- <folder>
 
 const VIEWS := [
+	[Vector3(0, 1.65, 0), Vector3(0, 1.65, -100)],
+	[Vector3(-285, 6, 285), Vector3(275, 4, -275)],
 	[Vector3(4, 12, 12), Vector3(0, 0, -4)],
 	[Vector3(2, 1.65, 3), Vector3(-1, -0.5, -4)],
 	[Vector3(23, 5, 23), Vector3(18, 0, 14)],
@@ -19,6 +21,7 @@ func _run() -> void:
 	await frames(14)
 	var game := Game.inst
 	var world := game.world
+	ok(game.me().cam.far > Tuning.MAP_HALF * 2.83 + 20.0, "camera reaches the opposite cliffs")
 	var ground := world.get_node("Ground")
 	var map_bodies := world.get_children().filter(func(child: Node) -> bool: return child is StaticBody3D and not child is ResNode)
 	ok(map_bodies.size() == 4, "only the four invisible map barriers remain; no rectangular ruin blocks")
@@ -178,6 +181,7 @@ func _shots(folder: String) -> void:
 	var camera := Camera3D.new()
 	add_child(camera)
 	camera.fov = 65
+	camera.far = Tuning.VIEW_FAR
 	var file := FileAccess.open(folder.path_join("resources.txt"), FileAccess.WRITE)
 	for n in world.nodes:
 		file.store_line(str(n.kind, " ", n.position.x, " ", n.position.z))
@@ -191,11 +195,19 @@ func _shots(folder: String) -> void:
 			await RenderingServer.frame_post_draw
 			times.append(Time.get_ticks_usec() - tick)
 		times.sort()
-		print("view ", i, " median ms ", times[50] / 1000.0, " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		print("view ", i, " median ms ", times[50] / 1000.0, " p95 ", times[95] / 1000.0,
+			" primitives ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+			" draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		get_viewport().get_texture().get_image().save_png(folder.path_join("%d.png" % i))
 
 	# Smooth pullback through the forest into a distant part of the valley.
 	sky.add_grove_mist(world.groves)
+	sky.show_state(false, 0.0, "", 2.0)
+	camera.look_at_from_position(VIEWS[0][0], VIEWS[0][1])
+	for i in 35:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(folder.path_join("dawn.png"))
+	sky.show_state(false, 0.45, "", 2.0)
 	var grove := world.groves[80]
 	var focus := Vector3(grove.x, 1.6, grove.y)
 	var retreat := Vector3(-grove.x, 34.0, -grove.y).normalized()
