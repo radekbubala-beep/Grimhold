@@ -11,7 +11,7 @@ class RewardPanel:
 			c.queue_free()
 		var v := UI.modal(self, 860)
 		v.add_child(UI.label("Świt po nocy %d" % night, 34, UI.BONE, true))
-		v.add_child(UI.label("Twierdza przetrwała. Wybierz jedną nagrodę.", 18, UI.DIM))
+		v.add_child(UI.label("Artefakt dał ci %d odłamki świtu. Wybierz dodatkową nagrodę." % Items.DAWN_YIELD, 18, UI.DIM))
 		var row := UI.hbox(v, 16)
 		for i in options.size():
 			row.add_child(_card(options[i], i))
@@ -109,6 +109,13 @@ class PausePanel:
 			_menu.add_child(UI.label("W kooperacji gra toczy się dalej.", 16, UI.DIM))
 		_menu.add_child(UI.button("Wróć do gry", func() -> void: resume.emit()))
 		_menu.add_child(UI.button("Ustawienia", _settings))
+		if not Net.online and not Net.sandbox and Game.inst.phase == Game.Phase.DAY:
+			if Game.RunSave.available():
+				_menu.add_child(UI.label("Masz już zapisane podejście solo.", 16, UI.DIM))
+			elif not Game.inst._dawn_pending and Game.inst._pending_rewards.is_empty():
+				_menu.add_child(UI.button("Zapisz i wyjdź", func() -> void:
+					if not Game.RunSave.suspend(Game.inst):
+						_menu.add_child(UI.label("Nie udało się zapisać gry.", 16, UI.BLOOD))))
 		_menu.add_child(UI.button("Opuść podejście", func() -> void: Net.leave_to_menu()))
 
 	func _settings() -> void:

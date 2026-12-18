@@ -13,6 +13,9 @@ const TAR_REST := 4.0  ## ...and how long it cannot catch fire again.
 var all := {}  ## sid -> Structure
 var boxes := {}  ## sid -> ItemBox (chests; mirrored on clients for crafting)
 var _next := 1
+var build_lock := {}  ## pid -> seconds until the next placement
+var production := {}  ## positive station sid or negative owner pid for hand crafting
+const QUEUE_LIMIT := 16
 
 
 # --- Rules (run on both sides) -------------------------------------------------
@@ -137,6 +140,8 @@ func req_place(part: String, pos: Vector3, yaw: float) -> void:
 	var p := Game.inst.sender_player()
 	if p == null or p.downed or not Parts.DB.has(part):
 		return
+	if build_lock.has(p.pid) or not pos.is_finite() or not is_finite(yaw):
+		return
 	var verdict := check(part, Transform3D(Basis(Vector3.UP, yaw), pos), p)
 	if not verdict.ok:
 		Game.inst.toast_to(p.pid, verdict.why)
@@ -152,6 +157,8 @@ func req_place(part: String, pos: Vector3, yaw: float) -> void:
 	if not ItemBox.can_pay([p.inv.box], cost):
 		Game.inst.toast_to(p.pid, "Brakuje materiałów")
 		return
+	if part != "heart":
+		build_lock[p.pid] = Parts.build_seconds(part)
 	ItemBox.pay([p.inv.box], cost)
 	p.inv.push()
 	place(part, pos, yaw, verdict.support)
@@ -188,6 +195,8 @@ func _spawn(sid: int, part: String, pos: Vector3, yaw: float, support: float) ->
 	s.rotation.y = yaw
 	add_child(s)
 	all[sid] = s
+	if not Game.RunSave.pending.is_empty():
+		return
 	s.pop()
 	if part != "heart":
 		Sfx.at("hammer", pos)
@@ -437,6 +446,7 @@ func _remove(sid: int) -> void:
 		all[sid].collapse()
 		all.erase(sid)
 	boxes.erase(sid)
+	production.erase(sid)
 
 
 # --- Chests ---------------------------------------------------------------------
@@ -454,6 +464,7 @@ func _chest(sid: int, slots: Array) -> void:
 
 ## Chest contents fall out when it is destroyed (or go to whoever dismantled it).
 func _spill(sid: int, to: Player) -> void:
+	_empty_station(sid, to)
 	if not boxes.has(sid):
 		return
 	var box: ItemBox = boxes[sid]
@@ -467,11 +478,83 @@ func _spill(sid: int, to: Player) -> void:
 				Game.inst.drops.spawn(s.id, s.n, all[sid].position)
 
 
+# --- Production -------------------------------------------------------------
+
+func enqueue(key: int, id: String, cost: Dictionary) -> void:
+	var q: Dictionary = production.get_or_add(key, {"jobs": [], "left": 0.0, "ready": {}})
+	if q.jobs.is_empty():
+		q.left = Recipes.seconds(id)
+	q.jobs.append({"id": id, "cost": cost})
+	publish(key)
+
+
+func publish(key: int) -> void:
+	var q: Dictionary = production[key]
+	if q.jobs.is_empty() and q.ready.is_empty():
+		production.erase(key)
+	if key > 0:
+		_queue_state.rpc(key, production.get(key, {}))
+	elif -key != multiplayer.get_unique_id() and not Game.inst.players[-key].offline:
+		_queue_state.rpc_id(-key, key, production.get(key, {}))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _queue_state(key: int, q: Dictionary) -> void:
+	if q.is_empty():
+		production.erase(key)
+	else:
+		production[key] = q
+
+
+func advance_production(delta: float) -> void:
+	for key: int in production.keys():
+		var q: Dictionary = production[key]
+		if q.jobs.is_empty():
+			continue
+		q.left -= delta
+		if not multiplayer.is_server() or q.left > 0.00001:
+			continue
+		while q.left <= 0.00001 and not q.jobs.is_empty():
+			var job: Dictionary = q.jobs.pop_front()
+			var n: int = Recipes.find(job.id).n
+			if key < 0:
+				Game.inst.players[-key].inv.receive_product(job.id, n)
+			else:
+				q.ready[job.id] = q.ready.get(job.id, 0) + n
+			if not q.jobs.is_empty():
+				q.left += Recipes.seconds(q.jobs[0].id)
+		publish(key)
+
+
+func _empty_station(sid: int, to: Player) -> void:
+	if not production.has(sid):
+		return
+	var q: Dictionary = production[sid]
+	var loose: Dictionary = q.ready.duplicate()
+	for job: Dictionary in q.jobs:
+		for id: String in job.cost:
+			loose[id] = loose.get(id, 0) + job.cost[id]
+	production.erase(sid)
+	for id: String in loose:
+		if to:
+			to.inv.give(id, loose[id], false)
+		else:
+			Game.inst.drops.spawn(id, loose[id], all[sid].position)
+
+
 # --- Server ticks ---------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if not Game.inst or Game.inst.phase == Game.Phase.OVER:
+		return
+	if not production.is_empty():
+		advance_production(delta)
 	if not multiplayer.is_server():
 		return
+	for pid: int in build_lock.keys():
+		build_lock[pid] -= delta
+		if build_lock[pid] <= 0.00001:
+			build_lock.erase(pid)
 	for s: Structure in all.values():
 		match s.part:
 			"tar":

@@ -85,7 +85,7 @@ func _run() -> void:
 	var left := builds.place("floor", at, 0)
 	var seam := at + Vector3(1.25, Parts.BOARD, 0)
 	ok(not builds.check("floor", Transform3D(Basis.IDENTITY, seam)).ok, "no stacking half a tile")
-	for part in ["chest", "workbench", "forge", "alchemy"]:
+	for part in ["chest", "workbench", "forge", "alchemy", "kiln", "loom"]:
 		var mesh: Mesh = Structure.TIMBER[part]
 		var size: Vector3 = Parts.DB[part].size
 		var bounds := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)

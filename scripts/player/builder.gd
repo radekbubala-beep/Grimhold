@@ -77,11 +77,17 @@ func _physics_process(delta: float) -> void:
 		return
 	_turn_input()
 	_place_ghost(want)
-	if Input.is_action_just_pressed("attack") and _cd <= 0.0:
+	_ghost.visible = _cd <= 0.0
+	if _cd > 0.0:
+		status = "Następny element za %.1f s" % _cd
+		return
+	if Input.is_action_just_pressed("attack"):
 		_cd = 0.3
 		if ok:
-			player.view.swing()
-			player.swing_fx.rpc()
+			if want != "heart":
+				_cd = Parts.build_seconds(want)
+				player.view.swing()
+				player.swing_fx.rpc()
 			g.structures.req_place.rpc_id(1, want, _ghost.global_position, _yaw)
 		else:
 			g.hud.warn(status)

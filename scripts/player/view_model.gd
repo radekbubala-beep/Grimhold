@@ -430,6 +430,15 @@ func _pose(delta: float) -> void:
 	_right.rotation = Vector3(-0.35 - r * 1.35, -0.15, -0.12 + r * 0.5)
 	_left.position = Vector3(-0.4, -0.4, -0.65) + sway
 	_left.rotation = Vector3(0, 0.25, 0)
+	if _tool == "hammer" and _swing < 1.0:
+		var lift := smoothstep(0.0, 0.32, _swing)
+		var drive := smoothstep(0.31, 0.53, _swing)
+		var contact := drive * (1.0 - smoothstep(0.58, 1.0, _swing))
+		var recoil := sin(maxf(0.0, _swing - 0.53) * 22.0) * contact
+		_right.position = Vector3(0.36, -0.36, -0.62) + sway + Vector3(0, 0.16, 0.14) * (lift - drive) + Vector3(-0.25, 0.08, -0.21) * contact
+		_right.rotation = Vector3(-0.35 + (lift - drive) * 0.72 - 1.30 * contact + 0.14 * recoil, -0.15, -0.12 + contact * 0.28)
+		_roll += recoil * 0.012
+		return
 	if _tool == "fists":
 		_right.position = Vector3(0.36, -0.36, -0.62) + sway + Vector3(-0.24, 0.14, -0.3) * s
 		_right.rotation = Vector3(0.25 - s * 0.2, 0.25, 0)

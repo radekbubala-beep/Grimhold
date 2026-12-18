@@ -62,7 +62,10 @@ const ARMOR_NAMES := {
 		["Czapka adepta", "Szata adepta", "Owijki adepta", "Nogawice i ciżmy adepta"],
 		["Kapelusz zaklinacza", "Szata zaklinacza", "Rękawice zaklinacza", "Nogawice i buty zaklinacza"]],
 }
+const DAWN_YIELD := 4
 const MATERIALS := {
+	"charcoal": ["Węgiel drzewny", "79727c", "Wypal drewno w piecu. Paliwo do wytopu żelaza."],
+	"dawn_shard": ["Odłamek świtu", "ffca78", "Ocalony artefakt daje każdemu obrońcy 4 odłamki o świcie."],
 	"cloth": ["Tkanina", "dbc8a0", "Płótno na podstawowe ubrania i podszycia."],
 	"leather": ["Wyprawiona skóra", "c6814d", "Miękka skóra na lekkie ubrania i do utwardzania."],
 	"hardened_leather": ["Utwardzona skóra", "955337", "Żywica usztywnia skórę na pancerz tropiciela."],

@@ -42,7 +42,7 @@ func _ready() -> void:
 				count += 1
 				dirs[entry.dir] = true
 				prev = entry.t
-			check(count >= 9 and count <= 14 and dirs.size() > 1, "Final assault")
+			check((count == 4 + n if n <= 5 else count >= 9 and count <= 14) and dirs.size() > 1, "Final assault")
 			check(absf(prev - 270.0) < 0.01, "Finale timed to reach the heart before dawn")
 	raid.free()
 	for k: String in Bestiary.DB:

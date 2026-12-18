@@ -2,9 +2,47 @@
 
 Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
 
+## Pierwszy dzień i produkcja
+
+Najpierw zbierz gałęzie i kamyki. Na siekierę, kilof i jedyny młotek potrzeba łącznie 14 drewna i 12 kamieni. Pod Tab narzędzia powstają kolejno po 2,5 s i trafiają do plecaka. Ustawienie artefaktu rozpoczyna dzień, wycinkę i wydobycie.
+
+Każde stanowisko ma własną, wspólną dla drużyny kolejkę na 16 zleceń. Klawisz E otwiera stanowisko. Składniki z plecaka i pobliskich skrzyń są pobierane przy zleceniu. Pasek pokazuje postęp pierwszej pracy. Najedź na kolejkę, by zobaczyć listę. Przycisk **Odbierz** zabiera gotowe partie. Produkcja trwa po odejściu od stanowiska i przez całą noc. Drugi egzemplarz pracuje równolegle. Po zniszczeniu wypadają gotowe produkty i składniki niezakończonych prac.
+
+| Stanowisko | Praca | Czas |
+|---|---|---|
+| Piec | 2 drewna → 1 węgiel drzewny | 10 s |
+| Piec | 2 rudy żelaza i 1 węgiel → 1 sztabka | 18 s |
+| Warsztat skórniczo-tkacki | 1 surowa skóra → 1 wyprawiona skóra | 25 s |
+| Warsztat skórniczo-tkacki | 2 włókna → 1 tkanina | 20 s |
+| Warsztat skórniczo-tkacki | Utwardzanie skóry lub wzmacnianie tkaniny | 15 s |
+| Alchemia | Magiczny pył lub nasycanie tkaniny | 15 s |
+| Alchemia | Mikstura | 7 s |
+| Warsztat | 20 strzał | 5 s |
+| Warsztat, kuźnia lub alchemia | Szary lub zielony element wyposażenia | 8 lub 20 s |
+
+O świcie serce daje każdemu obrońcy 4 odłamki świtu, niezależnie od wyboru nagrody. Zielony komplet kosztuje 28 odłamków i materiały klasowe. Broń kosztuje 4 odłamki, pozostałe części 4–7. Receptury sprawdzają zasoby. Przy zakupach od najtańszych wojownik zdobywa kolejne części w dniach 2, 3, 5, 6, 7 i 8, a mag i łucznik w dniach 2, 4, 5, 7 i 8. Wspólne zasoby mogą przyspieszyć wyposażenie jednego gracza. Wydanie odłamków na żelazne narzędzia opóźnia skompletowanie stroju.
+
+Budowla działa od razu po kliknięciu. Host sprawdza miejsce i pobiera materiały jeden raz. Deski, belki i okucia wskakują na miejsce podczas animacji. W tym czasie można już korzystać ze stanowiska, otworzyć drzwi lub chodzić po podłodze. Odstęp między postawieniami wynosi 0,55–1,50 s na gracza. Drewniana ściana kosztuje 24 drewna i pozwala postawić kolejny element po 1,15 s. Nocą można naprawiać.
+
+W dzień podczas gry solo w menu pauzy wybierz **Zapisz i wyjdź**. Jednorazowy zapis wznawiasz przez **Graj → Wznów solo**. Gra przechowuje jeden zawieszony dzień na profil. Po wznowieniu można zapisać go ponownie. Zegar i kolejki są zatrzymane poza grą. Po świcie najpierw odbierz nagrodę. Wyjście przez **Opuść podejście** nadal kończy grę i rozlicza wynik.
+
+## Sprawdzenie balansu solo
+
+W próbach bez trwałych ulepszeń każda klasa broniła artefaktu za 11 drewnianymi ścianami z jednym otwartym wejściem i dwoma kompletami kolców. Bot miał szary zestaw i dwie mikstury życia. Łucznik dostał 140 strzał, a mag cztery mikstury many. Bot walczył aktywnie, nie naprawiał ścian. Każda wygrana trwała 300 sekund.
+
+| Klasa | Drewno / kamień / włókno / zioła | Przygotowania | Z drugim obwodem | Wygrane | Najniższe PŻ serca w wygranych |
+|---|---|---|---|---|---|
+| Wojownik | 365 / 32 / 23 / 12 | 8:13–8:51 | 15:53–16:39 | 4/4 | 375–462 |
+| Łucznik | 366 / 15 / 33 / 12 | 9:03–9:22 | 16:48–17:12 | 2/4 | 299–337 |
+| Mag | 352 / 12 / 28 / 16 | 8:03–8:49 | 15:48–16:41 | 4/4 | 452–490 |
+
+Czasy przygotowań to szacunki dla map 452, 231 i 719. Narzędzia powstają przed uruchomieniem zegara. Trasa łączy najbliższe potrzebne zasoby prostymi odcinkami. Model przyjmuje 1,25 s obsługi na zasób, 3 s na wycelowanie i ustawienie kolejnego elementu (wliczając odstęp między kliknięciami) i 25 s obsługi stanowisk. Wykorzystuje pomiary trafień w słabe punkty (10,65 s na drzewo i 11,30 s na skałę). Tkanie zachodzi równolegle ze zbieraniem. Drugi obwód to kolejnych 20 ścian. Dwie porażki łucznika nastąpiły po 189 i 235 s. Cztery próby na klasę dają orientacyjne porównanie.
+
+Sceny testowe uruchamiaj na osobnym profilu danych Godota, ponieważ zapisują wyniki. `tests/early_game.tscn` sprawdza produkcję, zapis, koszty i siedem przyspieszonych świtów z przygotowanymi półproduktami. `tests/equipment.tscn` sprawdza drogę od surowców do wyposażenia. Do pełnych prób obrony służy `godot --headless --fixed-fps 60 res://tests/balance.tscn -- archer 4 0 fort`, także dla `warrior` i `mage`. Test `tests/raid_pressure.tscn` opróżnia pole co 15 s pierwszej nocy i sprawdza obecność wrogów w każdym z 18 000 kroków symulacji.
+
 ## Zachowanie przeciwników podczas oblężenia
 
-Host wyznacza drogi z uwzględnieniem rozmiaru potworów, przeszkód i otwartych przejść. Taran dąży do serca i rozbija przeszkody na drodze. Wilk poluje na graczy, a ghule podejmują pościg w pobliżu gracza i rozchodzą się na boki. Kolos skupia się na sercu, dopóki gracz nie podejdzie blisko. Łucznik utrzymuje dystans, szuka pozycji z odsłoniętym celem i ponownie sprawdza tor strzały przy zwolnieniu cięciwy.
+Host wyznacza drogi z uwzględnieniem rozmiaru potworów, przeszkód i otwartych przejść. Taran, Kolos i ghule z parzystym identyfikatorem idą na serce, również po trafieniu. Pozostałe ghule i łucznicy mogą ścigać gracza przez 6 s do 16 m od serca. Wilki mają 10 s i 24 m. Po wyczerpaniu czasu potwór wraca do ataku na twierdzę przez co najmniej 7 s. Łucznik sprawdza tor strzały przy zwolnieniu cięciwy.
 
 Test `tests/raid_ai.tscn` obejmuje obejście fortu, wyłom, ostrzał i pościg. Test sieciowy `tests/raid_coop.tscn` uruchamia się w dwóch procesach z argumentami `-- host` i `-- client`.
 
@@ -92,7 +130,7 @@ Ostatni duży oddział ma 30 sekund na dotarcie do celu, a posiłki ruszają do 
 Przy dużej liczbie żywych wrogów posiłki ustają, obowiązuje limit 45 przeciwników.
 Liczba graczy nie wpływa na plan ani statystyki. Zdrowie i tempo są testowe.
 
-Pierwszą noc otwiera ghul. W falach walczą tylko ghule i szkieletowi łucznicy.
+Pierwszej nocy nadchodzą cztery szturmy po 3, 3, 4 i 5 wrogów. W dwóch ostatnich pojawia się po jednym szkieletowym łuczniku. Resztę oraz posiłki stanowią ghule. Posiłki ruszają średnio co 9–6 s przy docelowej liczbie 3–5 aktywnych wrogów. Szturmy mogą przekroczyć ten poziom. Wyposażenie i liczba graczy nie zmieniają trudności.
 Wilki, Tarany i Rogaty Kolos mogą pojawić się od drugiej nocy.
 Łucznik zachowuje identyfikator `spitter` dla sieci i punktacji. Naciąga cięciwę
 i wypuszcza widoczną bursztynową strzałę. Wilk ma identyfikator `stalker`.
@@ -105,22 +143,18 @@ pełny naciąg, trafienie, wydobycie, rozpad skały i budowa korzystają z nagra
 Ostatnie uderzenie kilofa odtwarza tylko rozpad skały, a informacja o zebraniu surowca pozostaje na ekranie.
 
 Każdy gatunek ma własne ostrzeżenie i odgłos śmierci z ElevenLabs Sound Effects v3.
-Rogaty Kolos po pokonaniu upuszcza sześć kryształów i losowy sprzęt dla klasy
-jednego z graczy. Obecnie jest to zielona broń lub tarcza.
+Rogaty Kolos upuszcza 6 kryształów, 6 rudy żelaza i 3 surowe skóry.
 
 ## Game feel — wojownik
 
 Miecz trafia po około 0,25 s. Kolejne cięcia zmieniają kierunek. Przez pierwsze 0,46 s
 wojownik wolniej się porusza i nie może zasłonić się tarczą. Ostrze sięga 2,25 m
 od gracza do krawędzi celu i trafia jednego najbliższego wroga w łuku.
-Do walki z grupami służą umiejętności. Pierwszej nocy ghul (70 PŻ) i szkielet
-łucznik (65 PŻ) padają po dwóch cięciach zwykłym mieczem, dwóch w pełni
-naciągniętych strzałach w tułów lub czterech pociskach zwykłej różdżki.
-Zdrowie rośnie o 6% bazowej wartości za noc do +48%, obrażenia o 7% do +70%. Potem obie wartości rosną wolniej, zgodnie z pierwiastkiem z liczby kolejnych nocy.
+Pierwszej nocy ghul (56 PŻ) i szkieletowy łucznik (52 PŻ) padają po dwóch cięciach zwykłym mieczem, dwóch w pełni naciągniętych strzałach w tułów lub trzech pociskach zwykłej różdżki. Na początku zdrowie tych wrogów rośnie o 6 PŻ za noc. Siła ataku rośnie od 50% podstawy o 13 punktów procentowych co noc do siódmej. Potem obowiązuje krzywa późnej gry.
 Pełny zwykły pancerz daje 8 PŻ i 5% redukcji, zielony 18 PŻ i 15%.
 Mikstura życia przywraca 35 PŻ raz na 12 s. Mana i wigor są niezależne.
-Pierwszej nocy ghul zadaje 24 obrażenia przed redukcją i 19,2 budowlom.
-Bez napraw drewniana ściana pada po 12 takich ciosach, kamienna po 32.
+Pierwszej nocy ghul zadaje 12 obrażeń przed redukcją i 9,6 budowlom. Strzała szkieletu zadaje 9 obrażeń.
+Bez napraw drewniana ściana pada po 23 takich ciosach, kamienna po 63.
 Zwykły przeciwnik kończy zamach krokiem w ustalonym kierunku. Można zejść mu z drogi.
 
 Podnieś tarczę (PPM) w ostatnich 160 ms przed bezpośrednim ciosem wręcz z przodu.
@@ -137,7 +171,7 @@ przeciwnika walczącego wręcz na 0,6 s.
 - **Pętla gry.** W dzień zbierasz i budujesz, nocą bronisz przeklętego artefaktu. Po przegranej zostaje popiół dusz i maestria.
 - **Proporcje budowli (14.12.2026).** Kapsuła gracza ma 1,70 m. Podłoga ma 2,50 × 2,50 m i 15 cm grubości,
   ściana 2,50 × 2,75 m i 30 cm grubości w drewnie. Mur i strzelnica łączą się z nią na tych samych narożnikach.
-  Drzwi (7 drewna) dają przejście 1,40 × 2,20 m nad podłogą, duża brama (9 drewna) otwiera oba skrzydła
+  Drzwi (26 drewna) dają przejście 1,40 × 2,20 m nad podłogą, duża brama (32 drewna) otwiera oba skrzydła
   na 2,50 × 2,45 m. Na gołej ziemi jest o 15 cm więcej miejsca nad głową. Oba wejścia obsługuje E.
   Schody mają 1,55 m szerokości i 13 stopni. Na podłodze celownik płynnie przesuwa je w bok. Celuj w ścianę,
   aby dosunąć je do niej równolegle, albo w ostatnie 20 cm krawędzi piętra, by dostawić schody od dołu.
@@ -150,12 +184,12 @@ przeciwnika walczącego wręcz na 0,6 s.
   drewnianych budowli. Jasne deski mają różną szerokość, ścięte krawędzie, słoje i sęki. Ciemniejsze słupy i ukośne
   podpory łączą drewniane kołki i jasne wiązania. Ten zestaw obejmuje ścianę pełną, strzelnicę, drzwi, dwuskrzydłową
   bramę, podłogę i schody. Strzelnica ma otwór o szerokości 56 cm.
-- **Drewniana warownia.** W menu młotka od początku dostępne są też blanki (5 drewna), dach płaski (4),
-  skośny (5), wieżowy (9), drabina (3) i słup z podporami (4). Na murze ułóż płaski dach jako chodnik,
+- **Drewniana warownia.** W menu młotka od początku dostępne są też blanki (18 drewna), dach płaski (9),
+  skośny (10), wieżowy (16), drabina (6) i słup z podporami (9). Na murze ułóż płaski dach jako chodnik,
   na jego zewnętrznej krawędzi postaw blanki, a wystające naroża podeprzyj słupami. Narożne baszty
   podnieś o piętro i nakryj każdą dachem wieżowym na jedno pole. Dwie połacie skośne obrócone względem
   siebie o 180° tworzą dach dwuspadowy. Każda wznosi się o pół piętra.
-  Ściana trójkątna (2 drewna) dopasowuje się do wskazanego boku połaci. Półściana (3 drewna, 1,375 m)
+  Ściana trójkątna (6 drewna) dopasowuje się do wskazanego boku połaci. Półściana (12 drewna, 1,375 m)
   zamyka środek pod dachem wieżowym. Celuj w jego dolną krawędź. Połacie mają ciemne wiatrownice
   i belkę przy kalenicy. Dolna krawędź połaci jest wysunięta o 36 cm w poziomie, tworząc okap.
   Dach wieżowy ma ośmiokątne zwieńczenie z mosiężnymi obręczami.
@@ -350,7 +384,7 @@ przeciwnika walczącego wręcz na 0,6 s.
       Atak, blok i celowanie podnoszą je bez dodatkowego opóźnienia akcji.
     - W spoczynku łucznik niesie opuszczony łuk w prawej dłoni. Celowanie lub rozpoczęcie naciągu
       podnosi łuk i wprowadza lewą dłoń ze strzałą. Po strzale łucznik pozostaje w gotowości przez 2,2 s.
-      Ramiona łuku uginają się przez 0,9 s. Obie części cięciwy spotykają się przy nasadzie strzały.
+      Pełny naciąg trwa 0,8 s i kosztuje 10 kondycji. Obie części cięciwy spotykają się przy nasadzie strzały.
       Pełny naciąg sygnalizują biały błysk i krótki dwudźwięk. Po strzale lewa dłoń nakłada kolejną strzałę,
       o ile gracz ma jeszcze amunicję. Anulowanie naciągu wycisza dźwięk.
     - Kryształ kostura przyciąga drobiny podczas regeneracji wizualnej po rzucie. Pocisk magii ma chłodną smugę,
@@ -631,25 +665,23 @@ przeciwnika walczącego wręcz na 0,6 s.
   - **Łuk i kostur** zajmują oba miejsca w ekwipunku. Łucznik naciąga cięciwę lewą ręką, mag ma wolną lewą dłoń.
   - Prawy klik zakłada broń: jednoręczna idzie do prawej ręki, a do lewej, gdy prawa jest zajęta i lewa wolna. Oburęczna
     odsyła do plecaka to, co było w lewej ręce, a tarcza odsyła broń oburęczną. Przedmioty da się też przeciągać na
-    miejsca w ekwipunku i między rękami. Wytworzona broń albo zbroja do pustego miejsca trafia od razu na postać.
+    miejsca w ekwipunku i między rękami. Odebrana broń albo zbroja do pustego miejsca trafia od razu na postać.
   - Inni gracze widzą, co trzymasz. Miecz, topór, wielki miecz i tarcza są na razie z brył (`ToolProps`), każde w uchwycie
     swojej dłoni (`grip_R` / `grip_L`), z palcami zaciśniętymi na trzonku. **Do zrobienia:** modele broni i tarcz oraz
     animacje oburęczne i ciosy lewą ręką.
 - **Cztery części pancerza.** Głowa, korpus, dłonie i nogi z obuwiem. Nogi i buty zajmują jeden slot
   i dają razem 38% ochrony kompletu. Można mieszać części obu poziomów swojej klasy.
-  Szary komplet daje 5% redukcji obrażeń i 8 życia. Zielony daje 12% i 15 życia.
-- **Przetwarzanie.** W warsztacie 2 włókna dają tkaninę. Dodatkowe włókno wzmacnia ją,
-  a magiczny pył nasyca ją magią. Surową skórę można wyprawić i utwardzić żywicą.
-  Kuźnia przetapia rudę w sztabki, a alchemia rozciera kryształy na magiczny pył.
+  Szary komplet daje 5% redukcji obrażeń i 8 życia. Zielony daje 15% i 18 życia.
+- **Przetwarzanie.** W piecu wypalasz węgiel i wytapiasz żelazo. Warsztat skórniczo-tkacki przetwarza włókna i skóry. Pył i nasycone tkaniny powstają w alchemii.
 - **Szare wyposażenie.** Wojownik szyje przeszywanicę, łucznik lekki kaftan, mag szatę adepta.
   Każdy komplet kosztuje 8 tkanin (16 włókien). Gdy brakuje płótna, łucznik może zastąpić
   2 tkaniny wyprawioną skórą przy szyciu kaftana lub spodni. Pancerze nie wymagają drewna.
 - **Zielony ekwipunek solo.** Poniższe sumy obejmują pancerz i broń, u wojownika także tarczę.
   Nie obejmują budowy stanowisk ani amunicji. Każda klasa potrzebuje 4 sztuk twardego drewna z jednego dębu.
-  - Wojownik potrzebuje jeszcze 8 rudy, 8 włókien i 2 żywic na żelazny zestaw z kuźni.
+  - Wojownik potrzebuje jeszcze 16 rudy, 16 drewna na węgiel, 8 włókien i 2 żywic na żelazny zestaw z kuźni.
   - Łucznik potrzebuje 2 surowych skór, 2 żywic i 15 włókien na zestaw tropiciela z warsztatu.
   - Mag potrzebuje 8 kryształów i 10 włókien na szaty zaklinacza z warsztatu oraz różdżkę z alchemii.
-- **Narzędzia.** Żelazna siekiera i żelazny kilof kosztują po 2 sztabki i 4 drewna w kuźni.
+- **Narzędzia.** Żelazna siekiera i żelazny kilof kosztują po 2 sztabki, 4 drewna i 4 odłamki świtu w kuźni.
   W plecaku automatycznie zastępują kamienne odpowiedniki. Siekiera i kilof dodają 25% pracy
   z przenoszeniem reszty między trafieniami. Jedyny młotek jest kamienny. Służy do budowy i naprawia 20% wytrzymałości za jednostkę surowca.
 - **Rzemiosło.** Ręcznie powstają kamienne narzędzia. Warsztat pozwala też wykonać podstawowy

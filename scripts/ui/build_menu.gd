@@ -48,6 +48,7 @@ func _tile(id: String, me: Player, can_build: bool) -> Button:
 		me.builder.choose(id)
 		picked.emit())
 	b.custom_minimum_size = Vector2(256, 74)
+	b.tooltip_text = "%s  ·  odstęp %s s" % [d.name, str(Parts.build_seconds(id))]
 	b.disabled = not can_build
 	if me.builder.part == id:
 		b.add_theme_stylebox_override("normal", UI.box(UI.RAISED, UI.EMBER, 2))
@@ -59,7 +60,7 @@ func _tile(id: String, me: Player, can_build: bool) -> Button:
 	var v := UI.vbox(h, 2)
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	v.size_flags_vertical = SIZE_SHRINK_CENTER
-	v.add_child(UI.label(d.name, 17, UI.BONE if payable else UI.DIM))
+	v.add_child(UI.label(d.name, 14 if id == "loom" else 17, UI.BONE if payable else UI.DIM))
 	var c := UI.hbox(v, 4)
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	for m: String in d.cost:

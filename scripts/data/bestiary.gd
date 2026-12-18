@@ -16,8 +16,15 @@ static var DB: Dictionary = {
 
 
 static func hp_for(kind: String, night: int) -> int:
+	if night <= 5:
+		if kind in ["ghoul", "spitter"]:
+			return (56 if kind == "ghoul" else 52) + 6 * (night - 1)
+		if kind == "boss":
+			return 500 + 200 * night
 	return roundi(DB[kind].hp * (1.0 + 0.06 * mini(night - 1, 8) + 0.02 * sqrt(maxi(0, night - 9))))
 
 
 static func dmg_mult(night: int) -> float:
+	if night <= 7:
+		return 0.50 + 0.13 * (night - 1)
 	return 1.0 + 0.07 * mini(night - 1, 10) + 0.025 * sqrt(maxi(0, night - 11))

@@ -1,5 +1,5 @@
 class_name Recipes
-## Instant crafting. `station` must stand within STATION_RANGE; chests within CHEST_RANGE feed the cost.
+## Timed crafting. `station` must stand within STATION_RANGE; chests within CHEST_RANGE feed the cost.
 
 const STATION_RANGE := 5.0
 const CHEST_RANGE := 12.0
@@ -17,7 +17,7 @@ static func _build() -> Array:
 		{"id": "sword_0", "n": 1, "station": "forge", "cost": {"wood": 5, "stone": 6}},
 		{"id": "bow_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "fiber": 6}},
 		{"id": "staff_0", "n": 1, "station": "workbench", "cost": {"wood": 8, "stone": 4}},
-		{"id": "arrow", "n": 10, "station": "workbench", "cost": {"wood": 2, "stone": 1, "fiber": 1}},
+		{"id": "arrow", "n": 20, "station": "workbench", "cost": {"wood": 2, "stone": 1, "fiber": 1}},
 		{"id": "potion_mana", "n": 1, "station": "alchemy", "cost": {"herb": 1, "fiber": 2}},
 		{"id": "potion_hp", "n": 1, "station": "alchemy", "cost": {"herb": 4}},
 		{"id": "potion_sta", "n": 1, "station": "alchemy", "cost": {"herb": 3, "fiber": 3}},
@@ -31,13 +31,14 @@ static func _build() -> Array:
 	out.append({"id": "greatsword_0", "n": 1, "station": "forge", "cost": {"wood": 6, "stone": 10}})
 	var add := func(id: String, cost: Dictionary, station := "workbench") -> void:
 		out.append({"id": id, "n": 1, "station": station, "cost": cost})
-	add.call("cloth", {"fiber": 2})
-	add.call("leather", {"rawhide": 1})
-	add.call("hardened_leather", {"leather": 1, "resin": 1})
-	add.call("reinforced_cloth", {"cloth": 1, "fiber": 1})
-	add.call("iron_bar", {"iron": 1}, "forge")
+	add.call("cloth", {"fiber": 2}, "loom")
+	add.call("leather", {"rawhide": 1}, "loom")
+	add.call("hardened_leather", {"leather": 1, "resin": 1}, "loom")
+	add.call("reinforced_cloth", {"cloth": 1, "fiber": 1}, "loom")
+	add.call("charcoal", {"wood": 2}, "kiln")
+	add.call("iron_bar", {"iron": 2, "charcoal": 1}, "kiln")
 	add.call("magic_dust", {"crystal": 1}, "alchemy")
-	add.call("infused_cloth", {"cloth": 1, "magic_dust": 1})
+	add.call("infused_cloth", {"cloth": 1, "magic_dust": 1}, "alchemy")
 	for tool: String in Items.IRON_TOOLS:
 		add.call("iron_" + tool, {"iron_bar": 2, "wood": 4}, "forge")
 	add.call("waraxe_1", {"iron_bar": 2, "resin": 1}, "forge")
@@ -46,7 +47,7 @@ static func _build() -> Array:
 	add.call("shield_1", {"iron_bar": 1, "hardwood": 4, "resin": 1}, "forge")
 	add.call("bow_1", {"hardwood": 4, "reinforced_cloth": 1})
 	add.call("staff_1", {"hardwood": 4, "magic_dust": 2}, "alchemy")
-	# One vein, one crystal cluster or one hunt, plus one oak for a complete green kit.
+	# The warrior splits the same total between six pieces, the other classes between five.
 	var green := {
 		"warrior": [{"iron_bar": 1, "cloth": 1}, {"iron_bar": 2, "cloth": 1},
 			{"iron_bar": 1, "cloth": 1}, {"iron_bar": 1, "cloth": 1}],
@@ -63,7 +64,31 @@ static func _build() -> Array:
 			if cls == "archer" and count == 3:
 				out.back()["alternative"] = {"cloth": 1, "leather": 1}
 			add.call(Items.armor_id(cls, slot, 1), green[cls][i], "forge" if cls == "warrior" else "workbench")
+	for r: Dictionary in out:
+		if Items.rarity_of(r.id) != 1:
+			continue
+		var item: Dictionary = Items.DB[r.id]
+		var shards := 4
+		if item.kind == "armor":
+			var index := Items.ARMOR_SLOTS.find(item.slot)
+			shards = [5, 5, 4, 5][index] if item.cls == "warrior" else [5, 7, 6, 6][index]
+		elif r.id == "shield_1":
+			shards = 5
+		r.cost.dawn_shard = shards
 	return out
+
+
+static func seconds(id: String) -> float:
+	match id:
+		"axe", "pick", "hammer": return 2.5
+		"charcoal": return 10.0
+		"iron_bar": return 18.0
+		"cloth": return 20.0
+		"leather": return 25.0
+		"hardened_leather", "reinforced_cloth", "infused_cloth", "magic_dust": return 15.0
+		"arrow": return 5.0
+		"potion_hp", "potion_mana", "potion_sta": return 7.0
+	return 20.0 if Items.rarity_of(id) == 1 else 8.0
 
 
 static func cost_for(r: Dictionary, sources: Array) -> Dictionary:

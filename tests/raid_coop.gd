@@ -64,8 +64,17 @@ func _host() -> void:
 		if p != g.me():
 			other = p
 	g.structures.place("heart", Vector3(0,0,4), 0)
+	other.inv.give("wood", 60)
+	other.inv.give("hammer", 1)
+	var kiln := g.structures.place("kiln", Vector3(-2,0,-1), 0)
+	ok(await until(func() -> bool: return g.structures.production.has(kiln)), "client queues charcoal on host")
+	ok(await until(func() -> bool: return g.structures.all.size() == 3), "client wall committed")
+	ok(other.inv.box.count("wood") == 60 - 4 - Parts.DB.wall.cost.wood, "single cost after spam")
 	g.start_night()
 	g.raid.active = false
+	g.structures.advance_production(20.0)
+	ok(await until(func() -> bool: return other.inv.box.count("charcoal") == 2), "owner collects in raid")
+	ok(not g.structures.production.has(kiln), "collect once")
 	await secs(0.35)
 	var start := other.position + (other.position - g.me().position).normalized()*5.0
 	var enemy := g.raid.spawn_at("ghoul", start)
@@ -81,6 +90,22 @@ func _client() -> void:
 	ready_as("mage")
 	ok(await until(func() -> bool: return Game.inst != null and Game.inst.started, 20.0), "match")
 	var g := Game.inst
+	var p := g.me()
+	ok(await until(func() -> bool: return p.inv.has_tool("hammer") and g.structures.all.size() == 2), "station and materials")
+	var sid := g.structures._next
+	for s: Structure in g.structures.all.values():
+		if s.part == "kiln":
+			sid = s.sid
+	for i in 2:
+		p.inv.req_craft.rpc_id(1, "charcoal", sid)
+	ok(await until(func() -> bool: return g.structures.production.has(sid) and g.structures.production[sid].jobs.size() == 2), "queue mirrored")
+	for i in range(10):
+		g.structures.req_place.rpc_id(1, "wall", Vector3(-4+2.5*(i%2),0,-4), 0.0)
+	ok(await until(func() -> bool: return g.structures.all.size() == 3, 0.8), "immediate wall during assembly")
+	ok(await until(func() -> bool: return g.structures.production.has(sid) and g.structures.production[sid].ready.get("charcoal", 0) == 2), "finished batches mirrored")
+	for i in 2:
+		p.inv.req_collect.rpc_id(1, sid)
+	ok(await until(func() -> bool: return p.inv.box.count("charcoal") == 2 and not g.structures.production.has(sid)), "remote pickup exactly once")
 	ok(await until(func() -> bool: return not g.raid.all.is_empty()), "spawn")
 	var enemy: Enemy = g.raid.all.values()[0]
 	var start := enemy.position

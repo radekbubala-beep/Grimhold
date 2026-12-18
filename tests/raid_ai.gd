@@ -64,6 +64,7 @@ func _ready() -> void:
 	remove_enemy(e)
 	gate.set_open(false)
 	g.world.invalidate_routes()
+	g.night = 5 # Test a breaker close to its base damage, outside the introductory raid.
 	e = g.raid.spawn_at("brute", Vector3(0,0,7))
 	await frames(150)
 	var wall := e._blocker
@@ -87,6 +88,11 @@ func _ready() -> void:
 		p.set_physics_process(false)
 		p.set_process(false)
 		g.players[id] = p
+	if g.raid._next % 2 == 0:
+		var siege := g.raid.spawn_at("ghoul", Vector3(0,0,18))
+		siege.take(1.0, 2)
+		check(siege._pick_target() == heart, "Siege ghoul ignores pull")
+		remove_enemy(siege)
 	e = g.raid.spawn_at("ghoul", Vector3(0,0,18))
 	await frames(3)
 	check(e._target == g.players[2], "Nearest active player")
@@ -98,6 +104,19 @@ func _ready() -> void:
 	check(e._target == g.players[3], "Switch on disconnect")
 	remove_enemy(e)
 	var p: Player = g.players[3]
+	for k in ["brute", "boss", "stalker"]:
+		e = g.raid.spawn_at(k, Vector3(0,0,16))
+		e.take(1.0, p.pid)
+		check(e._pick_target() == (p if k == "stalker" else heart), "Raid role " + k)
+		p.position.z = 29
+		check(e._pick_target() == heart, "Leash " + k)
+		p.position.z = 12
+		if k == "stalker":
+			e._target = p
+			e._chase_time = 10
+			e._think(0.02)
+			check(e._target == heart, "Hunter gives up even inside perimeter")
+		remove_enemy(e)
 	p.position = Vector3(0,0,14)
 	e = g.raid.spawn_at("spitter", Vector3(0,0,17))
 	await frames(40)
@@ -122,7 +141,7 @@ func _ready() -> void:
 	check(spread > 1.5, "Ghouls spread during pursuit")
 	p.position.x = -6
 	await frames(12)
-	check(pack.all(func(a: Enemy) -> bool: return a.velocity.x < 0 and a.velocity.length() <= 3.101), "Pack reacts to turn within speed limit")
+	check(pack.all(func(a: Enemy) -> bool: return a._target == heart and a.velocity.length() <= 3.101), "Pack abandons distant runner and returns at normal speed")
 	g.queue_free()
 	await frames(5)
 	print("Raid AI failures = ", failures)

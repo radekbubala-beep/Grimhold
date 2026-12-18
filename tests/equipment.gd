@@ -1,7 +1,7 @@
 extends "res://tests/smoke.gd"
 ## Full production paths from a solo player's harvest, through host crafting and wear.
 const HARVEST := {
-	"warrior": {"iron": 8, "resin": 2, "fiber": 8, "hardwood": 4},
+	"warrior": {"wood": 16, "iron": 16, "resin": 2, "fiber": 8, "hardwood": 4},
 	"archer": {"rawhide": 2, "resin": 2, "fiber": 15, "hardwood": 4},
 	"mage": {"crystal": 8, "fiber": 10, "hardwood": 4},
 }
@@ -15,7 +15,11 @@ func _make(inv: PlayerInventory, id: String) -> void:
 			for i in missing:
 				_make(inv, mat)
 	ok(Recipes.available(r, inv.player, inv.sources()), "available " + id)
-	inv.req_craft(id, _station_for(id))
+	var sid := _station_for(id)
+	inv.req_craft(id, sid)
+	Game.inst.structures.advance_production(Recipes.seconds(id))
+	if sid > 0:
+		inv.req_collect(sid)
 
 
 func _appearance(body: ClassBody, untouched_only := false) -> Dictionary:
@@ -31,20 +35,21 @@ func _appearance(body: ClassBody, untouched_only := false) -> Dictionary:
 
 
 func _run() -> void:
+	Settings.profile = Settings.empty_profile()
 	for cls: String in HARVEST:
 		var game := await start(cls, [], false)
 		var p := game.me()
 		var inv := p.inv
-		for station in ["workbench", "forge", "alchemy"]:
+		for station in ["workbench", "forge", "alchemy", "kiln", "loom"]:
 			game.structures.place(station, p.position + Vector3(0, 0, -3), 0.0)
 		for kind: String in Parts.STATION_NAMES:
-			var sid := -1 if kind == "" else _station_for({"workbench": "arrow", "forge": "iron_bar", "alchemy": "potion_hp"}[kind])
+			var sid := -1 if kind == "" else _station_for({"workbench": "arrow", "forge": "iron_axe", "kiln": "iron_bar", "loom": "cloth", "alchemy": "potion_hp"}[kind])
 			var rows := Recipes.for_player(p, sid)
 			ok(not rows.is_empty() and rows.all(func(r: Dictionary) -> bool: return r.station == kind), "isolated recipes " + kind)
 		inv.give("herb", 4)
 		inv.req_craft("potion_hp", _station_for("iron_bar"))
 		ok(inv.box.count("herb") == 4, "forge rejects alchemy with nearby table")
-		inv.req_craft("potion_hp", _station_for("potion_hp"))
+		_make(inv, "potion_hp")
 		ok(inv.box.count("potion_hp") == 1, "alchemy accepts potion")
 		var body := ClassBody.make(cls)
 		add_child(body)
@@ -53,6 +58,7 @@ func _run() -> void:
 		inv.give("fiber", 16)
 		for tier in 2:
 			if tier == 1:
+				inv.give("dawn_shard", 7 * Items.DAWN_YIELD)
 				for raw in HARVEST[cls]:
 					inv.give(raw, HARVEST[cls][raw])
 				for line in (["sword", "shield"] if cls == "warrior" else [Items.weapon_line(cls)]):
@@ -80,8 +86,9 @@ func _run() -> void:
 				if Items.DB[mat].kind == "mat":
 					ok(inv.box.count(mat) == 0, "exact budget " + mat)
 		body.queue_free()
-		inv.give("wood", 12)
-		inv.give("iron", 4)
+		inv.give("wood", 20)
+		inv.give("iron", 8)
+		inv.give("dawn_shard", 8)
 		inv.give("stone", 3)
 		_make(inv, "hammer")
 		ok(inv.has_tool("hammer") and not inv.improved("hammer"), "basic hammer")

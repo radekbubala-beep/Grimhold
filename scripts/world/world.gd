@@ -408,6 +408,9 @@ func req_hit_at(rid: int, tool_id: String, at: Vector3) -> void:
 	var d: Dictionary = ResNode.KINDS[n.kind]
 	if d.tool != tool_id or (tool_id != "" and not p.inv.has_tool(tool_id)):
 		return
+	if tool_id != "" and Game.inst.phase == Game.Phase.SETUP and not Net.sandbox:
+		Game.inst.toast_to(p.pid, "Umieść artefakt, aby rozpocząć wycinkę i wydobycie")
+		return
 	var crit := n.on_weak(at)
 	var damage := ResNode.weak_dmg if crit else 1
 	if p.inv.improved(tool_id):

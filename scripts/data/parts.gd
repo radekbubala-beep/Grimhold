@@ -16,45 +16,49 @@ const LADDER_OFFSET := 0.25
 const CATS: Array[String] = ["Konstrukcje", "Funkcjonalne", "Magiczne"]
 
 static var DB: Dictionary = {
-	"floor": {"name": "Podłoga", "cat": 0, "cost": {"wood": 3}, "hp": 140, "size": Vector3(MODULE, BOARD, MODULE),
+	"floor": {"name": "Podłoga", "cat": 0, "cost": {"wood": 9}, "hp": 140, "size": Vector3(MODULE, BOARD, MODULE),
 		"snap": "floor", "color": Color("8b7558"), "icon": "floor"},
-	"wall": {"name": "Ściana", "cat": 0, "cost": {"wood": 5}, "hp": 220, "size": WALL_SIZE,
+	"wall": {"name": "Ściana", "cat": 0, "cost": {"wood": 24}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "wall"},
-	"wall_stone": {"name": "Mur kamienny", "cat": 0, "cost": {"stone": 8}, "hp": 600, "size": Vector3(MODULE, STOREY, 0.4),
+	"wall_stone": {"name": "Mur kamienny", "cat": 0, "cost": {"stone": 32}, "hp": 600, "size": Vector3(MODULE, STOREY, 0.4),
 		"snap": "wall", "color": Color("83868a"), "blocks": true, "icon": "wall"},
-	"door": {"name": "Drzwi", "cat": 0, "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
+	"door": {"name": "Drzwi", "cat": 0, "cost": {"wood": 26}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "door", "opening": Vector2(1.4, 2.2)},
-	"gate": {"name": "Duża brama", "cat": 0, "cost": {"wood": 9}, "hp": 280, "size": WALL_SIZE,
+	"gate": {"name": "Duża brama", "cat": 0, "cost": {"wood": 32}, "hp": 280, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("7a6244"), "blocks": true, "icon": "gate", "opening": Vector2(MODULE, 2.45)},
-	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 6}, "hp": 180, "size": Vector3(1.55, STOREY, MODULE),
+	"stairs": {"name": "Schody", "cat": 0, "cost": {"wood": 12}, "hp": 180, "size": Vector3(1.55, STOREY, MODULE),
 		"snap": "stairs", "color": Color("8b7558"), "blocks": true, "icon": "stairs"},
-	"spikes": {"name": "Kolce", "cat": 0, "cost": {"wood": 6}, "hp": 160, "size": Vector3(2, 0.9, 0.9),
+	"spikes": {"name": "Kolce", "cat": 0, "cost": {"wood": 16}, "hp": 160, "size": Vector3(2, 0.9, 0.9),
 		"snap": "wall_low", "color": Color("6e5a42"), "blocks": true, "icon": "spikes"},
-	"slit": {"name": "Strzelnica", "cat": 0, "node": "slit", "cost": {"wood": 7}, "hp": 220, "size": WALL_SIZE,
+	"slit": {"name": "Strzelnica", "cat": 0, "node": "slit", "cost": {"wood": 26}, "hp": 220, "size": WALL_SIZE,
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "slit"},
-	"battlement": {"name": "Blanki", "cat": 0, "cost": {"wood": 5}, "hp": 190, "size": Vector3(MODULE, 1.75, 0.30),
+	"battlement": {"name": "Blanki", "cat": 0, "cost": {"wood": 18}, "hp": 190, "size": Vector3(MODULE, 1.75, 0.30),
 		"snap": "wall", "color": Color("8b7558"), "icon": "battlement"},
-	"flat_roof": {"name": "Dach płaski", "cat": 0, "cost": {"wood": 4}, "hp": 165, "size": Vector3(MODULE, BOARD, MODULE),
+	"flat_roof": {"name": "Dach płaski", "cat": 0, "cost": {"wood": 9}, "hp": 165, "size": Vector3(MODULE, BOARD, MODULE),
 		"snap": "floor", "color": Color("8b7558"), "icon": "flat_roof"},
-	"roof": {"name": "Dach skośny", "cat": 0, "cost": {"wood": 5}, "hp": 155, "size": Vector3(MODULE, RISE + BOARD, MODULE),
+	"roof": {"name": "Dach skośny", "cat": 0, "cost": {"wood": 10}, "hp": 155, "size": Vector3(MODULE, RISE + BOARD, MODULE),
 		"snap": "roof", "color": Color("8b7558"), "icon": "roof"},
-	"gable": {"name": "Ściana trójkątna", "cat": 0, "cost": {"wood": 2}, "hp": 105, "size": Vector3(MODULE, RISE, 0.30),
+	"gable": {"name": "Ściana trójkątna", "cat": 0, "cost": {"wood": 6}, "hp": 105, "size": Vector3(MODULE, RISE, 0.30),
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "gable"},
-	"half_wall": {"name": "Półściana", "cat": 0, "cost": {"wood": 3}, "hp": 140, "size": Vector3(MODULE, RISE, 0.30),
+	"half_wall": {"name": "Półściana", "cat": 0, "cost": {"wood": 12}, "hp": 140, "size": Vector3(MODULE, RISE, 0.30),
 		"snap": "wall", "color": Color("8b7558"), "blocks": true, "icon": "half_wall"},
-	"spire": {"name": "Dach wieżowy", "cat": 0, "cost": {"wood": 9}, "hp": 210, "size": Vector3(MODULE, STOREY, MODULE),
+	"spire": {"name": "Dach wieżowy", "cat": 0, "cost": {"wood": 16}, "hp": 210, "size": Vector3(MODULE, STOREY, MODULE),
 		"snap": "spire", "color": Color("8b7558"), "icon": "spire"},
-	"ladder": {"name": "Drabina", "cat": 0, "cost": {"wood": 3}, "hp": 95, "size": Vector3(0.86, STOREY + BOARD, 0.20),
+	"ladder": {"name": "Drabina", "cat": 0, "cost": {"wood": 6}, "hp": 95, "size": Vector3(0.86, STOREY + BOARD, 0.20),
 		"snap": "ladder", "color": Color("8b7558"), "icon": "ladder"},
-	"pillar": {"name": "Słup z podporami", "cat": 0, "cost": {"wood": 4}, "hp": 240, "size": Vector3(0.36, STOREY, 0.36),
+	"pillar": {"name": "Słup z podporami", "cat": 0, "cost": {"wood": 9}, "hp": 240, "size": Vector3(0.36, STOREY, 0.36),
 		"snap": "pillar", "color": Color("8b7558"), "icon": "pillar"},
 	"tar": {"name": "Dół ze smołą", "cat": 0, "node": "tar", "cost": {"wood": 6, "fiber": 5}, "hp": 90, "size": Vector3(3, 0.08, 3),
 		"color": Color("2a2422"), "icon": "tar"},
 	"torch": {"name": "Pochodnia", "cat": 1, "cost": {"wood": 2, "fiber": 1}, "hp": 40, "size": Vector3(0.2, 1.5, 0.2),
 		"color": Color("6e5a42"), "icon": "torch"},
-	"chest": {"name": "Skrzynia", "cat": 1, "cost": {"wood": 10}, "hp": 160, "size": Vector3(1.25, 0.78, 0.76),
+	"chest": {"name": "Skrzynia", "cat": 1, "cost": {"wood": 14}, "hp": 160, "size": Vector3(1.25, 0.78, 0.76),
 		"color": Color("7a5a36"), "icon": "chest"},
-	"workbench": {"name": "Warsztat", "cat": 1, "cost": {"wood": 14}, "hp": 160, "size": Vector3(1.6, 1.02, 0.96),
+	"kiln": {"name": "Piec", "cat": 1, "cost": {"stone": 24, "wood": 6}, "hp": 280, "size": Vector3(1.48, 1.94, 1.48),
+		"color": Color("c07a50"), "station": "kiln", "icon": "kiln"},
+	"loom": {"name": "Warsztat skórniczo-tkacki", "cat": 1, "cost": {"wood": 18, "fiber": 4}, "hp": 160, "size": Vector3(1.9, 1.68, 0.96),
+		"color": Color("d6a467"), "station": "loom", "icon": "loom"},
+	"workbench": {"name": "Warsztat", "cat": 1, "cost": {"wood": 20}, "hp": 160, "size": Vector3(1.6, 1.02, 0.96),
 		"color": Color("94754c"), "station": "workbench", "icon": "workbench"},
 	"forge": {"name": "Kuźnia", "cat": 1, "cost": {"stone": 18, "wood": 8}, "hp": 300, "size": Vector3(1.4, 1.73, 1.0),
 		"color": Color("6a6c70"), "station": "forge", "icon": "forge"},
@@ -76,7 +80,17 @@ static var DB: Dictionary = {
 		"color": Color("5c4a78"), "icon": "heart"},
 }
 
-const STATION_NAMES := {"": "Ręcznie", "workbench": "Warsztat", "forge": "Kuźnia", "alchemy": "Alchemia"}
+const STATION_NAMES := {"": "Ręcznie", "workbench": "Warsztat", "forge": "Kuźnia", "alchemy": "Alchemia",
+	"kiln": "Piec", "loom": "Warsztat skórniczo-tkacki"}
+
+
+static func build_seconds(part: String) -> float:
+	match part:
+		"heart": return 0.0
+		"gate", "wall_stone", "kiln", "spire": return 1.5
+		"torch", "gable", "ladder", "chest": return 0.55
+		"half_wall", "floor", "spikes", "pillar", "flat_roof": return 0.8
+	return 1.15
 
 
 static func ids_in(cat: int) -> Array:

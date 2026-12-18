@@ -69,6 +69,8 @@ var _burn := 0.0
 var _burn_by := 0
 var _burn_tick := 0.0
 var _mark_t := 0.0
+var _chase_time := 0.0
+var _return_time := 0.0
 var _aggro: Player
 var _aggro_t := 0.0
 var _taunted := false
@@ -278,6 +280,13 @@ func _think(dt: float) -> void:
 	_mark_t -= dt
 	_cd -= dt
 	_aggro_t -= dt
+	_return_time -= dt
+	if _target is Player and Game.inst.structures.heart():
+		_chase_time += dt
+		if _chase_time >= (10.0 if def().goal == "hunter" else 6.0):
+			_return_time = 7.0
+	else:
+		_chase_time = 0.0
 	_scan_t -= dt
 	if _aggro_t <= 0.0:
 		_taunted = false
@@ -363,10 +372,11 @@ func _think(dt: float) -> void:
 
 func _pick_target() -> Node3D:
 	var heart := Game.inst.structures.heart()
+	# Siege ranks keep their objective even under direct fire or taunt.
+	if heart and (_siege() or _return_time > 0.0):
+		return heart
 	if _aggro_t > 0.0 and _can_chase(_aggro):
 		return _aggro
-	if heart and def().goal == "breaker":
-		return heart
 	var best: Player
 	var score := INF
 	for p: Player in Game.inst.players.values():
@@ -384,9 +394,22 @@ func _pick_target() -> Node3D:
 	return heart
 
 
+func _siege() -> bool:
+	return kind in ["brute", "boss"] or (kind == "ghoul" and eid % 2 == 0)
+
+
 func _can_chase(p: Player) -> bool:
 	if not is_instance_valid(p) or p.downed or p.offline:
 		return false
+	var heart := Game.inst.structures.heart()
+	if heart:
+		if _siege() or _return_time > 0.0:
+			return false
+		var hunter: bool = def().goal == "hunter"
+		if p.global_position.distance_to(heart.position) > (24.0 if hunter else 16.0):
+			return false
+		if p.global_position.distance_to(global_position) > (18.0 if hunter else 14.0):
+			return false
 	# Melee monsters ignore players standing on top of walls instead of hopping below them.
 	return def().get("ranged", false) or p.global_position.y - global_position.y < 1.8
 
@@ -509,7 +532,7 @@ func _strike(goal: Node3D = _target) -> void:
 			if s.closest_point(global_position).distance_to(global_position) < float(def().aoe):
 				g.structures.damage(s, build_dmg)
 		return
-	if not is_instance_valid(goal) or (goal is Player and not _can_chase(goal)):
+	if not is_instance_valid(goal) or (goal is Player and (goal.downed or goal.offline)):
 		return
 	if goal is Structure and goal.is_open and _revision != g.world.route_revision:
 		return

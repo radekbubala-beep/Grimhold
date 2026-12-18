@@ -102,7 +102,7 @@ func solo(g: Game) -> void:
 					await shot("archer_start")
 				if i == 26:
 					await shot("archer_half")
-				if i == 54:
+				if i == 48:
 					check(v._bow.flash > 0 and Sfx._streams.has("sfx/full"), "one full draw cue")
 					await shot("archer_flash")
 			check(v._bow.flash < 0.06 and p.act.charge == 1, "full draw does not retrigger")

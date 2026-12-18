@@ -1,6 +1,6 @@
 class_name InventoryScreen
 extends Control
-## [Tab]: equipment, slots, an optional chest and instant crafting. The worn equipment is a row of slots for the two
+## [Tab]: equipment, slots, an optional chest and timed crafting. The worn equipment is a row of slots for the two
 ## hands and a row for the four armour pieces; items are dragged onto them or put on with a right click.
 
 var chest := -1
@@ -16,6 +16,9 @@ var _chest_hint: Label
 var _drop_zone: Control
 var _t := 0.0
 var _crafted_key := ""
+var _progress: ProgressBar
+var _queue_title: Label
+var _collect: Button
 
 
 func _ready() -> void:
@@ -66,9 +69,25 @@ func _ready() -> void:
 	var right := PanelContainer.new()
 	row.add_child(right)
 	var rv := UI.vbox(right, 14)
-	rv.add_child(UI.label("Rzemiosło", 28, UI.BONE, true))
+	var heading := UI.hbox(rv, 12)
+	heading.add_child(UI.label("Rzemiosło", 28, UI.BONE, true))
+	_collect = UI.button("Odbierz", func() -> void: Game.inst.me().inv.req_collect.rpc_id(1, _station_sid))
+	_collect.size_flags_horizontal = SIZE_EXPAND_FILL
+	heading.add_child(_collect)
+	_queue_title = UI.label("", 16, UI.EMBER)
+	_queue_title.custom_minimum_size.x = 510
+	_queue_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv.add_child(_queue_title)
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.custom_minimum_size.y = 10
+	_progress.add_theme_stylebox_override("background", UI.box(UI.LINE, Color.TRANSPARENT, 0, 0))
+	_progress.add_theme_stylebox_override("fill", UI.box(UI.EMBER, Color.TRANSPARENT, 0, 0))
+	_progress.max_value = 1.0
+	_progress.step = 0.001
+	rv.add_child(_progress)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(520, 560)
+	scroll.custom_minimum_size = Vector2(520, 480)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rv.add_child(scroll)
 	_recipes = UI.vbox(scroll, 8)
@@ -133,6 +152,7 @@ func refresh() -> void:
 	if inv.station_at(_station_sid) == "invalid":
 		open(-1)
 		return
+	_show_queue(inv)
 	# Rebuild the lists only when something they show has changed.
 	var key := str([inv.player.cls, inv.gear, inv.sources().map(func(b: ItemBox) -> Array: return b.slots),
 		_station_sid])
@@ -141,6 +161,32 @@ func refresh() -> void:
 	_crafted_key = key
 	_gear_info.text = gear_text(inv)
 	_fill_recipes(inv)
+
+
+func _show_queue(inv: PlayerInventory) -> void:
+	var key := -inv.player.pid if _station_sid == -1 else _station_sid
+	var q: Dictionary = Game.inst.structures.production.get(key, {})
+	var jobs: Array = q.get("jobs", [])
+	var ready: Dictionary = q.get("ready", {})
+	_collect.visible = key > 0
+	_collect.disabled = ready.is_empty()
+	var done := PackedStringArray()
+	for id: String in ready:
+		done.append("%s ×%d" % [Items.get_name_of(id), ready[id]])
+	_collect.tooltip_text = "\n".join(done)
+	_queue_title.text = "Kolejka pusta"
+	_queue_title.tooltip_text = ""
+	_progress.visible = not jobs.is_empty()
+	if not jobs.is_empty():
+		var id: String = jobs[0].id
+		_progress.value = 1.0 - q.left / Recipes.seconds(id)
+		_queue_title.text = "%s  ·  %.1f s  ·  kolejka %d/%d" % [Items.get_name_of(id), maxf(0, q.left), jobs.size(), Structures.QUEUE_LIMIT]
+		var pending := PackedStringArray()
+		for job: Dictionary in jobs:
+			pending.append(Items.get_name_of(job.id))
+		_queue_title.tooltip_text = "\n".join(pending)
+	if not done.is_empty():
+		_queue_title.text += "\nGotowe  ·  " + ", ".join(done)
 
 
 ## Next to the hands: what the gear gives together.
@@ -191,9 +237,12 @@ func _recipe_row(inv: PlayerInventory, r: Dictionary, src: Array) -> void:
 	v.add_child(costs)
 	for id: String in cost:
 		var have := ItemBox.total(src, id)
-		costs.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
-		costs.add_child(UI.label("%d/%d %s" % [have, cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= cost[id] else UI.BLOOD.lightened(0.2)))
+		var pair := UI.hbox(costs, 3)
+		pair.tooltip_text = Items.DB[id].get("desc", "")
+		pair.add_child(IconRect.make(Items.DB[id].icon, 20, Items.DB[id].color))
+		pair.add_child(UI.label("%d/%d %s" % [have, cost[id], Items.get_name_of(id)], 15, UI.BONE if have >= cost[id] else UI.BLOOD.lightened(0.2)))
 	var b := UI.button("Wytwórz", func() -> void: inv.req_craft.rpc_id(1, r.id, _station_sid))
+	b.text = "Wytwórz  ·  %s s" % str(Recipes.seconds(r.id)).trim_suffix(".0").replace(".", ",")
 	b.disabled = not ItemBox.can_pay(src, cost)
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = FOCUS_NONE

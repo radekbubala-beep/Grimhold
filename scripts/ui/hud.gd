@@ -490,10 +490,10 @@ func _objective_text(g: Game, me: Player) -> String:
 			if me.cls == "archer" and me.act.arrows() < 20:
 				return _gather_text(me, "arrow")
 			if me.cls == "mage" and me.inv.box.count("potion_mana") == 0:
-				return "Przy stole alchemicznym zrób mikstury many z ziół i włókna [Tab]. Wypij miksturę [C]."
+				return "Przy stole alchemicznym [E] zrób mikstury many z ziół i włókna. Wypij miksturę [C]."
 			if g.structures.all.size() > 1:
 				return "Otocz artefakt murem, zanim zapadnie zmrok. [Tab] rzemiosło."
-			if me.inv.box.count("wood") < 8:
+			if me.inv.box.count("wood") < Parts.DB.wall.cost.wood:
 				return "Zetnij drzewo: siekiera [2], lewy przycisk myszy."
 			return "Weź młotek [4] i otwórz menu budowania prawym przyciskiem."
 	return ""
@@ -512,10 +512,20 @@ func _gather_text(me: Player, id: String) -> String:
 	var recipe := Recipes.find(id)
 	if not me.inv.station_near(recipe.station):
 		return "Zbuduj lub znajdź stanowisko (%s), aby wytworzyć %s." % [Parts.STATION_NAMES[recipe.station], Items.get_name_of(id)]
+	var where: String = "[Tab]" if recipe.station == "" else Parts.STATION_NAMES[recipe.station] + " [E]"
+	for key: int in Game.inst.structures.production:
+		if key < 0 and key != -me.pid:
+			continue
+		var q: Dictionary = Game.inst.structures.production[key]
+		if q.ready.has(id):
+			return "%s  ·  Odbierz %s." % [where, Items.get_name_of(id)]
+		for job: Dictionary in q.jobs:
+			if job.id == id:
+				return "%s  ·  W kolejce jest %s." % [where, Items.get_name_of(id)]
 	var cost: Dictionary = recipe.cost
 	var src := me.inv.sources()
 	if ItemBox.can_pay(src, cost):
-		return "Otwórz [Tab] i wytwórz: %s." % Items.get_name_of(id)
+		return "%s  ·  Wytwórz %s." % [where, Items.get_name_of(id)]
 	var parts := PackedStringArray()
 	for m: String in cost:
 		parts.append("%s %d/%d" % [Items.get_name_of(m).to_lower(), mini(ItemBox.total(src, m), cost[m]), cost[m]])

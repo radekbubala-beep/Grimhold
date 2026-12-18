@@ -18,6 +18,11 @@ func _ready() -> void:
 	_run()
 
 
+func _finish_craft(inv: PlayerInventory, id: String) -> void:
+	Game.inst.structures.advance_production(Recipes.seconds(id))
+	inv.req_collect(_station_for(id))
+
+
 func _station_for(id: String) -> int:
 	var kind: String = Recipes.find(id).station
 	if kind != "":
@@ -110,12 +115,15 @@ func _boss_loot_run() -> void:
 		ok(not g.raid.all.has(boss.eid), "Kolos znika z najazdu (" + cls + ")")
 		var crystals := 0
 		var class_gear := 0
+		var supplies := 0
 		for drop in g.drops.all.values():
 			if drop.item == "crystal":
 				crystals += drop.n
+			elif drop.item in ["rawhide","iron"]:
+				supplies += drop.n
 			elif Items.DB.has(drop.item) and Items.DB[drop.item].get("cls") == cls:
 				class_gear += drop.n
-		ok(crystals == 6 and class_gear == 1, "Kolos upuszcza 6 kryształów i sprzęt klasy " + cls)
+		ok(crystals == 6 and class_gear == 0 and supplies == 9, "Kolos daje surowce bez gotowego sprzętu " + cls)
 		var boss_id := boss.get_instance_id()
 		await until(func() -> bool: return not is_instance_id_valid(boss_id))
 		ok(not is_instance_valid(boss), "Kolos znika po animacji śmierci (" + cls + ")")
@@ -206,7 +214,7 @@ func _tree_run() -> void:
 	p.global_position = Vector3(0, 0.1, 0)
 	await frames(3)
 	for id: String in ["wood", "stone", "fiber", "iron", "herb", "crystal"]:
-		p.inv.give(id, 50, false)
+		p.inv.give(id, 100 if id == "wood" else 50, false)
 	# Free the ground of trees and rocks.
 	for n in g.world.nodes:
 		if n.position.length() < 22.0:
@@ -217,7 +225,7 @@ func _tree_run() -> void:
 		"shrine": Vector3(0, 0, 4), "frost": Vector3(5, 0, 5), "portal": Vector3(-5, 0, 4)}
 	for id: String in spots:
 		g.structures.req_place.rpc_id(1, id, spots[id], 0.0)
-		await frames(2)
+		await secs(Parts.build_seconds(id) + 0.05)
 		built[id] = g.structures.all.values().back()
 		ok(built[id].part == id, "zbudowane: " + id)
 	var far: Structure = g.structures.all[g.structures.place("portal", Vector3(15, 0, 12), 0.0)]
@@ -226,6 +234,7 @@ func _tree_run() -> void:
 	await frames(3)
 	for id: String in ["bomb", "recall", "phoenix", "hook"]:
 		p.inv.req_craft.rpc_id(1, id, _station_for(id))
+		_finish_craft(p.inv,id)
 		ok(p.inv.box.count(id) > 0, "wytworzone: " + id)
 	built.portal.interact(p)
 	ok(p.global_position.distance_to(far.position) < 3.0, "portal przenosi")
@@ -296,6 +305,7 @@ func _tree_run() -> void:
 	ok(top > 4.5 and p.act.cds.hook > 0.0, "hak wciaga na mur (%.1f m)" % top)
 	g.structures.place("alchemy", p.global_position + Vector3.RIGHT * 3, 0.0)
 	p.inv.req_craft.rpc_id(1, "potion_mana", _station_for("potion_mana"))
+	_finish_craft(p.inv, "potion_mana")
 	p.mana = 10.0
 	var flasks := p.inv.box.count("potion_mana")
 	await tap(KEY_C)
@@ -427,7 +437,7 @@ func _mastery_run() -> void:
 	Input.action_press("alt_attack")
 	await secs(0.23)
 	full = p.hp
-	attacker._strike()
+	attacker._strike(p)
 	ok(p.blocking and p.hp < full and attacker._stun_t <= 0.0, "po oknie zostaje zwykly blok")
 	Input.action_release("alt_attack")
 	p.blocking = false
@@ -644,6 +654,7 @@ func _bare_run(cls: String) -> void:
 	g.structures.place("forge" if cls == "warrior" else "workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
 	for id: String in ["axe", "pick", "hammer", line]:
 		p.inv.req_craft.rpc_id(1, id, _station_for(id))
+		_finish_craft(p.inv, id)
 	await frames(2)
 	ok(p.inv.has_tool("axe") and p.inv.has_tool("pick") and p.inv.has_tool("hammer"), "narzedzia z rzeczy z ziemi")
 	# Crafting now lowers the fists before raising the first weapon.
@@ -703,20 +714,24 @@ func _night_run() -> void:
 
 	# Building, snapping lattice and support
 	for id: String in ["wood", "stone", "fiber", "iron", "herb", "crystal"]:
-		p.inv.give(id, 60, false)
+		p.inv.give(id, 120 if id == "wood" else 60, false)
 	p.global_position = c + Vector3(0, 0.1, 5)
 	await frames(3)
 	var wood := p.inv.box.count("wood")
 	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
+	await secs(Parts.build_seconds("wall") + 0.05)
 	await frames(2)
 	ok(g.structures.all.size() == 2 and p.inv.box.count("wood") == wood - Parts.DB.wall.cost.wood, "sciana kosztuje drewno")
 	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 0, 3), 0.0)
+	await secs(Parts.build_seconds("wall") + 0.05)
 	await frames(2)
 	ok(g.structures.all.size() == 2, "nie mozna postawic dwoch scian w jednym miejscu")
 	ok(not g.structures.check("wall", Transform3D(Basis(), c + Vector3(3, 4, 3)), p).ok, "sciana w powietrzu nie ma podparcia")
 	g.structures.req_place.rpc_id(1, "wall", c + Vector3(0, 2.75, 3), 0.0)
+	await secs(Parts.build_seconds("wall") + 0.05)
 	await frames(2)
 	g.structures.req_place.rpc_id(1, "floor", c + Vector3(0, 5.5, 4.25), 0.0)
+	await secs(Parts.build_seconds("floor") + 0.05)
 	await frames(2)
 	ok(g.structures.all.size() == 4, "pietro i podloga na scianie")
 	var low: Structure = null
@@ -729,7 +744,9 @@ func _night_run() -> void:
 
 	# Crafting from a chest next to a workbench
 	g.structures.req_place.rpc_id(1, "workbench", c + Vector3(3, 0, 4), 0.0)
+	await secs(Parts.build_seconds("workbench") + 0.05)
 	g.structures.req_place.rpc_id(1, "chest", c + Vector3(-3, 0, 4), 0.0)
+	await secs(Parts.build_seconds("chest") + 0.05)
 	await frames(3)
 	var chest: int = g.structures.boxes.keys()[0]
 	for i in p.inv.box.slots.size():
@@ -738,13 +755,16 @@ func _night_run() -> void:
 			p.inv.req_transfer.rpc_id(1, -1, i, chest)
 	ok(p.inv.box.count("wood") == 0 and g.structures.boxes[chest].count("wood") > 0, "przenoszenie do skrzyni")
 	p.inv.req_craft.rpc_id(1, "shield_0", _station_for("shield_0"))
+	_finish_craft(p.inv, "shield_0")
 	ok(p.inv.box.count("shield_0") == 1, "wytwarzanie tarczy pobiera materialy ze skrzyni")
 	g.structures.boxes[chest].add("iron_bar", 2)
 	g.structures.boxes[chest].add("resin", 1)
+	g.structures.boxes[chest].add("dawn_shard", 4)
 	p.inv.req_craft.rpc_id(1, "sword_1", _station_for("sword_1"))
 	ok(p.inv.box.count("sword_1") == 0, "bez kuzni nie ma miecza z kuzni")
 	var forge := g.structures.place("forge", p.position + Vector3.RIGHT * 3, 0.0)
 	p.inv.req_craft.rpc_id(1, "sword_1", _station_for("sword_1"))
+	_finish_craft(p.inv, "sword_1")
 	ok(p.inv.box.count("sword_1") == 1, "kuznia pobiera materialy ze skrzyni")
 	g.structures.remove(forge)
 	for i in p.inv.box.slots.size():
@@ -776,10 +796,11 @@ func _night_run() -> void:
 	Engine.time_scale = 1.0
 	ok(g.phase == Game.Phase.DAY and g.night == 1 and g.stats.nights == 1, "po uplywie czasu nastaje swit")
 	ok(g.hud._reward.visible and g.structures.heart().hp == 500.0, "swit: nagroda i odnowiony artefakt")
-	var before := p.inv.box.slots.filter(func(s: Variant) -> bool: return s != null).size()
+	var reward: Dictionary = g._pending_rewards[p.pid][2]
+	var before := p.inv.box.count(reward.id)
 	g.pick_reward.rpc_id(1, 2)
 	await frames(2)
-	ok(p.inv.box.slots.filter(func(s: Variant) -> bool: return s != null).size() == before + 1, "nagroda trafia do ekwipunku")
+	ok(p.inv.box.count(reward.id) == before + reward.n, "nagroda trafia do ekwipunku")
 	g.hud._reward.visible = false
 
 	# Blocking
@@ -872,6 +893,7 @@ func _input_run() -> void:
 	await until(func() -> bool: return not tree.alive, 40.0)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	ok(p.inv.box.count("wood") == ResNode.KINDS.tree.n, "przytrzymany LPM scina drzewo")
+	p.inv.give("wood", Parts.DB.wall.cost.wood, false)
 	await tap(KEY_4)
 	await click(MOUSE_BUTTON_RIGHT)
 	ok(g.hud._build.visible, "PPM z mlotkiem: menu budowania")
@@ -882,6 +904,7 @@ func _input_run() -> void:
 	p.pitch = -0.4
 	await secs(0.6)
 	await click(MOUSE_BUTTON_LEFT)
+	await secs(1.2)
 	ok(g.structures.all.size() == 2, "LPM z mlotkiem stawia sciane (%s)" % p.builder.status)
 	var wall: Structure = g.structures.all.values().back()
 	var to := wall.position + Vector3(0, 1, 0) - p.eye()
@@ -925,10 +948,11 @@ func _input_run() -> void:
 	ok(p.inv.box.count("arrow") == 0, "host odrzuca strzaly bez warsztatu")
 	g.structures.place("workbench", p.global_position + Vector3.RIGHT * 3, 0.0)
 	p.inv.req_craft.rpc_id(1, "arrow", _station_for("arrow"))
-	ok(p.inv.box.count("arrow") == 10, "strzaly powstaja w warsztacie")
+	_finish_craft(p.inv, "arrow")
+	ok(p.inv.box.count("arrow") == 20, "strzaly powstaja w warsztacie")
 	p.hp = 20.0
 	await tap(KEY_5)
-	ok(p.hp == 80.0 and p.inv.box.count("potion_hp") == 1, "5: mikstura leczy")
+	ok(p.hp == 55.0 and p.inv.box.count("potion_hp") == 1, "5: mikstura leczy")
 	Net.leave_to_menu()
 	await frames(5)
 
@@ -960,7 +984,7 @@ func _build_run() -> void:
 	var p := g.me()
 	g.structures.place("heart", Vector3(0, 0, -20), 0.0)
 	for id: String in ["wood", "stone", "fiber", "herb", "crystal"]:
-		p.inv.give(id, 60, false)
+		p.inv.give(id, 120 if id == "wood" else 60, false)
 	p.global_position = Vector3(0, 0.05, 4)
 	await tap(KEY_4)
 	await secs(0.4)
@@ -969,6 +993,7 @@ func _build_run() -> void:
 	await aim(p, Vector3(0.3, 0, 0.5))
 	ok(ghost_at(p, Vector3(0.3, 0, 0.5)), "duch stoi dokladnie pod celownikiem")
 	await click(MOUSE_BUTTON_LEFT)
+	await secs(1.2)
 	var first: Structure = g.structures.all.values().back()
 	ok(first.part == "wall" and first.position.distance_to(Vector3(0.3, 0, 0.5)) < 0.06, "element staje pod celownikiem")
 	g.structures.remove(first.sid)
@@ -1000,6 +1025,7 @@ func _build_run() -> void:
 	await aim(p, Vector3(1.15, 0.8, 0.15))
 	ok(ghost_at(p, Vector3(1.25, 0, 1.25)) and is_equal_approx(absf(p.builder._yaw), PI / 2.0), "obrocona sciana tworzy naroznik")
 	await click(MOUSE_BUTTON_LEFT)
+	await secs(1.2)
 	ok(g.structures.all.size() == 3 and g.structures.taken("wall", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(1.25, 0, 1.25))), "naroznik postawiony")
 	p.builder.choose("floor")
 	await aim(p, Vector3(0, 2.58, 0.15))
@@ -1129,6 +1155,7 @@ func _gate_run() -> void:
 			var l := wall.to_local(p.builder._ghost.global_position)
 			ok(p.builder.ok and not p.builder.joined and absf(l.y) < 0.05 and absf(l.z) > 0.5 and absf(l.z) < 1.1, "kolce przed sciana %s: %s %s" % [spot, l, p.builder.status])
 		await click(MOUSE_BUTTON_LEFT)
+		await secs(0.85)
 		ok(g.structures.all.values().back().part == "spikes", "kolce postawione")
 		ok(not g.structures.check("spikes", Transform3D(b, at)).ok, "kolce nie wchodza w sciane")
 		var first: Structure = g.structures.all.values().back()
@@ -1341,9 +1368,11 @@ func _ui_run() -> void:
 	ok(make != null and not make.disabled, "przepis dostepny przy warsztacie")
 	var hp0 := p.max_hp
 	await press(make)
+	_finish_craft(p.inv, "mage_chest_0")
 	ok(p.inv.gear.chest == "mage_chest_0" and p.max_hp == hp0 + Items.hp_of("chest", 0), "napiersnik do pustego miejsca od razu na siebie, z zyciem")
 	# Crafting can rebuild the list, freeing the previous button.
 	await press(recipe_button(g.hud._inventory._recipes, "mage_chest_0"))
+	_finish_craft(p.inv, "mage_chest_0")
 	ok(p.inv.box.count("mage_chest_0") == 1, "drugi trafia do plecaka")
 	var slots: GridContainer = g.hud._inventory._slots
 	var worn: Array[ItemSlot] = g.hud._inventory._gear_slots

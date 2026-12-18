@@ -212,7 +212,7 @@ func _weapon_input(delta: float) -> void:
 					steady = 0.0
 					_draw_sound = Sfx.draw_string(self)
 				var previous := charge
-				charge = minf(1.0, charge + delta / 0.9)
+				charge = minf(1.0, charge + delta / 0.8)
 				if previous < 1.0 and charge >= 1.0:
 					player.view.full_draw()
 					Sfx.play("full")
@@ -302,7 +302,7 @@ func release_arrow() -> void:
 	_cd = 0.25
 	if c < 0.2:
 		return
-	if not player.spend(6.0 + 6.0 * c):
+	if not player.spend(5.0 + 5.0 * c):
 		Game.inst.hud.warn("Za mało kondycji")
 		return
 	var sure := c >= 1.0 and steady >= 1.0

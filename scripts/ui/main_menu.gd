@@ -134,6 +134,10 @@ func _back_button() -> Button:
 func _show_play(focus_coop := false) -> void:
 	_panel("Graj")
 	var solo := Style.choice(_page, "Graj solo", "1 gracz", Net.start_solo)
+	if Game.RunSave.available():
+		Style.choice(_page, "Wznów solo", "Zapisany dzień", func() -> void:
+			if not Game.RunSave.resume_day():
+				_page.add_child(UI.label("Nie udało się odczytać zapisu.", 17, UI.BLOOD)))
 	var coop := Style.choice(_page, "Kooperacja", "Do %d graczy" % Net.MAX_PLAYERS, _show_coop)
 	_back_button()
 	(coop if focus_coop else solo).grab_focus()

@@ -5,6 +5,7 @@ extends Node3D
 
 enum Phase { SETUP, DAY, NIGHT, OVER }
 
+const RunSave := preload("res://scripts/world/run_save.gd")
 const Wildlife := preload("res://scripts/world/wildlife.gd")
 const EVENT_NAMES := {"": "", "mist": "Magiczna mgła", "blood": "Krwawy księżyc"}
 
@@ -112,6 +113,8 @@ func _go() -> void:
 			p.inv.starting_kit()
 		if tools:
 			tools.begin()
+		elif not RunSave.pending.is_empty() and not Net.online:
+			RunSave.restore(self)
 
 
 func me() -> Player:
@@ -214,7 +217,7 @@ func start_night(forced_event := "?") -> void:
 
 ## Server.
 func end_night() -> void:
-	if not multiplayer.is_server() or phase != Phase.NIGHT:
+	if not multiplayer.is_server() or phase != Phase.NIGHT or (clock > 0.000001 and not Net.sandbox):
 		return
 	raid.stop()
 	var survivors := raid.all.size()
@@ -242,6 +245,7 @@ func _finish_dawn() -> void:
 	for p: Player in players.values():
 		p.restore(p.max_hp)
 		if not p.offline:
+			p.inv.give("dawn_shard", Items.DAWN_YIELD)
 			var options := Rewards.roll(p.cls, night)
 			_pending_rewards[p.pid] = options
 			_offer.rpc_id(p.pid, options)

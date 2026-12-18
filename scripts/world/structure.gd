@@ -3,6 +3,8 @@ extends StaticBody3D
 ## One built piece. Lives on every peer; hp and state are pushed by Structures.
 
 const TIMBER := {
+	"kiln": preload("res://models/timber/kiln.res"),
+	"loom": preload("res://models/timber/loom.res"),
 	"chest": preload("res://models/timber/chest.res"),
 	"workbench": preload("res://models/timber/workbench.res"),
 	"forge": preload("res://models/timber/forge.res"),
@@ -68,6 +70,9 @@ static func build_visual(v: Node3D, p: String, body: Structure = null) -> void:
 			_entrance(v, body, d)
 		elif body:
 			body._timber_collision(p, s)
+			if p == "kiln":
+				_light(v, Color("ff752d"), 0.6, 2.8, 0.54)
+				v.get_child(-1).position.z = 0.85
 			if p == "forge":
 				_light(v, Color("ff7a2e"), 1.0, 5.0, 1.3)
 		return
@@ -245,7 +250,14 @@ func prompt(p: Player) -> String:
 		"chest":
 			return "[E]  Otwórz skrzynię"
 	if def().has("station"):
-		return "[E]  " + str(def().name)
+		var q: Dictionary = Game.inst.structures.production.get(sid, {})
+		var status := ""
+		if not q.is_empty():
+			if not q.ready.is_empty():
+				status += "  ·  Do odbioru"
+			if not q.jobs.is_empty():
+				status += "  ·  %s  %d s" % [Items.get_name_of(q.jobs[0].id), maxi(0, ceili(q.left))]
+		return "[E]  " + str(def().name) + status
 	return ""
 
 
@@ -298,10 +310,8 @@ func shake() -> void:
 	t.tween_property(_vis, "position:x", 0.0, 0.05)
 
 
-## Placement animation when hammered in.
 func pop() -> void:
-	_vis.scale = Vector3(1.0, 0.7, 1.0)
-	create_tween().tween_property(_vis, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	preload("res://scripts/world/assembly.gd").play(_vis, part)
 
 
 func collapse() -> void:

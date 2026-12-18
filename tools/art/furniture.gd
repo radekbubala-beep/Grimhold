@@ -9,11 +9,16 @@ const STONE := Color("79727a")
 
 
 func _ready() -> void:
-	_bake(["workbench", "alchemy", "chest", "forge"])
+	var production := ["kiln", "loom"]
+	_bake(production if OS.get_cmdline_user_args().has("production") else production + ["workbench", "alchemy", "chest", "forge"])
 
 
 func _model(part: String) -> void:
 	match part:
+		"kiln":
+			_kiln()
+		"loom":
+			_loom()
 		"workbench":
 			_bench(1.6)
 			_tools()
@@ -194,3 +199,104 @@ func _furnace() -> void:
 	_block(Vector3(0.386, 1.002, 0.196), Vector3(0.174, 0.093, 0.163), IRON)
 	_block(Vector3(0.386, 1.087, 0.196), Vector3(0.362, 0.096, 0.187), STEEL)
 	_round(Vector3(0.133, 1.089, 0.196), 0.071, 0.018, 0.16, STEEL, ACROSS)
+
+
+# Keep the rim sharp and share normals only around the curved surface.
+func _spool(at: Vector3, r: float, length: float, tint: Color, axis := Basis.IDENTITY, top := -1.0) -> void:
+	var cylinder := CylinderMesh.new()
+	cylinder.radial_segments = 24
+	cylinder.rings = 0
+	cylinder.bottom_radius = r
+	cylinder.top_radius = r if top < 0 else top
+	cylinder.height = length
+	var data := cylinder.get_mesh_arrays()
+	_surface.set_color(tint.srgb_to_linear())
+	_surface.set_uv(Vector2.ZERO)
+	_surface.set_uv2(Vector2.ZERO)
+	for i: int in data[Mesh.ARRAY_INDEX]:
+		_surface.set_smooth_group(-1 if absf(data[Mesh.ARRAY_NORMAL][i].y) > 0.99 else 0)
+		_surface.add_vertex(at + axis * data[Mesh.ARRAY_VERTEX][i])
+	_surface.set_smooth_group(-1)
+
+
+func _kiln() -> void:
+	# Staggered basalt courses around a clay liner. The cutout opens onto the grate.
+	_spool(Vector3(0,0.55,0), 0.46, 1.1, INK)
+	for row in 6:
+		var radius := [0.61,0.57,0.57,0.57,0.53,0.43][row] as float
+		for i in 14:
+			var a := (i + 0.5 * (row % 2)) * TAU / 14
+			if row in [1,2,3] and cos(a) > 0.83:
+				continue
+			var axis := Basis(Vector3.UP, a)
+			var color := STONE.darkened(_rng.randf_range(0.06,0.39))
+			_block(axis.z * radius + Vector3.UP*(0.1+row*0.2), Vector3(radius*0.437,0.199,0.212), color, axis)
+	for y: float in [0.21, 0.985]:
+		var radius := 0.68 if y < 0.5 else 0.63
+		_spool(Vector3.UP*y, radius, 0.057, IRON)
+		for i in 12:
+			var axis := Basis(Vector3.UP, i*TAU/12)
+			_spool(axis.z*radius + Vector3.UP*y, 0.02, 0.032, COPPER, axis*FLAT)
+	_spool(Vector3.UP*1.29, 0.54, 0.22, Color("8d4a3b"), Basis.IDENTITY, 0.32)
+	_spool(Vector3.UP*1.59, 0.313, 0.42, Color("603734"), Basis.IDENTITY, 0.27)
+	for y: float in [1.4,1.77,1.89]:
+		_spool(Vector3.UP*y, 0.35, 0.085, IRON)
+	_spool(Vector3.UP*1.934, 0.258, 0.003, Color("1d1921"))
+	_spool(Vector3.UP*1.83, 0.32, 0.072, COPPER)
+	_block(Vector3(0,0.27,0.54), Vector3(0.85,0.10,0.36), IRON)
+	for side: float in [-1,1]:
+		_block(Vector3(0.357*side,0.46,0.53), Vector3(0.15,0.36,0.22), STONE)
+	for i in range(-4,5):
+		var axis := Basis(Vector3.BACK, i*PI/9)
+		_block(Vector3(0,0.57,0.56)+axis.y*0.35, Vector3(0.124,0.18,0.204), STONE.lightened(0.18 if i == 0 else 0.02), axis)
+	for row in 3:
+		for i in 6:
+			var pos := Vector3((i-2.5)*0.092,0.34+_rng.randf_range(0,0.042),0.45+row*0.077)
+			_plank(pos, Vector3(0.099,0.08,0.104), Color("ff6321") if i%2 else Color("ffb426"), Basis(Vector3.BACK,_rng.randf_range(-0.4,0.4)), 0.02, false, 0, 2.4)
+	for i in range(-2,3):
+		_block(Vector3(i*0.101,0.432,0.669), Vector3(0.027,0.216,0.03), IRON)
+
+
+func _loom() -> void:
+	_bench(1.86)
+	var flax := Color("efd8a2")
+	for x: float in [-0.81,0.1,0.81]:
+		_plank(Vector3(x,1.268,-0.239),Vector3(0.089,0.81,0.09),BEAM)
+		for y: float in [0.98,1.584]:
+			_peg(x,y,-0.19,GOLD,0.022)
+	for y: float in [0.977,1.58]:
+		_board(Vector3(0,y,-0.266),1.81,0.075,0.082,PINE)
+		_spool(Vector3(-0.35,y,-0.153),0.051,0.925,BEAM,ACROSS)
+	for i in 21:
+		var x := -0.69+i*0.033
+		_spool(Vector3(x,1.291,-0.137),0.006,0.565,flax, Basis.IDENTITY)
+	_block(Vector3(-0.36,1.125,-0.112),Vector3(0.7,0.283,0.038),TEAL)
+	for i in 3:
+		_block(Vector3(-0.36,1.06+i*0.044,-0.087),Vector3(0.69,0.015,0.016),flax if i != 1 else GOLD)
+	_board(Vector3(-0.36,1.286,-0.107),0.81,0.029,0.045,BEAM)
+	# A stretched hide laced to the right half of the same frame.
+	var rim := [Vector2(-0.255,0.23),Vector2(-0.08,0.16),Vector2(0,0.205),Vector2(0.09,0.16),
+		Vector2(0.255,0.23),Vector2(0.177,0.04),Vector2(0.196,-0.088),Vector2(0.253,-0.24),
+		Vector2(0.06,-0.181),Vector2(-0.04,-0.219),Vector2(-0.246,-0.235),Vector2(-0.17,-0.08),Vector2(-0.16,0.083)]
+	var center := Vector3(0.455,1.29,-0.218)
+	for i in rim.size():
+		var a: Vector2 = rim[i]
+		var b: Vector2 = rim[(i+1)%rim.size()]
+		var v := Vector3(a.x,a.y,0)
+		var w := Vector3(b.x,b.y,0)
+		var length := minf(0.34/absf(a.x+0.001),0.302/absf(a.y)) - 1.0
+		_spool(center+v*(1+0.5*length),0.006,v.length()*length,flax,Basis(Vector3.BACK,a.angle()-PI/2))
+		_surface.set_color(Color("bb6936").srgb_to_linear())
+		for pt: Vector3 in [Vector3.ZERO,v,w,Vector3.ZERO,w,v]:
+			_surface.add_vertex(center+pt)
+	for i in 3:
+		var color: Color = [flax, TEAL, COPPER][i]
+		var stem := Vector3(-0.71+i*0.17,0.98,0.16)
+		_spool(stem,0.064,0.168,color)
+		for sign_y: float in [-1,1]:
+			_spool(stem+Vector3.UP*0.094*sign_y,0.078,0.026,BEAM)
+		_spool(Vector3(0.07,0.316+i*0.161,0.03),0.083,1.09,color,ACROSS)
+	for i in 2:
+		_spool(Vector3(0.47,0.936,0.04+i*0.16),0.073,0.57,COPPER.darkened(0.18*i),ACROSS)
+		for x: float in [0.31,0.63]:
+			_spool(Vector3(x,0.936,0.04+i*0.16),0.078,0.032,ROPE,ACROSS)

@@ -47,8 +47,8 @@ func begin(n: int, length: float, event: String) -> void:
 	_patrol_at = 3.0
 	active = true
 	var extra := mini(4, (n - 1) / 2) + int(event == "blood")
-	var waves := 6 + extra
-	var boss := n >= 2 and randf() < minf(0.75, 0.2 + n * 0.04)
+	var waves := mini(6, n + 3) + maxi(0, extra - 1)
+	var boss := n >= 2 and randf() < minf(0.75, (n - 1) * 0.08)
 	var finale := length - minf(30.0, length * 0.18)
 	for w in waves:
 		var progress := float(w) / (waves - 1)
@@ -57,13 +57,15 @@ func begin(n: int, length: float, event: String) -> void:
 		if w > 0 and not last:
 			start += randf_range(-0.22, 0.22) * finale / (waves - 1)
 		var count := randi_range(3, 5) + int(progress * 3) + extra / 2
+		if n <= 5:
+			count = 3 + (n-1)/2 + int(progress * 2)
 		if last:
-			count = randi_range(9, 12) + extra / 2
+			count = 4 + n if n <= 5 else randi_range(9, 12) + extra / 2
 			start -= (count - 1) * 0.25
 		var flank := randi_range(0, _dirs.size() - 1) if w else 0
 		var split := last or randf() < progress * 0.75
 		for i in count:
-			var kind := _roll(n)
+			var kind := "ghoul" if n == 1 else _roll(n)
 			if w == 0 and i == 0:
 				kind = "ghoul"
 			elif boss and last and i == 1:
@@ -78,7 +80,7 @@ func begin(n: int, length: float, event: String) -> void:
 
 func _roll(n: int) -> String:
 	if n == 1:
-		return "spitter" if randf() < 0.18 else "ghoul"
+		return "ghoul" # Two scheduled archers, no random ranged stacks.
 	n = mini(n, 6) # Keep hunters and melee escorts in late raids.
 	var weights := {"ghoul": 60.0, "stalker": 30.0, "spitter": 10.0 + 6.0 * n, "brute": -6.0 + 6.0 * n}
 	var sum := 0.0
@@ -167,12 +169,17 @@ func _physics_process(delta: float) -> void:
 			var intensity := now / _length
 			var level := 1.0 - 1.0 / (1.0 + 0.12 * (g.night - 1))
 			var target := 6 + roundi(6 * intensity + 10 * level)
+			if g.night <= 6:
+				target = 2 + g.night + roundi((1 + g.night) * intensity)
 			var count := 2 if all.is_empty() or (all.size() < 3 and randf() < level) else 1
 			var dir: float = _dirs.pick_random()
 			for i in mini(count, target - all.size()):
 				spawn(_roll(g.night), dir)
 			var interval := lerpf(7.0, 3.2, intensity) * (1.0 - 0.4 * level)
+			if g.night <= 6:
+				interval = lerpf(9.0, 6.0, intensity) - 0.6 * (g.night - 1)
 			_patrol_at = now + interval * randf_range(0.8, 1.2)
+	_tick_traps(delta)
 	_tick_zones(delta)
 	_snap_t -= delta
 	if _snap_t <= 0.0 and not all.is_empty():
@@ -258,16 +265,8 @@ func kill(e: Enemy, by: int) -> void:
 	var pos := e.global_position
 	if e.kind == "boss":
 		g.drops.spawn("crystal", 6, pos)
-		if not g.players.is_empty():
-			var p: Player = g.players.values().pick_random()
-			var lines := Items.lines_of(p.cls)
-			if not lines.is_empty():
-				var line: String = lines.pick_random()
-				for tier in range(3, -1, -1):
-					var item := "%s_%d" % [line, tier]
-					if Items.DB.has(item):
-						g.drops.spawn(item, 1, pos + Vector3(0.8, 0, 0))
-						break
+		g.drops.spawn("iron", 6, pos + Vector3(0.8, 0, 0))
+		g.drops.spawn("rawhide", 3, pos - Vector3(0.8, 0, 0))
 	elif randf() < 0.2:
 		var loot: String = ["fiber", "herb", "fiber", "iron", "crystal"].pick_random()
 		g.drops.spawn(loot, 1, pos)

@@ -470,15 +470,41 @@ func req_craft(id: String, station_sid := -1) -> void:
 	if r.get("station", null) != station_at(station_sid) or not Recipes.available(r, player, src):
 		Game.inst.toast_to(player.pid, "Nie można teraz tego wytworzyć")
 		return
-	ItemBox.pay(src, Recipes.cost_for(r, src))
+	var stations := Game.inst.structures
+	var key := -player.pid if station_sid == -1 else station_sid
+	if stations.production.has(key) and stations.production[key].jobs.size() >= Structures.QUEUE_LIMIT:
+		Game.inst.toast_to(player.pid, "Kolejka jest pełna")
+		return
+	var cost := Recipes.cost_for(r, src)
+	ItemBox.pay(src, cost)
+	push()
+	stations.enqueue(key, id, cost)
+	for sid: int in Game.inst.structures.boxes:
+		if Game.inst.structures.boxes[sid] in src:
+			Game.inst.structures.push_chest(sid)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func req_collect(sid: int) -> void:
+	if not _allowed() or sid <= 0 or station_at(sid) == "invalid":
+		return
+	var stations := Game.inst.structures
+	if not stations.production.has(sid):
+		return
+	var ready: Dictionary = stations.production[sid].ready
+	for id: String in ready.keys():
+		var n: int = ready[id]
+		ready.erase(id)
+		receive_product(id, n)
+	stations.publish(sid)
+
+
+func receive_product(id: String, n: int) -> void:
 	var slot := slot_for(id) if Items.DB[id].kind in ["weapon", "armor"] else ""
-	if slot != "" and gear[slot] == "" and (slot != "off" or not _two_handed()):
+	if n == 1 and slot != "" and gear[slot] == "" and (slot != "off" or not _two_handed()):
 		# Made for an empty slot: straight on (the first weapon into the hand, a first helmet onto the head).
 		gear[slot] = id
 		push()
 		_got.rpc_id(player.pid, id, 1)
 	else:
-		give(r.id, r.n)
-	for sid: int in Game.inst.structures.boxes:
-		if Game.inst.structures.boxes[sid] in src:
-			Game.inst.structures.push_chest(sid)
+		give(id, n)
