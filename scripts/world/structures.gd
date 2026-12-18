@@ -172,7 +172,7 @@ func place(part: String, pos: Vector3, yaw: float, support := 1.0) -> int:
 	if part == "chest":
 		boxes[sid] = ItemBox.new(Tuning.CHEST_SLOTS)
 		push_chest(sid)
-	_update_nav(s)
+	Game.inst.world.invalidate_routes()
 	if part == "heart":
 		Game.inst.heart_placed()
 	return sid
@@ -236,7 +236,7 @@ func req_toggle(sid: int) -> void:
 	var s: Structure = all[sid]
 	if p and s.part in ["door", "gate"] and s.position.distance_to(p.global_position) < 6.0:
 		_toggle.rpc(sid, not s.is_open)
-		_update_nav(s)
+		Game.inst.world.invalidate_routes()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -419,7 +419,7 @@ func _drop_piece(sid: int) -> void:
 	for o: int in all[sid].links:
 		if all.has(o):
 			all[o].links.erase(sid)
-	Game.inst.world.clear_structure_cells(sid)
+	Game.inst.world.invalidate_routes()
 	_remove.rpc(sid)
 
 
@@ -437,13 +437,6 @@ func _remove(sid: int) -> void:
 		all[sid].collapse()
 		all.erase(sid)
 	boxes.erase(sid)
-
-
-func _update_nav(s: Structure) -> void:
-	if s.blocks():
-		Game.inst.world.set_structure_cells(s.sid, s.ground_cells(), 3.0 + float(s.def().hp) / 22.0)
-	else:
-		Game.inst.world.clear_structure_cells(s.sid)
 
 
 # --- Chests ---------------------------------------------------------------------

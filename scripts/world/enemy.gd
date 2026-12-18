@@ -48,12 +48,15 @@ var _reaction := 0.0
 # Host side
 var _target: Node3D
 var _blocker: Structure
-var _blocker_t := 0.0
+var _revision := -1
 var _path: Array[Vector3] = []
 var _path_t := 0.0
 var _pick_t := 0.0
 var _stuck_t := 0.0
-var _ghost_t := 0.0
+var _dodge := Vector3.ZERO
+var _dodge_t := 0.0
+var _scan_t := 0.0
+var _swing_goal: Node3D
 var _cd := 0.5
 var _wind := 0.0
 var _knock := Vector3.ZERO
@@ -275,7 +278,7 @@ func _think(dt: float) -> void:
 	_mark_t -= dt
 	_cd -= dt
 	_aggro_t -= dt
-	_blocker_t -= dt
+	_scan_t -= dt
 	if _aggro_t <= 0.0:
 		_taunted = false
 	if _burn_t > 0.0:
@@ -294,31 +297,67 @@ func _think(dt: float) -> void:
 		var step_time := clampf(_wind, 0.0, 0.18) - clampf(_wind - dt, 0.0, 0.18)
 		_wind -= dt
 		_travel(_step * (step_time / dt), dt)
-		if _wind <= 0.0:
-			_strike()
+		if _wind <= 0.0 and is_instance_valid(_swing_goal):
+			_strike(_swing_goal)
 		return
 	_pick_t -= dt
-	if _pick_t <= 0.0 or not is_instance_valid(_target):
-		_pick_t = randf_range(0.35, 0.5)
-		_target = _pick_target()
-	if _blocker_t <= 0.0 or not is_instance_valid(_blocker) or not Game.inst.structures.all.has(_blocker.sid):
-		_blocker = null
-	var goal: Node3D = _blocker if _blocker else _target
-	if goal == null:
+	_path_t -= dt
+	_dodge_t -= dt
+	if _pick_t <= 0.0 or not is_instance_valid(_target) or (_target is Player and not _can_chase(_target)):
+		_pick_t = randf_range(0.25, 0.4)
+		var chosen := _pick_target()
+		if not is_instance_valid(_target) or chosen != _target:
+			_target = chosen
+			_path_t = 0.0
+			_dodge_t = 0.0
+	if _target == null:
 		return
+	var world := Game.inst.world
+	if _revision != world.route_revision:
+		_path_t = 0.0
+	if _path_t <= 0.0:
+		_revision = world.route_revision
+		_path_t = randf_range(0.25, 0.38) if _target is Player else randf_range(1.2, 1.7)
+		var route := world.raid_route(global_position, _target.global_position, def())
+		_path = route.points
+		_blocker = route.wall
+	var goal: Node3D = _blocker if is_instance_valid(_blocker) else _target
 	var aim := _aim_point(goal)
-	if _reaches(aim):
+	var ranged := kind == "spitter"
+	var gap := (aim - global_position) * Vector3(1, 0, 1)
+	var close := gap.length() <= float(def().range)
+	if ranged:
 		_face(aim, dt)
+		if gap.length() < 1.2 or (goal is Player and gap.length() < 5.0 and not _shot_direction(goal, Vector3.ZERO).is_zero_approx()):
+			var away := -gap.normalized() if not gap.is_zero_approx() else global_basis.z
+			for angle: float in [0.0, 0.95, -0.95]:
+				var retreat := away.rotated(Vector3.UP, angle)
+				if not test_move(global_transform, retreat * 0.75):
+					_move(retreat, dt)
+					return
+	var ready := close and (_shot_direction(goal, Vector3.ZERO) != Vector3.ZERO if ranged else _can_hit(goal))
+	if ready and (_cd <= 0.0 or ranged or not goal is Player or gap.length() < 1.1):
+		if not ranged:
+			_face(aim, dt)
 		_travel(Vector3.ZERO, dt)
 		if _cd <= 0.0:
 			_step = Vector3.ZERO
-			if goal is Player and not def().get("ranged", false) and not def().get("boss", false):
-				var gap := (aim - global_position) * Vector3(1, 0, 1)
+			if goal is Player and not ranged and not def().get("boss", false):
 				_step = gap.normalized() * clampf((gap.length() - 0.85) / 0.18, 0.0, 4.5)
+			_swing_goal = goal
 			_wind = def().windup
 			_cd = def().cd + def().windup
 			Game.inst.raid.telegraph.rpc(eid)
 		return
+	if ranged and close and _dodge_t <= 0.0 and _scan_t <= 0.0:
+		_scan_t = 0.35
+		var side := gap.normalized().cross(Vector3.UP)
+		for distance: float in [1.5, -1.5, 3.0, -3.0, 5.0, -5.0]:
+			var offset := side * distance * (1 if eid%2 else -1)
+			if (gap-offset).length() <= float(def().range) and not test_move(global_transform, offset) and not _shot_direction(goal, offset).is_zero_approx():
+				_dodge = offset.normalized()
+				_dodge_t = offset.length() / float(def().speed)
+				break
 	_walk_to(aim, dt)
 
 
@@ -326,30 +365,22 @@ func _pick_target() -> Node3D:
 	var heart := Game.inst.structures.heart()
 	if _aggro_t > 0.0 and _can_chase(_aggro):
 		return _aggro
-	var best: Player = null
-	var best_d := 1e9
+	if heart and def().goal == "breaker":
+		return heart
+	var best: Player
+	var score := INF
 	for p: Player in Game.inst.players.values():
+		if not _can_chase(p):
+			continue
 		var d := p.global_position.distance_to(global_position)
-		if d < best_d and _can_chase(p):
+		if p == _target:
+			d -= 2.5
+		if d < score:
 			best = p
-			best_d = d
-	match str(def().goal):
-		"hunter":
-			if best:
-				return best
-		"breaker":
-			var wall: Structure = null
-			var wall_d := 30.0
-			for s: Structure in Game.inst.structures.all.values():
-				var d := s.position.distance_to(global_position)
-				if d < wall_d and s.part != "heart" and s.position.y < 1.5 and (s.blocks() or s.def().has("station")):
-					wall = s
-					wall_d = d
-			if wall:
-				return wall
-		_:
-			if best_d < 9.0:
-				return best
+			score = d
+	var radius := 14.0 if kind in ["ghoul", "spitter"] else 9.0
+	if best and (not heart or def().goal == "hunter" or score < radius):
+		return best
 	return heart
 
 
@@ -364,15 +395,39 @@ func _aim_point(goal: Node3D) -> Vector3:
 	return (goal as Structure).closest_point(global_position) if goal is Structure else goal.global_position
 
 
-func _reaches(aim: Vector3) -> bool:
-	var flat := Vector2(aim.x - global_position.x, aim.z - global_position.z).length()
-	if flat > float(def().range):
+func _can_hit(goal: Node3D) -> bool:
+	var aim := _aim_point(goal)
+	if absf(aim.y - global_position.y) >= 2.2:
 		return false
-	if not def().get("ranged", false):
-		return absf(aim.y - global_position.y) < 2.2
-	# Shooters walk on until no tree or rock stands in the way (walls they simply shoot at).
-	var q := PhysicsRayQueryParameters3D.create(center(), aim + Vector3(0, 1.0, 0), Tuning.L_WORLD | Tuning.L_RES)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var q := PhysicsRayQueryParameters3D.create(center(), aim + Vector3.UP * 0.8, Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty() or hit.collider == goal
+
+
+# Use the same muzzle, gravity and collision layers at planning and release.
+func _shot_direction(goal: Node3D, offset: Vector3) -> Vector3:
+	var origin := center() + offset
+	var from := origin + global_basis * Vector3(0.26, 0.36, -0.66)
+	var at := goal.global_position + Vector3.UP
+	if goal is Structure:
+		# Only the foundation of the crystal has a collider.
+		at.y = goal.global_position.y + (0.08 if goal.part == "heart" else float(goal.def().size.y)*0.5)
+	var arrow: Dictionary = Shots.KINDS.bone_arrow
+	var flight := from.distance_to(at) / float(arrow.speed)
+	var drop := Vector3.UP * 0.5 * float(arrow.grav) * flight * flight
+	var q := PhysicsRayQueryParameters3D.create(origin, from, collision_mask)
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_ray(q).is_empty():
+		return Vector3.ZERO
+	var direction := (at + drop - from).normalized()
+	for i in range(1, 9):
+		var t := i / 8.0
+		q.from = q.to
+		q.to = from.lerp(at, t) + drop * t * (1.0-t)
+		var hit := space.intersect_ray(q)
+		if hit:
+			return direction if hit.collider == goal else Vector3.ZERO
+	return Vector3.ZERO
 
 
 func _face(aim: Vector3, dt: float) -> void:
@@ -382,46 +437,50 @@ func _face(aim: Vector3, dt: float) -> void:
 
 
 func _walk_to(aim: Vector3, dt: float) -> void:
-	_path_t -= dt
-	if _path_t <= 0.0:
-		_path_t = randf_range(0.9, 1.3)
-		_path = Game.inst.world.path(global_position, aim)
-	while not _path.is_empty() and Vector2(_path[0].x - global_position.x, _path[0].z - global_position.z).length() < 0.6:
-		_path.remove_at(0)
-	var next: Vector3 = _path[0] if not _path.is_empty() else aim
-	_face(next, dt)
-	var dir := (next - global_position) * Vector3(1, 0, 1)
-	dir = dir.normalized()
+	var flat := Vector3(1, 0, 1)
+	while not _path.is_empty() and ((_path[0] - global_position)*flat).length() < 0.38:
+		_path.pop_front()
+	var next := _path[0] if not _path.is_empty() else aim
+	var gap := (aim-global_position)*flat
+	if _target is Player and not is_instance_valid(_blocker) and gap.length() < 15.0:
+		# Track current position between path updates. Fan out, then close for the swing.
+		var lane := (eid%5 - 2) * 0.65 * smoothstep(1.7, 5.0, gap.length()) if kind == "ghoul" else 0.0
+		var chase := gap + gap.normalized().cross(Vector3.UP)*lane
+		if not test_move(global_transform, chase.limit_length(maxf(0, chase.length()-1.0))):
+			next = global_position + chase
+	var dir := ((next-global_position)*flat).normalized()
+	if _dodge_t > 0.0:
+		dir = _dodge
+	if kind != "spitter":
+		_face(global_position + dir, dt)
+	_move(dir, dt)
+
+
+func _move(dir: Vector3, dt: float) -> void:
 	var push := Vector3.ZERO
 	for o: Enemy in Game.inst.raid.all.values():
-		if o != self:
-			var away := (global_position - o.global_position) * Vector3(1, 0, 1)
-			var gap: float = float(def().radius) + float(o.def().radius) + 0.25
-			if away.length_squared() < gap * gap:
-				push += away.normalized() * (gap - away.length())
+		if o == self or o.dead:
+			continue
+		var away := (global_position - o.global_position) * Vector3(1, 0, 1)
+		var gap := float(def().radius) + float(o.def().radius) + 0.45
+		if away.length_squared() < gap * gap:
+			var normal := away.normalized() if not away.is_zero_approx() else Vector3.RIGHT.rotated(Vector3.UP, eid*2.4)
+			push += normal * (gap - away.length())
 	var before := global_position
-	_travel(dir * float(def().speed) + push * 2.5, dt)
-	_unstick(before, dt)
-	for i in get_slide_collision_count():
-		var c := get_slide_collision(i)
-		if c.get_collider() is Structure and c.get_normal().dot(dir) < -0.25:
-			_blocker = c.get_collider()
-			_blocker_t = 1.5
-
-
-## Held up by a rock, a tree or a ruin: pass through it, so that a night can always end.
-func _unstick(before: Vector3, dt: float) -> void:
-	_ghost_t -= dt
-	var moved := (global_position - before) * Vector3(1, 0, 1)
-	if moved.length() < float(def().speed) * 0.2 * dt and _blocker == null and _root_t <= 0.0:
+	var speed := float(def().speed)
+	_travel((dir * speed + push * 2.5).limit_length(speed), dt)
+	var moved := (global_position-before)*Vector3(1,0,1)
+	if moved.dot(dir) < speed * 0.18 * dt and _root_t <= 0.0:
 		_stuck_t += dt
 	else:
 		_stuck_t = 0.0
-	if _stuck_t > 1.0:
+	if _stuck_t > 0.38:
 		_stuck_t = 0.0
-		_ghost_t = 1.5
-	var solid := Tuning.L_WORLD | Tuning.L_BUILD | Tuning.L_RES | Tuning.L_PLAYER
-	collision_mask = solid & ~(Tuning.L_WORLD | Tuning.L_RES) if _ghost_t > 0.0 else solid
+		_path_t = 0.0
+		_dodge = dir.cross(Vector3.UP) * (1 if eid%2 else -1)
+		if test_move(global_transform, _dodge*0.6):
+			_dodge = -_dodge
+		_dodge_t = 0.45
 
 
 func _travel(wish: Vector3, dt: float) -> void:
@@ -437,7 +496,7 @@ func _travel(wish: Vector3, dt: float) -> void:
 	global_position.y = move_toward(global_position.y, ground, 7.0 * dt)
 
 
-func _strike() -> void:
+func _strike(goal: Node3D = _target) -> void:
 	var g := Game.inst
 	var dmg: float = float(def().dmg) * power
 	var build_dmg: float = dmg * float(def().get("build_mult", 1.0))
@@ -450,17 +509,17 @@ func _strike() -> void:
 			if s.closest_point(global_position).distance_to(global_position) < float(def().aoe):
 				g.structures.damage(s, build_dmg)
 		return
-	var goal: Node3D = _blocker if is_instance_valid(_blocker) and _blocker_t > -1.0 else _target
-	if not is_instance_valid(goal):
+	if not is_instance_valid(goal) or (goal is Player and not _can_chase(goal)):
+		return
+	if goal is Structure and goal.is_open and _revision != g.world.route_revision:
 		return
 	if def().get("ranged", false):
-		var from := center() + global_basis * Vector3(0.26, 0.36, -0.66)
-		var tall: float = (goal as Structure).def().size.y if goal is Structure else 2.0
-		var at := goal.global_position + Vector3(0, tall * 0.5, 0)
-		# Aim above the target by as much as the arc drops on the way.
-		var arrow: Dictionary = Shots.KINDS.bone_arrow
-		at.y += 0.5 * float(arrow.grav) * pow(from.distance_to(at) / float(arrow.speed), 2.0)
-		g.shots.fire("bone_arrow", from, (at - from).normalized(), -1, dmg)
+		var gap := (_aim_point(goal) - global_position) * Vector3(1, 0, 1)
+		var direction := _shot_direction(goal, Vector3.ZERO)
+		if not direction.is_zero_approx() and gap.length() <= float(def().range):
+			g.shots.fire("bone_arrow", center() + global_basis * Vector3(0.26, 0.36, -0.66), direction, -1, dmg)
+		return
+	if not _can_hit(goal):
 		return
 	var aim := _aim_point(goal)
 	if Vector2(aim.x - global_position.x, aim.z - global_position.z).length() > float(def().range) + 0.6:

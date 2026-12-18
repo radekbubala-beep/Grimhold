@@ -2,6 +2,12 @@
 
 Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
 
+## Zachowanie przeciwników podczas oblężenia
+
+Host wyznacza drogi z uwzględnieniem rozmiaru potworów, przeszkód i otwartych przejść. Taran dąży do serca i rozbija przeszkody na drodze. Wilk poluje na graczy, a ghule podejmują pościg w pobliżu gracza i rozchodzą się na boki. Kolos skupia się na sercu, dopóki gracz nie podejdzie blisko. Łucznik utrzymuje dystans, szuka pozycji z odsłoniętym celem i ponownie sprawdza tor strzały przy zwolnieniu cięciwy.
+
+Test `tests/raid_ai.tscn` obejmuje obejście fortu, wyłom, ostrzał i pościg. Test sieciowy `tests/raid_coop.tscn` uruchamia się w dwóch procesach z argumentami `-- host` i `-- client`.
+
 ## Szary i zielony ekwipunek
 
 [Sześć par i uniwersalny młotek](art/kit/Grimhold.jpg) · [Siekiera](art/kit/axe.jpg) · [Kilof](art/kit/pick.jpg) · [Młotek](art/kit/hammer.jpg) · [Miecz](art/kit/sword.jpg) · [Tarcza](art/kit/shield.jpg) · [Łuk](art/kit/bow.jpg) · [Kostur](art/kit/staff.jpg)

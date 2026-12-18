@@ -31,7 +31,8 @@ var resource_sites: Array[Vector2] = []
 ## Server only: where weak points move to.
 var _rng := RandomNumberGenerator.new()
 var nav := AStarGrid2D.new()
-var _weights := {}  ## structure sid -> {cells, w}
+var route_revision := 0
+var _routes := {}
 var _taken := {}  ## Vector2i bucket of 4 m -> [Vector3(x, z, room)]
 
 
@@ -245,6 +246,7 @@ func _node(kind: String, p: Vector2, rng: RandomNumberGenerator) -> void:
 	nodes.append(n)
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), true)
+		invalidate_routes()
 
 
 func _static(size: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
@@ -304,39 +306,87 @@ func open_cell(p: Vector3) -> Vector2i:
 	return c
 
 
-func path(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	for c in nav.get_id_path(open_cell(from), open_cell(to), true):
-		out.append(Vector3(c.x + 0.5, 0, c.y + 0.5))
-	if out.size() > 1:
-		out.remove_at(0)
-	return out
+# Half-metre cells preserve doorways. Search backwards so a sealed courtyard
+# is explored before the much larger exterior. Each body size shares one grid.
+func raid_route(start: Vector3, goal: Vector3, body: Dictionary) -> Dictionary:
+	var dimensions := Vector2(body.radius, body.height)
+	if not _routes.has(dimensions):
+		_routes[dimensions] = _raid_grid(body.radius, body.height)
+	var data: Dictionary = _routes[dimensions]
+	var grid: AStarGrid2D = data.grid
+	var points: Array[Vector3] = []
+	var cells := grid.get_id_path(_nearest_free(grid, goal), _nearest_free(grid, start, true), true)
+	cells.reverse()
+	for c in cells:
+		if data.walls.has(c):
+			return {"points": points, "wall": data.walls[c]}
+		points.append(Vector3(c.x, 0, c.y) * 0.5)
+	return {"points": points, "wall": null}
 
 
-## Structures are passable-but-expensive: monsters walk through gaps, and breach when the detour is too long.
-func set_structure_cells(sid: int, cells: Array, weight: float) -> void:
-	_weights[sid] = {"cells": cells, "w": weight}
-	for c: Vector2i in cells:
-		_refresh_cell(c)
+func _nearest_free(grid: AStarGrid2D, p: Vector3, outside_wall := false) -> Vector2i:
+	var base := Vector2i(roundi(p.x * 2), roundi(p.z * 2))
+	var pos := Vector2(p.x, p.z)*2
+	var best := base
+	var distance := INF
+	for r in 9:
+		for x in range(-r, r+1):
+			for z in range(-r, r+1):
+				var c := base + Vector2i(x, z)
+				if not grid.is_in_boundsv(c) or grid.is_point_solid(c):
+					continue
+				# A capsule touching a corner can round into its clearance margin.
+				if outside_wall and grid.get_point_weight_scale(c) > 1.0:
+					continue
+				if Vector2(c).distance_squared_to(pos) < distance:
+					best = c
+					distance = Vector2(c).distance_squared_to(pos)
+		if distance < INF:
+			break
+	return best
 
 
-func clear_structure_cells(sid: int) -> void:
-	if not _weights.has(sid):
-		return
-	var cells: Array = _weights[sid].cells
-	_weights.erase(sid)
-	for c: Vector2i in cells:
-		_refresh_cell(c)
+func _raid_grid(radius: float, height: float) -> Dictionary:
+	var grid := AStarGrid2D.new()
+	var h := Tuning.MAP_HALF * 2
+	grid.region = Rect2i(-h, -h, h*2, h*2)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var walls := {}
+	for n: ResNode in nodes:
+		if n.alive and n.is_big():
+			var clearance := radius + (0.4 if n.kind == "tree" else n._size * 0.65) + 0.12
+			for c in _near_cells(n.position, clearance):
+				if grid.is_in_boundsv(c) and Vector2(c).distance_to(Vector2(n.position.x, n.position.z)*2) < clearance*2:
+					grid.set_point_solid(c)
+	for s: Structure in Game.inst.structures.all.values():
+		var size: Vector3 = s.def().size
+		if s.part == "heart" or s.position.y >= height or size.y + s.position.y <= 0.35 or s.get_shape_owners().is_empty():
+			continue
+		var half := Vector2(size.x, size.z)*0.5
+		for c in _near_cells(s.position, half.length() + radius):
+			if not grid.is_in_boundsv(c):
+				continue
+			var local := s.to_local(Vector3(c.x, 0, c.y)*0.5)
+			if s.is_open and absf(local.x) + radius < s.def().opening.x*0.5 and height < s.position.y + Parts.BOARD + s.def().opening.y:
+				continue
+			if (Vector2(local.x, local.z).abs() - half).max(Vector2.ZERO).length() < radius + 0.04:
+				walls[c] = s
+				grid.set_point_weight_scale(c, 1000.0 + float(s.def().hp)/22.0)
+	return {"grid": grid, "walls": walls}
 
 
-func _refresh_cell(c: Vector2i) -> void:
-	if not nav.is_in_boundsv(c):
-		return
-	var w := 1.0
-	for s: int in _weights:
-		if c in _weights[s].cells:
-			w = maxf(w, _weights[s].w)
-	nav.set_point_weight_scale(c, w)
+func _near_cells(p: Vector3, reach: float) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for x in range(floori((p.x-reach)*2), ceili((p.x+reach)*2)+1):
+		for z in range(floori((p.z-reach)*2), ceili((p.z+reach)*2)+1):
+			cells.append(Vector2i(x, z))
+	return cells
+
+
+func invalidate_routes() -> void:
+	route_revision += 1
+	_routes.clear()
 
 
 # --- Harvesting ---------------------------------------------------------------
@@ -410,6 +460,7 @@ func _deplete(rid: int, from: Vector3, at: Vector3) -> void:
 	Sfx.at("tree_fall" if n.kind == "tree" else cue, n.global_position)
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), false)
+		invalidate_routes()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -418,6 +469,7 @@ func _regrow(rid: int) -> void:
 	n.regrow()
 	if n.is_big():
 		nav.set_point_solid(cell(n.position), true)
+		invalidate_routes()
 
 
 ## Server, at dawn. Skips nodes whose spot has been built over.
