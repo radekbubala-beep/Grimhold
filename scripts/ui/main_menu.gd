@@ -5,6 +5,13 @@ const Style := preload("res://scripts/ui/title_style.gd")
 const Stage := preload("res://scripts/ui/title_stage.gd")
 const PAGE_SIZE := 6
 
+const Avatar := preload("res://scripts/player/avatar.gd")
+var _veil: ColorRect
+var _preview: ShowStage
+var _choices: Array
+var _values: Array[Label] = []
+var _styles := []
+
 var _ui := Control.new()
 var _column := VBoxContainer.new()
 var _page: VBoxContainer
@@ -62,6 +69,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _clear(back: Callable) -> void:
+	if is_instance_valid(_preview):
+		_veil.queue_free()
+		_preview.queue_free()
+		_preview = null
 	_back = back
 	_status = null
 	if _dev:
@@ -80,7 +91,7 @@ func _show_main() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 42
 	_page.add_child(gap)
-	var actions := {"Graj": _show_play, "Progresja": _show_progress, "Kronika": _show_chronicle,
+	var actions := {"Graj": _show_play, "Progresja": _show_progress, "Postać": _show_avatar, "Kronika": _show_chronicle,
 			"Ustawienia": _show_settings, "Wyjdź": get_tree().quit}
 	for title: String in actions:
 		var b := Style.Entry.new(title, actions[title], Style.display())
@@ -315,3 +326,59 @@ func _cycle_profile() -> void:
 	var modes := Settings.PROFILES.keys()
 	Settings.use_profile(modes[(modes.find(Settings.profile_mode) + 1) % modes.size()])
 	_show_dev()
+
+
+func _show_avatar() -> void:
+	_panel("Postać")
+	_choices = Avatar.current.duplicate()
+	_styles = [[2, 1], [3, 0]]
+	_values.clear()
+	_veil = ColorRect.new()
+	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.color = Color("080b11b0")
+	_ui.add_child(_veil)
+	_ui.move_child(_veil, _column.get_index())
+	_preview = ShowStage.new()
+	_preview.anchor_left = 0.46
+	_preview.anchor_right = 0.92
+	_preview.anchor_top = 0.08
+	_preview.anchor_bottom = 0.92
+	_ui.add_child(_preview)
+	_preview.show_outfit("warrior", {}, true)
+	var titles := ["Sylwetka", "Skóra", "Fryzura", "Zarost", "Kolor włosów"]
+	for i in titles.size():
+		var row := UI.hbox(_page, 8)
+		var title := UI.label(titles[i], 20, Style.MUTED)
+		title.custom_minimum_size.x = 164
+		row.add_child(title)
+		row.add_child(UI.button("◀", _cycle_avatar.bind(i, -1), 54))
+		var value := UI.label("", 22, Style.LIGHT)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(value)
+		_values.append(value)
+		row.add_child(UI.button("▶", _cycle_avatar.bind(i, 1), 54))
+	_note("Przeciągnij, aby obrócić. Kółkiem przybliż twarz.")
+	_btn("Zapisz", _save_avatar).grab_focus()
+	_back_button()
+	_cycle_avatar(0, 0)
+
+
+func _cycle_avatar(index: int, step: int) -> void:
+	_styles[_choices[0]] = [_choices[2], _choices[3]]
+	_choices[index] = posmod(_choices[index] + step, Avatar.OPTIONS[index].size())
+	if index == 0:
+		_choices[2] = _styles[_choices[0]][0]
+		_choices[3] = _styles[_choices[0]][1]
+	for i in _values.size():
+		_values[i].text = Avatar.OPTIONS[i][_choices[i]]
+	_preview.body.profile = _choices
+	_preview.body.apply_skin("default")
+
+
+func _save_avatar() -> void:
+	if Avatar.save(_choices) == OK:
+		_show_main()
+	else:
+		_note("Nie udało się zapisać wyglądu.", UI.BLOOD)

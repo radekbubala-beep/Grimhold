@@ -37,6 +37,8 @@ var _blades: Array[Node3D] = []  ## Greybox: what a tool replaces in the weapon 
 var _grip: Node3D  ## Right hand: where a prop goes, handle along +Y, head to -Z (see ToolProps).
 var _left_grip: Node3D  ## The same in the left hand (a greybox makes it when first needed).
 var _in_grip := ""  ## What ToolProps built in _grip.
+const Avatar := preload("res://scripts/player/avatar.gd")
+var profile: Array = Avatar.current
 var outfit := {}
 var held := "weapon"  ## weapon, axe, pick or hammer.
 ## Weapon lines in the hands (Items.LINES), "" for an empty hand.
@@ -104,6 +106,7 @@ func _build_model() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	anim.animation_finished.connect(func(_n: StringName) -> void: _busy = 0.0)
+	Avatar.attach(model)
 	apply_skin(skin)
 
 
@@ -134,7 +137,8 @@ func apply_skin(id: String) -> void:
 	skin = id
 	if model:
 		Skins.paint(model, cls, id)
-		preload("res://scripts/player/outfit.gd").apply(model, cls, outfit)
+		preload("res://scripts/player/outfit.gd").apply(model, cls, outfit, profile[0] == 1)
+		Avatar.dress(model, profile, outfit)
 
 
 func dress(look: Dictionary) -> void:

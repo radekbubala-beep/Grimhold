@@ -2,6 +2,12 @@
 
 Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwięki i muzyka w `audio/` powstały w ElevenLabs. Scena startowa to `scenes/main_menu.tscn` (F5 w edytorze).
 
+## Wygląd postaci
+
+W menu **Postać** wybierasz kobietę lub mężczyznę, odcień skóry, fryzurę, zarost i kolor włosów. Przeciągnij model, aby go obrócić. Kółko myszy przybliża twarz. **Zapisz** zachowuje wygląd w `user://avatar.cfg` dla wszystkich klas i przekazuje go drużynie w lobby.
+
+Nowe podejście zaczynasz boso w lnianej koszulce i spodenkach. Pod **Tab** obok plecaka możesz obracać postać i oglądać każdy element zbroi na obu dostępnych poziomach. Nakrycie głowy zakrywa fryzurę, a po zdjęciu rękawic znów widać dłonie także w pierwszej osobie.
+
 ## Drewniane fortyfikacje
 
 Deski i belki mają zróżnicowane odcienie, sęki, drobne pęknięcia i ciemniejsze podstawy. Wiązania pokazują skręt włókien, a okucia są z matowego żelaza. Scena `tests/timber_view.tscn` pokazuje twierdzę od zbliżenia bramy po widok czterech wież. Porównania pokazują poprzedni wygląd po lewej i obecny po prawej — [dzień](docs/timber/day-60.jpg), [noc](docs/timber/night-60.jpg), [brama](docs/timber/day-20.jpg) i [wiązania](docs/timber/day-0.jpg).

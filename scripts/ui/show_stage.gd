@@ -7,6 +7,8 @@ var _view := SubViewport.new()
 var _pivot := Node3D.new()
 var _rim: SpotLight3D
 var _drag := false
+var _portrait := false
+var _zoom := 0.0
 var _turn := PI - 0.4  ## Radians; where the drag left it. Bodies face -Z, the camera looks from +Z.
 
 
@@ -97,7 +99,38 @@ func show_class(cls: String) -> void:
 	body.show_off()
 
 
+## The creator and inventory share one unarmed, rotatable preview.
+func show_outfit(cls: String, gear: Dictionary, portrait := false) -> void:
+	if not body or body.cls != cls:
+		if body:
+			body.queue_free()
+		body = ClassBody.make(cls)
+		body.set_armed(false)
+		_pivot.add_child(body)
+		_pivot.rotation.y = _turn
+		_rim.light_color = Color("adc7ef")
+		_rim.light_energy = 4.5
+		var key := _view.find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
+		key.light_energy = 0.83
+		key.light_color = Color("ffebd4")
+		key.rotation_degrees = Vector3(-32, -48, 0)
+		_spot(Vector3(2.3, 1.8, 2.8), 0.68, 42).light_color = Color("b4cdf4")
+		_portrait = portrait
+		_view.get_camera_3d().fov = 22 if portrait else 24
+		_view.transparent_bg = true
+		_view.find_children("*", "WorldEnvironment", true, false)[0].environment.fog_enabled = false
+		for child in _view.get_children():
+			if child is MeshInstance3D:
+				child.scale = Vector3(0.33, 0.48, 0.33)
+	if gear != body.outfit:
+		body.dress(gear.duplicate())
+
+
 func _gui_input(e: InputEvent) -> void:
+	if _portrait and e is InputEventMouseButton and e.pressed:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_zoom = clampf(_zoom + (0.2 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -0.2), 0.0, 1.0)
+			accept_event()
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_drag = e.pressed
 	elif e is InputEventMouseMotion and _drag:
@@ -106,4 +139,9 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _portrait:
+		var cam := _view.get_camera_3d()
+		var target := Vector3(0, 1.25, 5.6).lerp(Vector3(0, 1.7, 1.4), _zoom)
+		cam.position = cam.position.lerp(target, 1.0 - exp(-10.0 * delta))
+		cam.rotation.x = lerpf(cam.rotation.x, lerpf(-0.048, 0.0, _zoom), 1.0 - exp(-10.0 * delta))
 	_pivot.rotation.y = lerp_angle(_pivot.rotation.y, _turn, 1.0 - exp(-10.0 * delta))

@@ -118,6 +118,7 @@ func set_skin(id: String) -> void:
 	for h: FPHand in hands.values():
 		h.paint(id)
 		preload("res://scripts/player/outfit.gd").apply(h.model, player.cls, player.inv.gear)
+		ClassBody.Avatar.dress(h.model, ClassBody.Avatar.current, player.inv.gear, h.side)
 
 
 func held() -> String:

@@ -44,6 +44,7 @@ static func make(c: String, s: String, skin_id: String) -> FPHand:
 	h._skel = m.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for b: String in ["_Clavicle", "_Upperarm", "_Forearm", "_Hand"]:
 		h._bones.append(h._skel.find_bone(s + b))
+	ClassBody.Avatar.attach(m, s)
 	h.add_child(m)
 	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -8,6 +8,7 @@ var _station_sid := -1
 var _slots: GridContainer
 var _chest_col: VBoxContainer
 var _chest_grid: GridContainer
+var _preview := ShowStage.new()
 var _gear: VBoxContainer
 var _gear_slots: Array[ItemSlot] = []
 var _gear_info: Label
@@ -33,6 +34,9 @@ func _ready() -> void:
 	add_child(center)
 	var row := UI.hbox(center, 20)
 
+	_preview.custom_minimum_size = Vector2(342, 620)
+	_preview.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(_preview)
 	var left := PanelContainer.new()
 	row.add_child(left)
 	var lv := UI.vbox(left, 14)
@@ -159,6 +163,9 @@ func refresh() -> void:
 	if key == _crafted_key:
 		return
 	_crafted_key = key
+	_preview.visible = chest < 0
+	if _preview.visible:
+		_preview.show_outfit(inv.player.cls, inv.gear)
 	_gear_info.text = gear_text(inv)
 	_fill_recipes(inv)
 

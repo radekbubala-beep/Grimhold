@@ -173,6 +173,8 @@ func _ready() -> void:
 
 func _build_body() -> void:
 	_body = ClassBody.make(cls)
+	_body.profile = Net.players.get(pid, {}).get("avatar", ClassBody.Avatar.DEFAULT)
+	_body.apply_skin(_body.skin)
 	add_child(_body)
 	_seen_from = global_position
 	plate = Nameplate.make(nick, info().color)

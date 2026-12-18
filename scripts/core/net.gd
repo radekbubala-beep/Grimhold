@@ -7,7 +7,8 @@ signal all_loaded
 
 const PORT := 24910
 const MAX_PLAYERS := 4
-const PROTOCOL := 9
+const PROTOCOL := 11
+const Avatar := preload("res://scripts/player/avatar.gd")
 const LOBBY := "res://scenes/lobby.tscn"
 const MENU := "res://scenes/main_menu.tscn"
 const GAME := "res://scenes/game.tscn"
@@ -45,7 +46,7 @@ func is_host() -> bool:
 
 
 func _fresh_info() -> Dictionary:
-	return {"name": Settings.player_name, "cls": "warrior",
+	return {"avatar": Avatar.current, "name": Settings.player_name, "cls": "warrior",
 		"abil": Classes.default_abilities("warrior", []), "perks": [], "tree": [], "ready": false}
 
 
@@ -127,7 +128,7 @@ func _drop(text: String) -> void:
 
 
 func _on_connected() -> void:
-	_register.rpc_id(1, PROTOCOL, Settings.player_name)
+	_register.rpc_id(1, PROTOCOL, Settings.player_name, Avatar.current)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -145,7 +146,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _register(protocol: int, nick: String) -> void:
+func _register(protocol: int, nick: String, avatar: Array = []) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -153,6 +154,7 @@ func _register(protocol: int, nick: String) -> void:
 		_refused.rpc_id(id, "Host ma inną wersję gry." if protocol != PROTOCOL else "Podejście już trwa albo drużyna jest pełna.")
 		return
 	var info := _fresh_info()
+	info.avatar = Avatar.checked(avatar)
 	nick = nick.strip_edges().left(20)
 	info.name = nick if nick != "" else "Gracz %d" % (players.size() + 1)
 	players[id] = info
