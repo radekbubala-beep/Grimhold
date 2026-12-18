@@ -11,7 +11,7 @@ class RewardPanel:
 			c.queue_free()
 		var v := UI.modal(self, 860)
 		v.add_child(UI.label("Świt po nocy %d" % night, 34, UI.BONE, true))
-		v.add_child(UI.label("Artefakt dał ci %d odłamki świtu. Wybierz dodatkową nagrodę." % Items.DAWN_YIELD, 18, UI.DIM))
+		v.add_child(UI.label("Wybierz nagrodę za obronę twierdzy.", 18, UI.DIM))
 		var row := UI.hbox(v, 16)
 		for i in options.size():
 			row.add_child(_card(options[i], i))

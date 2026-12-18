@@ -62,6 +62,17 @@ static func resume_day() -> bool:
 	file.close()
 	if not data is Dictionary or data.get("version") != VERSION or not data.has("roster"):
 		return false
+	# Retire the obsolete currency in older suspended runs, including reserved costs.
+	var stores: Array = data.boxes.values()
+	stores.append(data.slots)
+	for slots in stores:
+		for i in slots.size():
+			if slots[i] != null and slots[i].id == "dawn_shard":
+				slots[i] = null
+	data.drops = data.drops.filter(func(row): return row[0] != "dawn_shard")
+	for queue in data.production.values():
+		for job in queue.jobs:
+			job.cost.erase("dawn_shard")
 	pending = data
 	Net.leave()
 	Net._begin(data.seed, data.roster, 0)

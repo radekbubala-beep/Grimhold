@@ -20,7 +20,7 @@ Każde stanowisko ma własną, wspólną dla drużyny kolejkę na 16 zleceń. Kl
 | Warsztat | 20 strzał | 5 s |
 | Warsztat, kuźnia lub alchemia | Szary lub zielony element wyposażenia | 8 lub 20 s |
 
-O świcie serce daje każdemu obrońcy 4 odłamki świtu, niezależnie od wyboru nagrody. Zielony komplet kosztuje 28 odłamków i materiały klasowe. Broń kosztuje 4 odłamki, pozostałe części 4–7. Receptury sprawdzają zasoby. Przy zakupach od najtańszych wojownik zdobywa kolejne części w dniach 2, 3, 5, 6, 7 i 8, a mag i łucznik w dniach 2, 4, 5, 7 i 8. Wspólne zasoby mogą przyspieszyć wyposażenie jednego gracza. Wydanie odłamków na żelazne narzędzia opóźnia skompletowanie stroju.
+Zielone wyposażenie powstaje z surowców i półproduktów klasowych. Możesz je wykonać od razu po zgromadzeniu składników i postawieniu odpowiednich stanowisk, także przed pierwszą nocą.
 
 Budowla działa od razu po kliknięciu. Host sprawdza miejsce i pobiera materiały jeden raz. Deski, belki i okucia wskakują na miejsce podczas animacji. W tym czasie można już korzystać ze stanowiska, otworzyć drzwi lub chodzić po podłodze. Odstęp między postawieniami wynosi 0,55–1,50 s na gracza. Drewniana ściana kosztuje 24 drewna i pozwala postawić kolejny element po 1,15 s. Nocą można naprawiać.
 
@@ -38,7 +38,7 @@ W próbach bez trwałych ulepszeń każda klasa broniła artefaktu za 11 drewnia
 
 Czasy przygotowań to szacunki dla map 452, 231 i 719. Narzędzia powstają przed uruchomieniem zegara. Trasa łączy najbliższe potrzebne zasoby prostymi odcinkami. Model przyjmuje 1,25 s obsługi na zasób, 3 s na wycelowanie i ustawienie kolejnego elementu (wliczając odstęp między kliknięciami) i 25 s obsługi stanowisk. Wykorzystuje pomiary trafień w słabe punkty (10,65 s na drzewo i 11,30 s na skałę). Tkanie zachodzi równolegle ze zbieraniem. Drugi obwód to kolejnych 20 ścian. Dwie porażki łucznika nastąpiły po 189 i 235 s. Cztery próby na klasę dają orientacyjne porównanie.
 
-Sceny testowe uruchamiaj na osobnym profilu danych Godota, ponieważ zapisują wyniki. `tests/early_game.tscn` sprawdza produkcję, zapis, koszty i siedem przyspieszonych świtów z przygotowanymi półproduktami. `tests/equipment.tscn` sprawdza drogę od surowców do wyposażenia. Do pełnych prób obrony służy `godot --headless --fixed-fps 60 res://tests/balance.tscn -- archer 4 0 fort`, także dla `warrior` i `mage`. Test `tests/raid_pressure.tscn` opróżnia pole co 15 s pierwszej nocy i sprawdza obecność wrogów w każdym z 18 000 kroków symulacji.
+Sceny testowe uruchamiaj na osobnym profilu danych Godota, ponieważ zapisują wyniki. `tests/early_game.tscn` sprawdza produkcję, zapis, koszty i wytwarzanie zielonego zestawu z przygotowanych półproduktów przed pierwszą nocą. `tests/equipment.tscn` sprawdza drogę od surowców do wyposażenia. Do pełnych prób obrony służy `godot --headless --fixed-fps 60 res://tests/balance.tscn -- archer 4 0 fort`, także dla `warrior` i `mage`. Test `tests/raid_pressure.tscn` opróżnia pole co 15 s pierwszej nocy i sprawdza obecność wrogów w każdym z 18 000 kroków symulacji.
 
 ## Zachowanie przeciwników podczas oblężenia
 
@@ -681,7 +681,7 @@ przeciwnika walczącego wręcz na 0,6 s.
   - Wojownik potrzebuje jeszcze 16 rudy, 16 drewna na węgiel, 8 włókien i 2 żywic na żelazny zestaw z kuźni.
   - Łucznik potrzebuje 2 surowych skór, 2 żywic i 15 włókien na zestaw tropiciela z warsztatu.
   - Mag potrzebuje 8 kryształów i 10 włókien na szaty zaklinacza z warsztatu oraz różdżkę z alchemii.
-- **Narzędzia.** Żelazna siekiera i żelazny kilof kosztują po 2 sztabki, 4 drewna i 4 odłamki świtu w kuźni.
+- **Narzędzia.** Żelazna siekiera i żelazny kilof kosztują po 2 sztabki i 4 drewna w kuźni.
   W plecaku automatycznie zastępują kamienne odpowiedniki. Siekiera i kilof dodają 25% pracy
   z przenoszeniem reszty między trafieniami. Jedyny młotek jest kamienny. Służy do budowy i naprawia 20% wytrzymałości za jednostkę surowca.
 - **Rzemiosło.** Ręcznie powstają kamienne narzędzia. Warsztat pozwala też wykonać podstawowy

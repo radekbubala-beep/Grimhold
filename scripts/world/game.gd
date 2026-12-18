@@ -245,7 +245,6 @@ func _finish_dawn() -> void:
 	for p: Player in players.values():
 		p.restore(p.max_hp)
 		if not p.offline:
-			p.inv.give("dawn_shard", Items.DAWN_YIELD)
 			var options := Rewards.roll(p.cls, night)
 			_pending_rewards[p.pid] = options
 			_offer.rpc_id(p.pid, options)

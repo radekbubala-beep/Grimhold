@@ -759,7 +759,6 @@ func _night_run() -> void:
 	ok(p.inv.box.count("shield_0") == 1, "wytwarzanie tarczy pobiera materialy ze skrzyni")
 	g.structures.boxes[chest].add("iron_bar", 2)
 	g.structures.boxes[chest].add("resin", 1)
-	g.structures.boxes[chest].add("dawn_shard", 4)
 	p.inv.req_craft.rpc_id(1, "sword_1", _station_for("sword_1"))
 	ok(p.inv.box.count("sword_1") == 0, "bez kuzni nie ma miecza z kuzni")
 	var forge := g.structures.place("forge", p.position + Vector3.RIGHT * 3, 0.0)

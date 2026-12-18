@@ -47,7 +47,6 @@ static func _build() -> Array:
 	add.call("shield_1", {"iron_bar": 1, "hardwood": 4, "resin": 1}, "forge")
 	add.call("bow_1", {"hardwood": 4, "reinforced_cloth": 1})
 	add.call("staff_1", {"hardwood": 4, "magic_dust": 2}, "alchemy")
-	# The warrior splits the same total between six pieces, the other classes between five.
 	var green := {
 		"warrior": [{"iron_bar": 1, "cloth": 1}, {"iron_bar": 2, "cloth": 1},
 			{"iron_bar": 1, "cloth": 1}, {"iron_bar": 1, "cloth": 1}],
@@ -64,17 +63,6 @@ static func _build() -> Array:
 			if cls == "archer" and count == 3:
 				out.back()["alternative"] = {"cloth": 1, "leather": 1}
 			add.call(Items.armor_id(cls, slot, 1), green[cls][i], "forge" if cls == "warrior" else "workbench")
-	for r: Dictionary in out:
-		if Items.rarity_of(r.id) != 1:
-			continue
-		var item: Dictionary = Items.DB[r.id]
-		var shards := 4
-		if item.kind == "armor":
-			var index := Items.ARMOR_SLOTS.find(item.slot)
-			shards = [5, 5, 4, 5][index] if item.cls == "warrior" else [5, 7, 6, 6][index]
-		elif r.id == "shield_1":
-			shards = 5
-		r.cost.dawn_shard = shards
 	return out
 
 

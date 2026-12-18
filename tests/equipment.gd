@@ -58,7 +58,6 @@ func _run() -> void:
 		inv.give("fiber", 16)
 		for tier in 2:
 			if tier == 1:
-				inv.give("dawn_shard", 7 * Items.DAWN_YIELD)
 				for raw in HARVEST[cls]:
 					inv.give(raw, HARVEST[cls][raw])
 				for line in (["sword", "shield"] if cls == "warrior" else [Items.weapon_line(cls)]):
@@ -88,7 +87,6 @@ func _run() -> void:
 		body.queue_free()
 		inv.give("wood", 20)
 		inv.give("iron", 8)
-		inv.give("dawn_shard", 8)
 		inv.give("stone", 3)
 		_make(inv, "hammer")
 		ok(inv.has_tool("hammer") and not inv.improved("hammer"), "basic hammer")

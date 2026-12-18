@@ -82,12 +82,13 @@ func _run() -> void:
 	ok(g.phase == Game.Phase.NIGHT and g.raid.all.size() >= 1, "immediate reinforcements")
 	g.clock = 0.02
 	await frames(210)
-	ok(g.phase == Game.Phase.DAY and p.inv.box.count("dawn_shard") == 4 and g.raid.all.is_empty(), "dawn material, raid cleared")
+	ok(g.phase == Game.Phase.DAY and g.raid.all.is_empty(), "raid cleared at dawn")
 	ok(st.production[a].ready.iron_bar == 1, "unclaimed products persist at dawn")
 	g.pick_reward(0)
 	g.hud._reward.hide()
 	var chest := st.place("chest", Vector3(-3,0,-2), 0)
 	st.boxes[chest].add("wood", 17)
+	st.boxes[chest].slots[1] = {"id":"dawn_shard","n":4} # Legacy save
 	p.position = Vector3.ZERO
 	p.inv.req_craft("charcoal",a)
 	st.advance_production(3.0)
@@ -100,7 +101,8 @@ func _run() -> void:
 	st = g.structures
 	p = g.me()
 	ok(not Game.RunSave.available() and g.night == 1 and absf(time-g.clock)<1, "one-shot resume with same clock")
-	ok(st.boxes[chest].count("wood") == 17 and p.inv.box.count("dawn_shard") == 4 and p.inv.has_tool("hammer"), "chest and inventory restored")
+	ok(st.boxes[chest].slots[1] == null, "obsolete currency removed from legacy chest")
+	ok(st.boxes[chest].count("wood") == 17 and p.inv.has_tool("hammer"), "chest and inventory restored")
 	ok(st.production[a].ready.iron_bar == 1 and absf(st.production[a].left-7.0)<1, "station id, ready output and progress restored")
 	st.advance_production(7.0)
 	p.inv.req_collect(a)
@@ -117,7 +119,7 @@ func _run() -> void:
 	ok(saved.best == 1 and saved.runs.front().nights == 1 and saved.currency == Tuning.currency_for(1), "profile history and one payout after reload")
 	for recipe: Dictionary in Recipes.LIST:
 		if Items.rarity_of(recipe.id) == 1:
-			ok(recipe.cost.get("dawn_shard",0) >= Items.DAWN_YIELD, "green cost " + recipe.id)
+			ok(not recipe.cost.has("dawn_shard") and not recipe.cost.is_empty(), "green cost " + recipe.id)
 	for cls in Classes.ORDER:
 		await _progression(cls)
 	print("RESULT %d checks, %d failed" % [_checks, _fails])
@@ -130,42 +132,23 @@ func _progression(cls: String) -> void:
 		ids.append("shield_1")
 	for slot in Items.ARMOR_SLOTS:
 		ids.append(Items.armor_id(cls,slot,1))
-	ids.sort_custom(func(a,b): return Recipes.find(a).cost.dawn_shard < Recipes.find(b).cost.dawn_shard)
 	Settings.profile = Settings.empty_profile()
 	var game := await _fresh_game(cls)
 	var inv := game.me().inv
 	game.structures.place("heart", Vector3(0,0,-5), 0)
 	for station in ["forge","workbench","alchemy"]:
 		game.structures.place(station, Vector3(2,0,-3), 0)
-	# Isolate shard pacing. The equipment suite tests every intermediate from raw harvest.
+	for reward in Rewards.roll(cls, 1):
+		ok(Items.rarity_of(reward.id) == 0, "supply reward")
 	for id in ids:
 		var recipe := Recipes.find(id)
 		for mat in recipe.cost:
-			if mat != "dawn_shard":
-				inv.give(mat, recipe.cost[mat])
-	var days := []
-	for day in range(1,9):
-		if day > 1:
-			game.start_night("")
-			game.clock = 0.0
-			game.end_night()
-			game.pick_reward(0)
-			game.hud._reward.hide()
-		for reward in Rewards.roll(cls,day):
-			ok(Items.rarity_of(reward.id) == 0, "supply reward")
-		while not ids.is_empty():
-			var id: String = ids.front()
-			var sid := _station_for(id)
-			inv.req_craft(id,sid)
-			if not game.structures.production.has(sid):
-				break
-			game.structures.advance_production(20.0)
-			inv.req_collect(sid)
-			ok(inv.gear.values().has(id), cls + " wears " + id)
-			days.append(day)
-			ids.pop_front()
-	print(cls, " cumulative days ", days)
-	ok(ids.is_empty() and days[0] == 2 and days[2] == 5 and days[-1] == 8 and inv.box.count("dawn_shard") == 0, cls + " milestones")
+			inv.give(mat, recipe.cost[mat])
+		var sid := _station_for(id)
+		inv.req_craft(id, sid)
+		game.structures.advance_production(20.0)
+		inv.req_collect(sid)
+		ok(game.night == 0 and inv.gear.values().has(id), cls + " crafts from materials alone " + id)
 
 
 func _sum(dst: Dictionary, cost: Dictionary, times := 1) -> void:

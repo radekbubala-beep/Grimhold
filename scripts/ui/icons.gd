@@ -165,7 +165,7 @@ static func draw(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
 		"ingot":
 			poly.call([0.1, 0.72, 0.24, 0.42, 0.76, 0.42, 0.9, 0.72])
 			poly.call([0.24, 0.42, 0.34, 0.3, 0.66, 0.3, 0.76, 0.42], dark)
-		"crystal", "dawn_shard":
+		"crystal":
 			poly.call([0.5, 0.1, 0.72, 0.4, 0.5, 0.9, 0.28, 0.4])
 			poly.call([0.5, 0.1, 0.72, 0.4, 0.5, 0.9], dark)
 		"flask":
