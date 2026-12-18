@@ -493,6 +493,7 @@ func publish(key: int) -> void:
 	if q.jobs.is_empty() and q.ready.is_empty():
 		production.erase(key)
 	if key > 0:
+		work_sound(key)
 		_queue_state.rpc(key, production.get(key, {}))
 	elif -key != multiplayer.get_unique_id() and not Game.inst.players[-key].offline:
 		_queue_state.rpc_id(-key, key, production.get(key, {}))
@@ -504,6 +505,24 @@ func _queue_state(key: int, q: Dictionary) -> void:
 		production.erase(key)
 	else:
 		production[key] = q
+	work_sound(key)
+
+
+func work_sound(key: int) -> void:
+	if not all.has(key):
+		return
+	var station: Structure = all[key]
+	if station.part not in ["kiln", "loom"]:
+		return
+	var jobs: Array = production.get(key, {}).get("jobs", [])
+	var sound := ""
+	if not jobs.is_empty():
+		match jobs[0].id:
+			"charcoal": sound = "kiln_coals"
+			"iron_bar": sound = "kiln_iron"
+			"cloth", "reinforced_cloth": sound = "loom_cloth"
+			"leather", "hardened_leather": sound = "loom_hide"
+	Sfx.work_loop(station, sound)
 
 
 func advance_production(delta: float) -> void:

@@ -116,6 +116,32 @@ func at(id: String, pos: Vector3, vol := 0.0, pitch := 1.0, reach := 45.0) -> vo
 	_start(p, id, vol, pitch)
 
 
+const WORK_DB := {"kiln_coals": 6.0, "kiln_iron": 2.0, "loom_cloth": 9.0, "loom_hide": 8.0}
+
+
+func work_loop(station: Node3D, sound: String) -> void:
+	var player := station.get_node_or_null("WorkSound") as AudioStreamPlayer3D
+	if sound == "":
+		if player:
+			player.stop()
+		return
+	var clip := _stream("sfx/" + sound, true)
+	if not player:
+		player = _spatial(11.0)
+		player.name = "WorkSound"
+		player.position.y = 0.9
+		player.unit_size = 2.5
+		player.max_db = 9.0
+		player.bus = "Sfx"
+		station.add_child(player)
+	if player.stream == clip and player.playing:
+		return
+	player.stream = clip
+	player.volume_db = WORK_DB[sound]
+	# Offset identical neighbouring stations without consuming gameplay RNG.
+	player.play(fmod(station.get_instance_id() % 997 * 0.137, clip.get_length()))
+
+
 ## Looping sound glued to a node (torches, the artifact).
 func attach_loop(parent: Node3D, id: String, vol: float, reach: float) -> void:
 	var p := _spatial(reach)

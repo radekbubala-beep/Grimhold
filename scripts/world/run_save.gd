@@ -121,6 +121,8 @@ static func restore(g: Game) -> void:
 		if data.boxes.has(sid):
 			st.boxes[sid].slots = data.boxes[sid]
 	st.production = data.production
+	for key: int in st.production:
+		st.work_sound(key)
 	for row in data.drops:
 		g.drops._spawn(g.drops._next, row[0], row[1], row[2], row[3])
 		g.drops._next += 1

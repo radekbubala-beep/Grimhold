@@ -8,6 +8,8 @@ Najpierw zbierz gałęzie i kamyki. Na siekierę, kilof i jedyny młotek potrzeb
 
 Każde stanowisko ma własną, wspólną dla drużyny kolejkę na 16 zleceń. Klawisz E otwiera stanowisko. Składniki z plecaka i pobliskich skrzyń są pobierane przy zleceniu. Pasek pokazuje postęp pierwszej pracy. Najedź na kolejkę, by zobaczyć listę. Przycisk **Odbierz** zabiera gotowe partie. Produkcja trwa po odejściu od stanowiska i przez całą noc. Drugi egzemplarz pracuje równolegle. Po zniszczeniu wypadają gotowe produkty i składniki niezakończonych prac.
 
+Piec i warsztat skórniczo-tkacki słychać podczas pracy w promieniu 11 m. Cztery przestrzenne nagrania ElevenLabs Sound Effects v3 odpowiadają wypalaniu węgla, wytopowi żelaza, tkaniu i wyprawianiu skóry. Po zakończeniu ostatniego zlecenia stanowisko cichnie.
+
 | Stanowisko | Praca | Czas |
 |---|---|---|
 | Piec | 2 drewna → 1 węgiel drzewny | 10 s |

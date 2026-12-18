@@ -48,6 +48,10 @@ func _run() -> void:
 		p.inv.req_craft("charcoal",sid)
 	p.inv.req_craft("cloth",loom)
 	p.inv.req_craft("leather",loom)
+	var fire := st.all[a].get_node("WorkSound") as AudioStreamPlayer3D
+	var bench := st.all[loom].get_node("WorkSound") as AudioStreamPlayer3D
+	ok(fire.playing and fire.stream.resource_path.ends_with("kiln_coals.mp3"), "charcoal loop")
+	ok(bench.playing and bench.stream.resource_path.ends_with("loom_cloth.mp3"), "weaving loop")
 	g.start_night()
 	p.position = Vector3(10,0,0)
 	await frames(602)
@@ -63,9 +67,11 @@ func _run() -> void:
 	ok(p.inv.box.count("charcoal") == 0 and p.inv.box.count("iron") == 0, "ore and charcoal debited")
 	st.advance_production(10)
 	ok(st.production[a].ready.charcoal == 1 and not st.production[a].ready.has("iron_bar") and st.production[loom].ready.cloth == 1, "FIFO and cloth after 20 s")
+	ok(fire.stream.resource_path.ends_with("kiln_iron.mp3") and bench.stream.resource_path.ends_with("loom_hide.mp3"), "switch sound with job")
 	st.advance_production(18)
 	ok(st.production[a].ready.iron_bar == 1 and not st.production[loom].ready.has("leather"), "bar 18 s")
 	st.advance_production(7)
+	ok(not fire.playing and not bench.playing, "silent when ready")
 	ok(st.production[loom].ready.leather == 1, "leather 25 s")
 	for i in 20:
 		p.inv.req_craft("charcoal",b)
@@ -104,6 +110,7 @@ func _run() -> void:
 	ok(st.boxes[chest].slots[1] == null, "obsolete currency removed from legacy chest")
 	ok(st.boxes[chest].count("wood") == 17 and p.inv.has_tool("hammer"), "chest and inventory restored")
 	ok(st.production[a].ready.iron_bar == 1 and absf(st.production[a].left-7.0)<1, "station id, ready output and progress restored")
+	ok(st.all[a].get_node("WorkSound").playing, "working kiln audible after resume")
 	st.advance_production(7.0)
 	p.inv.req_collect(a)
 	ok(p.inv.box.count("iron_bar") == 1 and p.inv.box.count("charcoal") == 2, "one delivery after resume")
