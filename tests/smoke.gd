@@ -159,6 +159,7 @@ func _progress_run() -> void:
 	g.start_night()
 	await frames(2)
 	g.raid.kill_all()
+	g.clock = 0.01
 	await until(func() -> bool: return g.phase == Game.Phase.DAY)
 	ok(g.phase == Game.Phase.DAY, "noc 1 za nami")
 	Net.leave_to_menu()
@@ -769,8 +770,11 @@ func _night_run() -> void:
 	p.hp = p.max_hp
 	g.raid.kill_all()
 	await frames(10)
+	ok(g.phase == Game.Phase.NIGHT, "wybicie potworow nie skraca nocy")
+	g.clock = 0.01
+	await until(func() -> bool: return g.hud._reward.visible)
 	Engine.time_scale = 1.0
-	ok(g.phase == Game.Phase.DAY and g.night == 1 and g.stats.nights == 1, "po pokonaniu wszystkich nastaje swit")
+	ok(g.phase == Game.Phase.DAY and g.night == 1 and g.stats.nights == 1, "po uplywie czasu nastaje swit")
 	ok(g.hud._reward.visible and g.structures.heart().hp == 500.0, "swit: nagroda i odnowiony artefakt")
 	var before := p.inv.box.slots.filter(func(s: Variant) -> bool: return s != null).size()
 	g.pick_reward.rpc_id(1, 2)
@@ -1371,6 +1375,7 @@ func _ui_run() -> void:
 	g.start_night()
 	await frames(2)
 	g.raid.kill_all()
+	g.clock = 0.01
 	await until(func() -> bool: return g.hud._reward.visible)
 	await frames(2)
 	var cards := g.hud._reward.find_children("*", "Button", true, false)

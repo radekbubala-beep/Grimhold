@@ -149,7 +149,8 @@ func show_state(is_night: bool, frac: float, event: String, delta: float) -> voi
 
 func _apply(night: float) -> void:
 	var edge := DAWN if _day < 0.5 else DUSK
-	var blend := smoothstep(0.03, 0.29, _day) * (1.0 - smoothstep(0.68, 0.94, _day))
+	var seconds := _day * float(Tuning.TEMPOS[0].day)
+	var blend := smoothstep(0.0, 60.0, seconds) * (1.0 - smoothstep(810.0, 900.0, seconds))
 	var look := {}
 	for field: String in DAY:
 		var value: Variant = lerp(edge[field], DAY[field], blend)

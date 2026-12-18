@@ -16,8 +16,8 @@ static var DB: Dictionary = {
 
 
 static func hp_for(kind: String, night: int) -> int:
-	return roundi(DB[kind].hp * (1.0 + 0.06 * mini(night - 1, 8)))
+	return roundi(DB[kind].hp * (1.0 + 0.06 * mini(night - 1, 8) + 0.02 * sqrt(maxi(0, night - 9))))
 
 
 static func dmg_mult(night: int) -> float:
-	return 1.0 + 0.07 * mini(night - 1, 10)
+	return 1.0 + 0.07 * mini(night - 1, 10) + 0.025 * sqrt(maxi(0, night - 11))

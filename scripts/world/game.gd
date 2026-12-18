@@ -30,6 +30,7 @@ var sky: SkyCycle
 var hud: Hud
 var tools: Devtools  ## Only on the test range.
 
+var _dawn_pending := false
 var _sync_t := 0.0
 var _hinted := false
 var _paid := false  ## The run has been written to the profile.
@@ -146,21 +147,25 @@ func _process(delta: float) -> void:
 	_sync_t -= delta
 	if _sync_t <= 0.0:
 		_sync_t = 1.0
-		_sync_clock.rpc(clock, raid.left())
+		_sync_clock.rpc(phase, night, clock, raid.left())
 	match phase:
 		Phase.DAY:
-			if frac > 0.75 and not _hinted:
+			if _dawn_pending and clock <= float(tempo().day) - Raid.DAWN_SECONDS:
+				_finish_dawn()
+			if clock <= 90.0 and not _hinted:
 				_hinted = true
 				toast_all(raid.hint())
-			if clock <= 0.0:
+			if clock <= 0.000001:
 				start_night()
 		Phase.NIGHT:
-			if raid.finished():
+			if clock <= 0.000001:
 				end_night()
 
 
-@rpc("authority", "call_remote", "unreliable")
-func _sync_clock(t: float, enemies_left: int) -> void:
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _sync_clock(stage: int, n: int, t: float, enemies_left: int) -> void:
+	if stage != phase or n != night:
+		return
 	clock = t
 	raid.client_left = enemies_left
 
@@ -168,12 +173,12 @@ func _sync_clock(t: float, enemies_left: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _set_phase(new_phase: int, t: float, n: int, ev: String) -> void:
 	phase = new_phase as Phase
+	raid.client_left = 0
+	_dawn_pending = false
 	match phase:
 		Phase.DAY:
 			Sfx.play("awaken" if n == 0 else "dawn")
-			if n > 0:
-				gain_mastery(Progress.dawn_points(n))
-				Settings.save_profile()
+			stats.nights = n
 		Phase.NIGHT:
 			Sfx.play("horn")
 		Phase.OVER:
@@ -209,10 +214,28 @@ func start_night(forced_event := "?") -> void:
 
 ## Server.
 func end_night() -> void:
-	stats.nights = night
+	if not multiplayer.is_server() or phase != Phase.NIGHT:
+		return
+	raid.stop()
+	var survivors := raid.all.size()
 	raid.prepare(night + 1)
 	_hinted = false
 	_set_phase.rpc(Phase.DAY, tempo().day, night, "")
+	if survivors > 0:
+		raid.sunrise.rpc()
+		_dawn_pending = true
+	else:
+		_finish_dawn()
+
+
+@rpc("authority", "call_local", "reliable")
+func _save_dawn() -> void:
+	gain_mastery(Progress.dawn_points(night))
+	Settings.save_profile()
+
+
+func _finish_dawn() -> void:
+	_dawn_pending = false
 	structures.heal_heart()
 	world.regrow_due(night)
 	wildlife.dawn(night)
@@ -222,6 +245,7 @@ func end_night() -> void:
 			var options := Rewards.roll(p.cls, night)
 			_pending_rewards[p.pid] = options
 			_offer.rpc_id(p.pid, options)
+	_save_dawn.rpc()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -332,4 +356,4 @@ func dev(cmd: String) -> void:
 		"boss":
 			if phase == Phase.NIGHT:
 				raid.spawn("boss")
-	_sync_clock.rpc(clock, raid.left())
+	_sync_clock.rpc(phase, night, clock, raid.left())

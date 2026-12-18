@@ -161,6 +161,7 @@ func _tour() -> void:
 	await secs(0.3)
 	await shot("15_boss")
 	g.raid.kill_all()
+	g.clock = 0.01
 	await secs(1.0)
 	await shot("16_reward")
 	g.hud._reward.visible = false

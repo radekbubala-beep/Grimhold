@@ -85,10 +85,12 @@ elementów. Fundamenty uwzględniają łagodne nierówności doliny. Po rozbiór
 
 ## Nocne najazdy
 
-Grupy po 3–5 przeciwników przeplatają się z falami po 8–11 potworów.
-Przerwy są losowe. Po oczyszczeniu pola oczekiwanie skraca się do maksymalnie
-8–16 sekund. Ostatnia fala atakuje z kilku stron i może liczyć do 12 potworów.
-Noc kończy się po pokonaniu wszystkich przeciwników z całego najazdu.
+Dzień trwa 15 minut, a obrona trwa pełne 5 minut aż do świtu.
+Po wybiciu grupy natychmiast wyruszają posiłki. Ich odstępy maleją w ciągu nocy.
+Niezależnie od nich nadchodzą nieregularne szturmy, pod koniec z kilku stron.
+Ostatni duży oddział ma 30 sekund na dotarcie do celu, a posiłki ruszają do świtu.
+Przy dużej liczbie żywych wrogów posiłki ustają, obowiązuje limit 45 przeciwników.
+Liczba graczy nie wpływa na plan ani statystyki. Zdrowie i tempo są testowe.
 
 Pierwszą noc otwiera ghul. W falach walczą tylko ghule i szkieletowi łucznicy.
 Wilki, Tarany i Rogaty Kolos mogą pojawić się od drugiej nocy.
@@ -114,7 +116,7 @@ od gracza do krawędzi celu i trafia jednego najbliższego wroga w łuku.
 Do walki z grupami służą umiejętności. Pierwszej nocy ghul (70 PŻ) i szkielet
 łucznik (65 PŻ) padają po dwóch cięciach zwykłym mieczem, dwóch w pełni
 naciągniętych strzałach w tułów lub czterech pociskach zwykłej różdżki.
-Zdrowie rośnie o 6% bazowej wartości za noc do +48%, obrażenia o 7% do +70%.
+Zdrowie rośnie o 6% bazowej wartości za noc do +48%, obrażenia o 7% do +70%. Potem obie wartości rosną wolniej, zgodnie z pierwiastkiem z liczby kolejnych nocy.
 Pełny zwykły pancerz daje 8 PŻ i 5% redukcji, zielony 18 PŻ i 15%.
 Mikstura życia przywraca 35 PŻ raz na 12 s. Mana i wigor są niezależne.
 Pierwszej nocy ghul zadaje 24 obrażenia przed redukcją i 19,2 budowlom.

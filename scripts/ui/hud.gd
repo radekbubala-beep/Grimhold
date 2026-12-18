@@ -409,14 +409,14 @@ func _process(delta: float) -> void:
 			_phase.text = "Przed świtem"
 			_clock.text = ""
 		Game.Phase.DAY:
-			_phase.text = "Dzień %d" % (g.night + 1)
+			_phase.text = ("Świt %d" if g.clock > 840.0 else ("Zmierzch %d" if g.clock <= 90.0 else "Dzień %d")) % (g.night + 1)
 			_clock.text = UI.clock(g.clock)
 			_clock.add_theme_color_override("font_color", UI.EMBER if g.clock < 30.0 else UI.BONE)
 			_clock_bar.put(g.clock, g.tempo().day)
 			_clock_bar.color = UI.STAMINA
 		Game.Phase.NIGHT:
 			_phase.text = "Noc %d" % g.night
-			_clock.text = "wrogowie: %d" % g.raid.left()
+			_clock.text = UI.clock(g.clock)
 			_clock.add_theme_color_override("font_color", UI.BLOOD.lightened(0.3))
 			_clock_bar.put(g.clock, g.tempo().night)
 			_clock_bar.color = UI.BLOOD
@@ -478,7 +478,7 @@ func _objective_text(g: Game, me: Player) -> String:
 		Game.Phase.SETUP:
 			return "Zbierz z ziemi gałązki i kamienie [E], wytwórz narzędzia [Tab]. Dzień ruszy, gdy umieścisz artefakt."
 		Game.Phase.NIGHT:
-			return "Broń artefaktu. Nowych elementów nie postawisz, ale młotkiem możesz naprawiać."
+			return "Broń artefaktu do świtu. Nowych elementów nie postawisz, ale młotkiem możesz naprawiać."
 		Game.Phase.DAY:
 			if g.night > 0:
 				return "Napraw twierdzę i przygotuj się na noc %d." % (g.night + 1)

@@ -24,7 +24,6 @@ var _reset: Button
 var _slots: HBoxContainer
 var _info_title: Label
 var _info_text: Label
-var _tempo: OptionButton
 var _start: Button
 
 
@@ -128,12 +127,7 @@ func _build_side(v: VBoxContainer) -> void:
 	spacer.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(spacer)
 	v.add_child(UI.label("Długość doby", 17, UI.DIM))
-	_tempo = OptionButton.new()
-	for t: Dictionary in Tuning.TEMPOS:
-		_tempo.add_item(t.name)
-	_tempo.custom_minimum_size.y = 48
-	_tempo.item_selected.connect(func(i: int) -> void: Net.set_tempo(i))
-	v.add_child(_tempo)
+	v.add_child(UI.label(Tuning.TEMPOS[0].name, 18, UI.BONE))
 	_start = UI.button("", _on_start)
 	_start.custom_minimum_size.y = 72
 	_start.add_theme_font_size_override("font_size", 26)
@@ -426,8 +420,6 @@ func _refresh() -> void:
 		v.add_child(UI.label(p.name + ("  (ty)" if id == Net.my_id() and Net.online else ""), 18))
 		var state: String = "" if not Net.online else ("  ·  host" if id == 1 else ("  ·  gotowy" if p.ready else "  ·  wybiera"))
 		v.add_child(UI.label(Mastery.title(p.cls, p.perks) + state, 14, UI.MOSS if p.ready else UI.DIM))
-	_tempo.select(Net.tempo)
-	_tempo.disabled = not Net.is_host()
 	if Net.is_host():
 		_start.text = "Rozpocznij podejście" if Net.everyone_ready() else "Czekamy na drużynę"
 		_start.disabled = not Net.everyone_ready()

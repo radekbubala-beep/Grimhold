@@ -33,8 +33,8 @@ func _ready() -> void:
 			for entry: Dictionary in raid._queue:
 				if entry.wave:
 					if count > 0:
-						check(count in [3, 4, 5, 8, 9, 10, 11], "Wave size")
-						check(entry.t - prev > 1.0, "Rest between waves")
+						check(count >= 3 and count <= 9, "Wave size")
+						check(entry.t - prev > 1.0, "Independent assault windows")
 					count = 0
 					dirs.clear()
 				else:
@@ -42,10 +42,8 @@ func _ready() -> void:
 				count += 1
 				dirs[entry.dir] = true
 				prev = entry.t
-			check(count >= 8 and count <= 12 and dirs.size() > 1, "Final assault")
-			check(not raid.finished(), "Queued enemies keep night active")
-	raid._queue.clear()
-	check(raid.finished(), "Clear field ends completed raid")
+			check(count >= 9 and count <= 14 and dirs.size() > 1, "Final assault")
+			check(absf(prev - 270.0) < 0.01, "Finale timed to reach the heart before dawn")
 	raid.free()
 	for k: String in Bestiary.DB:
 		for id: String in [k, k+"_fall"]:
