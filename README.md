@@ -4,7 +4,9 @@ Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwi
 
 ## Wygląd postaci
 
-**Projekt do oceny wizualnej.** [Jeden bazowy model dorosłego mężczyzny](art/base_man/Grimhold.blend) w pozie A ma prostą lnianą bieliznę. Główna siatka obejmuje ciało i płótno. Grupy wierzchołków wyznaczają obszary pod przyszły szkielet i wyposażenie. [Trzy widoki](art/base_man/views.jpg), [zbliżenie twarzy](art/base_man/face.png) i [podgląd w dolinie](art/base_man/valley.png) pokazują ten sam model. [Plik GLB](art/base_man/Grimhold.glb) służy wyłącznie do podglądu. Gra nadal korzysta z dotychczasowych postaci.
+**Projekt do oceny wizualnej.** [Bazowy model dorosłego mężczyzny w Blenderze](art/base_man/Grimhold.blend) zachowuje pozę A i dotychczasowe proporcje. Główna siatka obejmuje ciało i lnianą bieliznę. Grupy wierzchołków wyznaczają obszary pod przyszły szkielet i wyposażenie. [Trzy widoki](art/base_man/views.jpg) pokazują sylwetkę, a zbliżenia pozwalają ocenić [oczy, brwi i brodę](art/base_man/face.png), [fryzurę od tyłu](art/base_man/crown.png) oraz [dłonie, stopy, klatkę piersiową i splot lnu](art/base_man/details.jpg).
+
+[Podgląd w dolinie](art/base_man/valley.png) i [zbliżenie w grze](art/base_man/valley_close.png) pochodzą z osobnej sceny Godota z ziarnem 42. Uruchom ją z katalogu projektu poleceniem `godot --path . res://art/base_man/preview.tscn`. Przeciąganie lewym przyciskiem obraca kamerę, kółko zmienia odległość, Home resetuje widok, a Esc zamyka podgląd. Scena wczytuje [GLB](art/base_man/Grimhold.glb) i generuje brakujące mipmapy płótna. Gra nadal korzysta z dotychczasowych postaci.
 
 W menu **Postać** wybierasz kobietę lub mężczyznę, odcień skóry, fryzurę, zarost i kolor włosów. Przeciągnij model, aby go obrócić. Kółko myszy przybliża twarz. **Zapisz** zachowuje wygląd w `user://avatar.cfg` dla wszystkich klas i przekazuje go drużynie w lobby.
 
