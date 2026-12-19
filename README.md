@@ -4,6 +4,8 @@ Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwi
 
 ## Wygląd postaci
 
+**Projekt do oceny wizualnej.** [Jeden bazowy model dorosłego mężczyzny](art/base_man/Grimhold.blend) w pozie A ma prostą lnianą bieliznę. Główna siatka obejmuje ciało i płótno. Grupy wierzchołków wyznaczają obszary pod przyszły szkielet i wyposażenie. [Trzy widoki](art/base_man/views.jpg), [zbliżenie twarzy](art/base_man/face.png) i [podgląd w dolinie](art/base_man/valley.png) pokazują ten sam model. [Plik GLB](art/base_man/Grimhold.glb) służy wyłącznie do podglądu. Gra nadal korzysta z dotychczasowych postaci.
+
 W menu **Postać** wybierasz kobietę lub mężczyznę, odcień skóry, fryzurę, zarost i kolor włosów. Przeciągnij model, aby go obrócić. Kółko myszy przybliża twarz. **Zapisz** zachowuje wygląd w `user://avatar.cfg` dla wszystkich klas i przekazuje go drużynie w lobby.
 
 Nowe podejście zaczynasz boso w lnianej koszulce i spodenkach. Pod **Tab** obok plecaka możesz obracać postać i oglądać każdy element zbroi na obu dostępnych poziomach. Nakrycie głowy zakrywa fryzurę, a po zdjęciu rękawic znów widać dłonie także w pierwszej osobie.
