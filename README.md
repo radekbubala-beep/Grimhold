@@ -10,6 +10,8 @@ Godot 4.7, GDScript. Gra solo i kooperacja dla maksymalnie czterech osób. Dźwi
 
 [Studium głowy według trzech widoków](art/base_man/HeadStudy.blend) zachowuje geometrię ciała poza głową. Klatki 1–3 przełączają kamery na przód, profil i widok trzy czwarte. Każda kamera ma osadzony obraz odniesienia, który można włączyć w Background Images. [Porównanie](art/base_man/HeadComparison.png) pokazuje u góry referencję, a pod nią rendery z Blendera.
 
+[Zbliżenie trzy czwarte](art/base_man/HeadDetail.png) pokazuje przebudowany kąt żuchwy, łuki jarzmowe, małżowiny i powieki. Materiał skóry w Blenderze lokalnie wykorzystuje kolor z osadzonych referencji, zwłaszcza wewnątrz ucha. Studium pozostaje oddzielone od modelu używanego w grze.
+
 [Podgląd w dolinie](art/base_man/valley.png) i [zbliżenie w grze](art/base_man/valley_close.png) pochodzą z osobnej sceny Godota z ziarnem 42. Uruchom ją z katalogu projektu poleceniem `godot --path . res://art/base_man/preview.tscn`. Przeciąganie lewym przyciskiem obraca kamerę, kółko zmienia odległość, Home resetuje widok, a Esc zamyka podgląd. Scena wczytuje [GLB](art/base_man/Grimhold.glb) i generuje brakujące mipmapy płótna. Gra nadal korzysta z dotychczasowych postaci.
 
 W menu **Postać** wybierasz kobietę lub mężczyznę, odcień skóry, fryzurę, zarost i kolor włosów. Przeciągnij model, aby go obrócić. Kółko myszy przybliża twarz. **Zapisz** zachowuje wygląd w `user://avatar.cfg` dla wszystkich klas i przekazuje go drużynie w lobby.
